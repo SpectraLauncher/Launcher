@@ -1,3 +1,12 @@
+## Changes (v1.1.1)
+
+### ✨ Features & Improvements
+- **Update a shared pack from its instance**: When a friend pushes a new version of a pack you installed, the instance page shows it with an Update button. You no longer need the notification for it, so dismissing one does not leave you without a way to update.
+
+### 🐛 Bug Fixes
+- **Shared packs install the mod versions they name**: A pack with, say, an older Sodium could also bring the newest one, because another mod in the pack asked for Sodium without naming a version. You now get exactly the version from the pack.
+- **Updating a pack no longer leaves the old version of a mod behind**: When a pack moved to another version of a mod, the previous file stayed next to the new one. It is now replaced, also when merging changes, restoring a restore point and adding a mod by hand. If an instance already has a mod twice, remove the extra version from its mod list.
+
 ## Changes (v1.1.0)
 
 ### ✨ Features & Improvements
