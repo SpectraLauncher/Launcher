@@ -109,6 +109,7 @@ watch(isOpen, (open) => {
 
 watch([loader, loaderMode], () => {
   loaderExplicit.value = ''
+  error.value = null
   if (loader.value !== 'vanilla' && loaderMode.value === 'other') loadVersions()
 })
 

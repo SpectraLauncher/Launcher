@@ -16,6 +16,10 @@ export interface ContentWindowConfig {
 export interface ContentInstalled {
   instanceId?: string
   instance?: Instance
+  /** What a new instance could not bring along, for the main window to report. */
+  failed?: string[]
+  needsCurseforge?: number
+  warning?: string
 }
 
 export const useContentWindow = () => {

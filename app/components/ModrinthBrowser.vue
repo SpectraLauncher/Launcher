@@ -1,6 +1,6 @@
 <template>
   <div class="flex h-full flex-col">
-        <div class="space-y-2 border-b border-default px-4 py-3">
+        <div class="space-y-2 border-b border-default py-3" :class="gutter">
           <div class="flex flex-wrap items-center gap-2">
             <USelect
               v-if="providerItems.length > 1"
@@ -15,7 +15,7 @@
               icon="i-lucide-search"
               variant="soft"
               :placeholder="$t('modrinth.searchPlaceholder')"
-              class="min-w-48 flex-1"
+              class="min-w-32 flex-1"
             />
             <USelectMenu
               v-model="gameVersion"
@@ -82,7 +82,7 @@
           </div>
         </div>
 
-        <div v-if="recent.length && !query" class="flex items-center gap-2 overflow-x-auto border-b border-default px-4 py-2">
+        <div v-if="recent.length && !query" class="flex items-center gap-2 overflow-x-auto border-b border-default py-2" :class="gutter">
           <span class="shrink-0 text-[10px] font-semibold tracking-[0.14em] text-neutral-500 uppercase">{{ $t('modrinth.recent') }}</span>
           <button
             v-for="hit in recent"
@@ -103,7 +103,7 @@
             <div v-else-if="loadingSearch && !hits.length" class="p-4 text-sm text-muted">{{ $t('common.loading') }}</div>
             <div v-else-if="!hits.length" class="p-8 text-center text-sm text-muted">{{ $t('modrinth.noResults') }}</div>
 
-            <div v-if="view === 'grid' && hits.length" class="grid p-3" :class="gridClass">
+            <div v-if="view === 'grid' && hits.length" class="grid py-3" :class="[gridClass, config.mode === 'createModpack' ? 'px-6' : 'px-3']">
               <div
                 v-for="hit in hits"
                 :key="hit.project_id"
@@ -412,9 +412,11 @@ import type { LoaderType, Instance } from '~/types/launcher'
 import type { ContentWindowConfig } from '~/composables/useContentWindow'
 
 const props = defineProps<{ config: ContentWindowConfig }>()
-const emit = defineEmits<{ installed: [Instance | undefined]; close: [] }>()
+const emit = defineEmits<{ installed: [Instance | undefined]; close: []; busy: [boolean] }>()
 
 const config = computed(() => props.config)
+/** In the create window the edges line up with the tabs above. */
+const gutter = computed(() => (props.config.mode === 'createModpack' ? 'px-6' : 'px-4'))
 const close = () => emit('close')
 const modrinth = useModrinth()
 const curseforge = useCurseforge()
@@ -504,6 +506,7 @@ const versions = ref<ModrinthVersion[]>([])
 const loadingVersions = ref(false)
 const installing = ref<string | null>(null)
 const uninstalling = ref(false)
+watch(installing, v => emit('busy', !!v))
 const modpackProgress = ref<{ current: number; total: number } | null>(null)
 const showAllVersions = ref(false)
 
@@ -794,10 +797,6 @@ async function doInstall(version: ModrinthVersion) {
       toast.add({ title: t('modrinth.installed', { name: instance.name }), color: 'success' })
       emit('installed', instance)
       close()
-      if (isCf.value) {
-        const blocked = await curseforge.getBlocked(instance.id)
-        if (blocked.length) blockedModal.open(instance.id)
-      }
     } else if (cfg.instanceId) {
       if (isCf.value) {
         const res = await curseforge.installWithDeps(

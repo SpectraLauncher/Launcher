@@ -50,11 +50,13 @@
         </UTooltip>
       </nav>
 
-      <main class="min-w-0 flex-1 overflow-hidden rounded-tl-xl border-l border-t border-default bg-default">
+      <main
+        class="min-w-0 flex-1 overflow-hidden rounded-tl-xl border-l border-t border-default bg-default"
+        :class="{ 'rounded-tr-xl border-r': spectra.hasRail.value }"
+      >
         <slot />
       </main>
 
-    <CreateInstanceModal />
     <ExportInstanceModal />
     <ExportModListModal />
     <LinkModsModal />
@@ -88,11 +90,12 @@ import type { Instance } from '~/types/launcher'
 
 const instances = useInstancesStore()
 const accounts = useAccountStore()
+const spectra = useSpectraAccount()
 const router = useRouter()
 const route = useRoute()
 const toast = useToast()
 const { t } = useI18n()
-const { open: openCreate } = useCreateInstanceModal()
+const { open: openCreate } = useCreateWindow()
 
 onMounted(() => {
   instances.ensureLoaded()

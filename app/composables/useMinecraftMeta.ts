@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import type { LoaderType } from '~/types/launcher'
+import type { LoaderSupport } from '~/utils/loaderSupport'
 
 export interface MinecraftVersion {
   id: string
@@ -21,6 +22,8 @@ export const useMinecraftMeta = () => {
   const getLoaderVersions = (loader: LoaderType, mcVersion: string) =>
     invoke<LoaderVersion[]>('get_loader_versions', { loader, mcVersion })
 
+  const getLoaderSupport = () => invoke<LoaderSupport>('get_loader_support')
+
   const resolveLoaderVersion = async (
     loader: LoaderType,
     mcVersion: string,
@@ -41,5 +44,5 @@ export const useMinecraftMeta = () => {
     return newest.version
   }
 
-  return { getMinecraftVersions, getLoaderVersions, resolveLoaderVersion }
+  return { getMinecraftVersions, getLoaderVersions, getLoaderSupport, resolveLoaderVersion }
 }

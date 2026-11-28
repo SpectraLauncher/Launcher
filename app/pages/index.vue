@@ -229,7 +229,7 @@ const activity = useActivityCenter()
 const router = useRouter()
 const toast = useToast()
 const { t, locale } = useI18n()
-const { open: openCreate } = useCreateInstanceModal()
+const { open: openCreate } = useCreateWindow()
 const sponsor = useSponsor()
 const browser = useContentWindow()
 

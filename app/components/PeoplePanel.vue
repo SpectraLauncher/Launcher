@@ -1,0 +1,109 @@
+<template>
+  <Transition
+    enter-active-class="transition duration-200 ease-out motion-reduce:transition-none"
+    enter-from-class="translate-x-8 opacity-0"
+    leave-active-class="transition duration-150 ease-in motion-reduce:transition-none"
+    leave-to-class="translate-x-8 opacity-0"
+  >
+    <aside
+      v-if="view"
+      ref="panelEl"
+      tabindex="-1"
+      :aria-label="title"
+      class="absolute top-0 right-0 z-20 flex h-full w-[380px] flex-col border-l border-default bg-muted shadow-[-16px_0_48px_rgba(0,0,0,0.45)] outline-none"
+    >
+      <PeoplePerson v-if="view.kind === 'person' && person" :key="person.id" :person="person" />
+      <template v-else>
+        <div class="flex shrink-0 items-center gap-2 px-6 pt-6 pb-4">
+          <h2 class="flex-1 text-[15px] font-semibold text-highlighted">{{ title }}</h2>
+          <UButton icon="i-lucide-x" color="neutral" variant="ghost" size="sm" square :aria-label="$t('common.close')" :title="$t('common.close')" @click="panel.close()" />
+        </div>
+        <PeopleInbox v-if="view.kind === 'inbox'" />
+        <PeopleAdd v-else-if="view.kind === 'add'" />
+        <PeopleMe v-else-if="view.kind === 'me'" />
+        <div v-else-if="view.kind === 'signIn'" class="flex flex-1 flex-col items-center justify-center px-8 pb-16 text-center">
+          <UIcon name="i-lucide-users" class="size-10 text-dimmed" />
+          <p class="mt-4 text-[15px] font-semibold text-highlighted">{{ $t('spectra.signedOutTitle') }}</p>
+          <p class="mt-1.5 max-w-[36ch] text-sm text-muted">{{ $t('spectra.signedOutHint') }}</p>
+          <UButton class="mt-5" size="lg" block :label="$t('spectra.signIn')" :loading="signingIn" @click="signIn" />
+          <p v-if="signInError" role="alert" class="mt-3 text-[13px] text-error">{{ signInError }}</p>
+          <p class="mt-3 text-[13px] text-muted">{{ $t('spectra.browserHint') }}</p>
+        </div>
+      </template>
+    </aside>
+  </Transition>
+</template>
+
+<script setup lang="ts">
+const { t } = useI18n()
+const panel = useAccountPanel()
+const account = useSpectraAccount()
+const friends = useFriends()
+
+const view = computed(() => panel.view.value)
+const person = computed(() => {
+  const v = view.value
+  return v?.kind === 'person' ? friends.friends.value.find(f => f.id === v.id) ?? null : null
+})
+const title = computed(() => {
+  switch (view.value?.kind) {
+    case 'person': return personLabel(person.value)
+    case 'inbox': return t('spectra.inbox')
+    case 'add': return t('spectra.addFriend')
+    default: return t('spectra.title')
+  }
+})
+
+// Someone who is no longer a friend, or an account that signed in or out,
+// leaves nothing to show.
+watch(person, (now, before) => { if (before && !now && view.value?.kind === 'person') panel.close() })
+watch([() => account.isSignedIn.value, () => account.hasRail.value], () => panel.close())
+
+const signingIn = ref(false)
+const signInError = ref('')
+async function signIn() {
+  signingIn.value = true
+  signInError.value = ''
+  try {
+    await account.login()
+  } catch (e) {
+    signInError.value = errorText(e)
+  } finally {
+    signingIn.value = false
+  }
+}
+
+// Clicking anywhere else (or pressing Esc) closes the panel. The rail and the
+// titlebar button switch it themselves, so clicks there are left to them.
+const panelEl = ref<HTMLElement | null>(null)
+let opener: HTMLElement | null = null
+function onOutsidePointer(e: PointerEvent) {
+  const target = e.target as HTMLElement | null
+  if (!target || panelEl.value?.contains(target) || target.closest('[data-account-toggle]')) return
+  // Dialogs and menus opened from the panel render outside it, in a portal.
+  if (target.closest('[role="dialog"], [role="menu"], [data-reka-popper-content-wrapper]')) return
+  panel.close()
+}
+function onKey(e: KeyboardEvent) {
+  if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[role="menu"]')) return
+  panel.close()
+}
+function listen(on: boolean) {
+  const change = on ? 'addEventListener' : 'removeEventListener'
+  document[change]('pointerdown', onOutsidePointer as EventListener, true)
+  document[change]('keydown', onKey as EventListener)
+}
+watch(() => panel.isOpen.value, (open) => {
+  listen(open)
+  // Closed from inside, the focus goes back to the face that opened it.
+  if (!open && panelEl.value?.contains(document.activeElement)) opener?.focus({ preventScroll: true })
+}, { immediate: true })
+watch(view, async (now) => {
+  if (!now) return
+  const active = document.activeElement as HTMLElement | null
+  if (active?.closest('[data-account-toggle]')) opener = active
+  await nextTick()
+  if (!panelEl.value?.contains(document.activeElement)) panelEl.value?.focus({ preventScroll: true })
+}, { flush: 'post' })
+onBeforeUnmount(() => listen(false))
+</script>

@@ -344,6 +344,7 @@ async function checkModpackUpdate() {
 // dismissed notification does not take the only way to update with it.
 const notifications = useSpectraNotifications()
 const liveRevision = ref(0)
+const syncPack = usePackUpdate()
 const updatingPack = ref(false)
 const packBehind = computed(() =>
   !!instance.value?.share_origin && liveRevision.value > instance.value.share_origin.revision)
@@ -365,13 +366,7 @@ async function updatePack() {
   if (!target || !code) return
   updatingPack.value = true
   try {
-    const res = await activity.withTask(t('spectra.updating', { name: target.name }), () =>
-      invoke<{ failed: string[], needs_curseforge: number }>('sync_share', { id: target.id, code }))
-    await instances.load()
-    if (res.needs_curseforge) toast.add({ title: t('share.needsCurseforge', { n: res.needs_curseforge }), color: 'warning' })
-    if (res.failed.length) toast.add({ title: t('share.someFailed', { n: res.failed.length }), description: res.failed.join(', '), color: 'warning' })
-    else toast.add({ title: t('instance.updated'), color: 'success' })
-    notifications.poll()
+    await syncPack(target, code)
   } catch (e) {
     toast.add({ title: errorText(e), color: 'error' })
   } finally {

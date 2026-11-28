@@ -37,7 +37,7 @@
           <template v-if="!isContentWindow && !booting">
             <AddonSlot name="titlebar" variant="icon" />
             <TitlebarActivity />
-            <AccountButton />
+            <AccountButton v-if="!spectra.hasRail.value" />
           </template>
           <WindowControls v-if="!isMac" />
         </div>
@@ -69,12 +69,16 @@
           </button>
         </div>
 
-        <div class="relative min-h-0 flex-1">
-          <NuxtLayout>
-            <NuxtPage />
-          </NuxtLayout>
+        <div class="flex min-h-0 flex-1">
+          <div class="relative min-w-0 flex-1 overflow-hidden">
+            <NuxtLayout>
+              <NuxtPage />
+            </NuxtLayout>
 
-          <AccountSidebar v-if="!isContentWindow" />
+            <PeoplePanel v-if="!isContentWindow" />
+          </div>
+
+          <PeopleRail v-if="!isContentWindow && !booting && spectra.hasRail.value" />
         </div>
       </div>
     </div>
@@ -100,7 +104,7 @@ const toast = useToast()
 const route = useRoute()
 const isAddonWindow = computed(() => route.path.startsWith('/addon-window'))
 const isConsoleWindow = computed(() => route.path.startsWith('/console'))
-const isContentWindow = computed(() => route.path.startsWith('/browser') || isAddonWindow.value || isConsoleWindow.value)
+const isContentWindow = computed(() => route.path.startsWith('/browser') || route.path.startsWith('/create') || isAddonWindow.value || isConsoleWindow.value)
 const windowTitle = computed(() => {
   if (isAddonWindow.value) {
     const addon = addons.active.find(a => a.id === route.query.addon)
@@ -108,6 +112,7 @@ const windowTitle = computed(() => {
     return addon && win ? `${win.title} — ${addon.name}` : 'Spectra'
   }
   if (isConsoleWindow.value) return t('logs.window')
+  if (route.path.startsWith('/create')) return t('create.title')
   return isContentWindow.value ? 'Spectra — content' : 'Spectra Launcher'
 })
 
@@ -133,7 +138,9 @@ const booting = computed(() => !isContentWindow.value && updater.gate.value !== 
 // check and could restart the launcher out from under someone mid-browse.
 const bootGate = () => (isContentWindow.value ? Promise.resolve() : updater.updateOnStartup())
 const telemetry = useTelemetry()
-const createModal = useCreateInstanceModal()
+const createWindow = useCreateWindow()
+const curseforge = useCurseforge()
+const blockedModal = useBlockedModsModal()
 const spectra = useSpectraAccount()
 const spectraNotifications = useSpectraNotifications()
 const cloud = useCloudSync()
@@ -187,7 +194,7 @@ async function openAccountSettings() {
 }
 
 function refreshAccount() {
-  if (spectra.isSignedIn.value) spectra.refresh()
+  if (spectra.hasRail.value) spectra.refresh()
 }
 
 let accountRefreshTimer: ReturnType<typeof setInterval> | null = null
@@ -246,12 +253,14 @@ onMounted(async () => {
     if (pendingAddon && addons.available) addonInstall.fromCatalog(pendingAddon)
   }
 
-  unlistenShare = await listen<string>('share://open', async (e) => {
-    await invoke('take_pending_share').catch(() => {})
-    createModal.openWithCode(e.payload)
-  })
-  const pending = await invoke<string | null>('take_pending_share')
-  if (pending) createModal.openWithCode(pending)
+  if (!isContentWindow.value) {
+    unlistenShare = await listen<string>('share://open', async (e) => {
+      await invoke('take_pending_share').catch(() => {})
+      createWindow.openWithCode(e.payload)
+    })
+    const pending = await invoke<string | null>('take_pending_share')
+    if (pending) createWindow.openWithCode(pending)
+  }
 
   unlistenLaunch = await listen<string>('launch://open', async (e) => {
     await invoke('take_pending_launch').catch(() => {})
@@ -277,10 +286,18 @@ onMounted(async () => {
     })
   }
 
-  unlistenContent = await contentWindow.onInstalled(async ({ instance }) => {
-    await instances.load()
-    if (instance) router.push(`/instance/${instance.id}`)
-  })
+  if (!isContentWindow.value) {
+    unlistenContent = await contentWindow.onInstalled(async ({ instance, failed, needsCurseforge, warning }) => {
+      await instances.load()
+      if (!instance) return
+      router.push(`/instance/${instance.id}`)
+      if (warning) toast.add({ title: warning, color: 'warning' })
+      if (needsCurseforge) toast.add({ title: t('share.needsCurseforge', { n: needsCurseforge }), color: 'warning' })
+      if (failed?.length) toast.add({ title: t('share.someFailed', { n: failed.length }), description: failed.join(', '), color: 'warning' })
+      const blocked = await curseforge.getBlocked(instance.id).catch(() => [])
+      if (blocked.length) blockedModal.open(instance.id)
+    })
+  }
 })
 onBeforeUnmount(() => {
   unlistenShare?.()

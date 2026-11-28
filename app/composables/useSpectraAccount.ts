@@ -30,12 +30,19 @@ export interface FriendRequest {
   user: Omit<SpectraFriend, 'friendshipId'>
 }
 
+const RAIL = 'spectra-signed-in'
+
 export const useSpectraAccount = () => {
   const user = useState<SpectraUser | null>('spectra-user', () => null)
   const loading = useState('spectra-loading', () => false)
   const error = useState<string | null>('spectra-error', () => null)
 
   const isSignedIn = computed(() => user.value != null)
+  // Whether the people rail is there. Until the session is confirmed it goes by
+  // the last known answer, so the page does not jump a moment after start.
+  const checked = useState('spectra-checked', () => false)
+  const remembered = useState('spectra-remembered', () => localStorage.getItem(RAIL) === '1')
+  const hasRail = computed(() => isSignedIn.value || (!checked.value && remembered.value))
   // How friends see you; shared so the titlebar avatar and the account panel agree.
   const presence = useState<PresenceMode>('spectra-presence', () => 'visible')
 
@@ -47,7 +54,11 @@ export const useSpectraAccount = () => {
     loading.value = true
     try {
       user.value = await invoke<SpectraUser | null>('spectra_session')
-    } catch {
+      error.value = null
+      checked.value = true
+      localStorage.setItem(RAIL, isSignedIn.value ? '1' : '0')
+    } catch (e) {
+      error.value = errorText(e)
       // Keep the last known account state during a temporary network failure.
       // The native command returns null when the saved session was revoked.
     } finally {
@@ -70,12 +81,13 @@ export const useSpectraAccount = () => {
   async function logout() {
     await invoke('spectra_logout').catch(() => {})
     user.value = null
+    localStorage.setItem(RAIL, '0')
     useAddonsStore().checkAvailable()
   }
 
   const displayName = computed(() => user.value?.username || user.value?.name || '')
 
-  return { user, loading, error, isSignedIn, presence, displayName, api, refresh, login, logout, linkMinecraft }
+  return { user, loading, error, isSignedIn, hasRail, presence, displayName, api, refresh, login, logout, linkMinecraft }
 }
 
 export function spectraInitial(name?: string | null) {

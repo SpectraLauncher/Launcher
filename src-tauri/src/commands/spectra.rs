@@ -50,6 +50,12 @@ fn client() -> &'static reqwest::Client {
 /// markdown sanitiser in the Modrinth browser, say — could drive the whole
 /// account API. Adding a screen means adding its route here on purpose.
 pub fn allowed(method: &str, path: &str) -> bool {
+    // Only the description of a pack: without `meta` the route counts a download
+    // and answers with the archive itself.
+    if let Some(code) = path.strip_prefix("/api/share/").and_then(|p| p.strip_suffix("?meta")) {
+        return method == "GET" && !code.is_empty() && code.chars().all(|c| c.is_ascii_alphanumeric());
+    }
+
     let path = path.split('?').next().unwrap_or("");
     let segments: Vec<&str> = path.trim_matches('/').split('/').collect();
 
@@ -64,7 +70,7 @@ pub fn allowed(method: &str, path: &str) -> bool {
             | ("GET", ["api", "shares"])
             | ("DELETE", ["api", "share", _])
             | ("POST", ["api", "share", _, "extend"])
-            | ("POST" | "DELETE", ["api", "share", _, "invite"])
+            | ("POST" | "PATCH" | "DELETE", ["api", "share", _, "invite"])
             | ("GET", ["api", "users"])
             | ("POST", ["api", "me", "activity" | "minecraft"])
             | ("GET", ["api", "auth", "get-session"])
@@ -308,7 +314,9 @@ mod tests {
             ("DELETE", "/api/share/ABC123"),
             ("POST", "/api/share/ABC123/extend"),
             ("POST", "/api/share/ABC123/invite"),
+            ("PATCH", "/api/share/ABC123/invite"),
             ("DELETE", "/api/share/ABC123/invite"),
+            ("GET", "/api/share/ABC123?meta"),
             ("GET", "/api/users?q=mako"),
             ("POST", "/api/me/activity"),
             ("POST", "/api/me/minecraft"),
@@ -340,6 +348,9 @@ mod tests {
             ("GET", "/api/friends/../admin/users"),
             ("GET", "/api/friendsx"),
             ("GET", "/api/share/ABC123/complete"),
+            ("GET", "/api/share/ABC123"),
+            ("GET", "/api/share/../admin/users?meta"),
+            ("POST", "/api/share/ABC123?meta"),
             ("GET", "/"),
             ("GET", "/render/full/mako/full.png"),
         ] {

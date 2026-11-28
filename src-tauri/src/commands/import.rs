@@ -610,12 +610,21 @@ fn scan_modrinth() -> Vec<ExternalInstance> {
     let mut out = Vec::new();
     let Some(data) = dirs::data_dir() else { return out };
     for app in ["ModrinthApp", "com.modrinth.theseus"] {
-        let root = data.join(app).join("profiles");
+        let base = data.join(app);
+        match read_modrinth_db(&base) {
+            Ok(found) => out.extend(found),
+            Err(e) => log::warn!("could not read the Modrinth app's database: {e}"),
+        }
+        // Before 2024 every profile carried its own profile.json instead.
+        let root = base.join("profiles");
         let Ok(entries) = std::fs::read_dir(&root) else { continue };
         for e in entries.flatten() {
             let dir = e.path();
             let meta = dir.join("profile.json");
             if !dir.is_dir() || !meta.exists() {
+                continue;
+            }
+            if out.iter().any(|i: &ExternalInstance| Path::new(&i.path) == dir) {
                 continue;
             }
             let (name, mc, loader, lver) = parse_modrinth_profile(&meta, &dir_name(&dir));
@@ -631,6 +640,78 @@ fn scan_modrinth() -> Vec<ExternalInstance> {
         }
     }
     out
+}
+
+/// The Modrinth app keeps its instances in `app.db`. Its schema changed in 2026:
+/// `profiles` became `instances` with the game version in a content set.
+fn read_modrinth_db(base: &Path) -> Result<Vec<ExternalInstance>, rusqlite::Error> {
+    use rusqlite::{Connection, OpenFlags};
+
+    const CURRENT: &str = "SELECT i.path, i.name, s.game_version, s.loader, s.loader_version
+        FROM instances i
+        LEFT JOIN instance_content_sets s ON s.id = i.applied_content_set_id
+        ORDER BY i.last_played IS NULL, i.last_played DESC, i.name";
+    const BEFORE_2026: &str = "SELECT path, name, game_version, mod_loader, mod_loader_version
+        FROM profiles ORDER BY last_played IS NULL, last_played DESC, name";
+
+    let file = base.join("app.db");
+    if !file.is_file() {
+        return Ok(Vec::new());
+    }
+    // Read-only: the app may be running and the file is not ours.
+    let db = Connection::open_with_flags(&file, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    db.busy_timeout(std::time::Duration::from_secs(2))?;
+
+    let has = |table: &str| {
+        db.query_row("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1", [table], |_| Ok(()))
+            .is_ok()
+    };
+    let sql = if has("instances") {
+        CURRENT
+    } else if has("profiles") {
+        BEFORE_2026
+    } else {
+        return Ok(Vec::new());
+    };
+
+    let root = db
+        .query_row("SELECT custom_dir FROM settings", [], |r| r.get::<_, Option<String>>(0))
+        .ok()
+        .flatten()
+        .map(PathBuf::from)
+        .unwrap_or_else(|| base.to_path_buf())
+        .join("profiles");
+
+    let mut query = db.prepare(sql)?;
+    let rows = query.query_map([], |r| {
+        Ok((
+            r.get::<_, String>(0)?,
+            r.get::<_, String>(1)?,
+            r.get::<_, Option<String>>(2)?,
+            r.get::<_, Option<String>>(3)?,
+            r.get::<_, Option<String>>(4)?,
+        ))
+    })?;
+
+    let mut out = Vec::new();
+    for row in rows {
+        let (path, name, mc_version, loader, loader_version) = row?;
+        let dir = root.join(path);
+        if !dir.is_dir() {
+            continue;
+        }
+        let dir = dir.to_string_lossy().into_owned();
+        out.push(ExternalInstance {
+            launcher: "modrinth".into(),
+            name,
+            game_dir: dir.clone(),
+            path: dir,
+            mc_version,
+            loader: loader.map(|l| l.to_lowercase()).filter(|l| l != "vanilla"),
+            loader_version,
+        });
+    }
+    Ok(out)
 }
 
 fn parse_modrinth_profile(
@@ -657,4 +738,56 @@ fn parse_modrinth_profile(
 
 fn dir_name(p: &Path) -> String {
     p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+}
+
+#[cfg(test)]
+mod modrinth_tests {
+    use super::read_modrinth_db;
+
+    fn app(schema: &str) -> std::path::PathBuf {
+        let base = std::env::temp_dir().join(format!("spectra-mrapp-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(base.join("profiles").join("Pack")).unwrap();
+        rusqlite::Connection::open(base.join("app.db")).unwrap().execute_batch(schema).unwrap();
+        base
+    }
+
+    #[test]
+    fn reads_the_current_schema() {
+        let base = app("
+            CREATE TABLE settings (custom_dir TEXT);
+            INSERT INTO settings VALUES (NULL);
+            CREATE TABLE instances (path TEXT, name TEXT, applied_content_set_id TEXT, last_played INTEGER);
+            CREATE TABLE instance_content_sets (id TEXT, game_version TEXT, loader TEXT, loader_version TEXT);
+            INSERT INTO instances VALUES ('Pack', 'My pack', 'a', 5), ('Gone', 'Deleted', 'a', 9);
+            INSERT INTO instance_content_sets VALUES ('a', '26.1.2', 'neoforge', '26.1.2.130');");
+        let found = read_modrinth_db(&base).unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].name, "My pack");
+        assert_eq!(found[0].mc_version.as_deref(), Some("26.1.2"));
+        assert_eq!(found[0].loader.as_deref(), Some("neoforge"));
+        assert_eq!(found[0].loader_version.as_deref(), Some("26.1.2.130"));
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn reads_the_older_schema_and_skips_no_database() {
+        let base = app("
+            CREATE TABLE settings (custom_dir TEXT);
+            INSERT INTO settings VALUES (NULL);
+            CREATE TABLE profiles (path TEXT, name TEXT, game_version TEXT, mod_loader TEXT,
+                                   mod_loader_version TEXT, last_played INTEGER);
+            INSERT INTO profiles VALUES ('Pack', 'Old pack', '1.20.1', 'vanilla', NULL, NULL);");
+        let found = read_modrinth_db(&base).unwrap();
+        assert_eq!((found.len(), found[0].loader.clone()), (1, None));
+        std::fs::remove_dir_all(&base).unwrap();
+        assert!(read_modrinth_db(&base).unwrap().is_empty());
+    }
+
+    #[test]
+    #[ignore = "reads the Modrinth app installed on this computer"]
+    fn lists_this_computer() {
+        for i in super::scan_modrinth() {
+            println!("{} | {:?} | {:?} {:?}", i.name, i.mc_version, i.loader, i.loader_version);
+        }
+    }
 }

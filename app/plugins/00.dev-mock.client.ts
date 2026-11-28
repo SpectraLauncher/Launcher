@@ -112,22 +112,41 @@ export default defineNuxtPlugin(() => {
       case 'plugin:store|get': return [null, false]
       case 'plugin:app|version': return '1.1.0'
       case 'get_settings': return settings
-      case 'spectra_session': return { id: 'me', name: 'Makoto', username: 'makotopd', email: 'makoto@example.com', image: null, emailVerified: true, mcUsername: 'makotopd' }
+      case 'spectra_session': if (new URLSearchParams(location.search).has('signedout')) return null; return { id: 'me', name: 'Makoto', username: 'makotopd', email: 'makoto@example.com', image: null, emailVerified: true, mcUsername: 'makotopd' }
       case 'spectra_api':
+        if (args?.path === '/api/friends' && new URLSearchParams(location.search).has('nofriendsload')) throw { code: 'network', message: 'network error' }
         if (args?.path === '/api/friends') return {
           presence,
           incoming: [{ id: 7, created: Date.now(), user: { id: 'u7', name: 'Kuba', username: 'kubaa', image: null, status: 'online' } }],
-          outgoing: [],
-          friends: [
+          outgoing: [{ id: 8, created: Date.now(), user: { id: 'u8', name: 'Nina', username: 'nina_mc', image: null, mcUsername: 'Ninja', status: 'offline' } }],
+          friends: new URLSearchParams(location.search).has('nofriends') ? [] : [
             { id: 'u1', name: 'Ola', username: 'ola_mc', image: null, mcUsername: 'OlaBuilds', friendshipId: 1, status: 'in_game' },
             { id: 'u2', name: 'Tomek', username: 'tomek', image: null, mcUsername: 'Tomeczek', friendshipId: 2, status: 'online' },
             { id: 'u3', name: 'Zuza', username: 'zuza', image: null, friendshipId: 3, status: 'dnd' },
             { id: 'u4', name: 'Bartek', username: 'bartek', image: null, friendshipId: 4, status: 'offline' },
+            ...(new URLSearchParams(location.search).has('many') ? Array.from({ length: 14 }, (_, i) => ({ id: `m${i}`, name: `Friend ${i}`, username: `friend_${i}`, image: null, friendshipId: 50 + i, status: i % 3 ? 'offline' : 'online' })) : []),
           ],
         }
         if (args?.path === '/api/presence') { presence = args.body.mode; return null }
-        if (args?.path?.startsWith('/api/notifications') && args.method === 'GET') return { unread: 0, notifications: [] }
+        if (args?.path?.startsWith('/api/notifications') && args.method === 'GET') return new URLSearchParams(location.search).has('noinbox') ? { unread: 0, notifications: [] } : { unread: 2, notifications: [
+          { id: 3, kind: 'instance_update', shareCode: 'K7PX2Q', data: { name: 'SprocketSMP', revision: 4 }, read: false, created: Date.now() - 12 * 60_000, actor: { id: 'u1', name: 'Ola', username: 'ola_mc', image: null } },
+          { id: 2, kind: 'friend_request', shareCode: null, data: null, read: false, created: Date.now() - 3 * 3_600_000, actor: { id: 'u7', name: 'Kuba', username: 'kubaa', image: null } },
+          { id: 1, kind: 'instance_invite', shareCode: 'N3W0NE', data: { name: 'Create: Astral' }, read: true, created: Date.now() - 2 * day, actor: { id: 'u1', name: 'Ola', username: 'ola_mc', image: null } },
+        ] }
+        if (args?.path?.startsWith('/api/users')) return { users: args.path.endsWith('zzz') ? [] : [
+          { id: 'u1', name: 'Ola', username: 'ola_mc', image: null, mcUsername: 'OlaBuilds', relation: 'friend' },
+          { id: 'u9', name: 'Olek', username: 'olek', image: null, mcUsername: 'Olek_PL', relation: null },
+        ] }
+        if (args?.path?.endsWith('/invite')) return { sent: 1 }
+        if (args?.path === '/api/shares' && new URLSearchParams(location.search).has('nopacks')) throw { code: 'network', message: 'network error' }
         if (args?.path === '/api/shares') return { shares: [{
+          code: 'AAAAAA', instance_id: 'cobblemon', name: 'Cobblemon Official Modpack', revision: 2, downloads: 1, expires: Date.now() + 5 * day,
+          canExtend: false, role: 'owner', owner: { id: 'me', name: 'Makoto', username: 'makotopd', image: null },
+          recipients: [{ user: { id: 'u1', name: 'Ola', username: 'ola_mc', image: null }, importedRevision: 1, outdated: true, canPush: false }],
+        }, {
+          code: 'BBBBBB', instance_id: 'bmc', name: 'Better MC', revision: 1, downloads: 0, expires: Date.now() + 5 * day,
+          canExtend: false, role: 'owner', owner: { id: 'me', name: 'Makoto', username: 'makotopd', image: null }, recipients: [],
+        }, {
           code: 'K7PX2Q', instance_id: null, name: 'SprocketSMP', revision: 4, downloads: 5, expires: Date.now() + 5 * day,
           canExtend: false, role: 'collaborator', owner: { id: 'u1', name: 'Ola', username: 'ola_mc', image: null },
           recipients: [
@@ -150,6 +169,30 @@ export default defineNuxtPlugin(() => {
       case 'modrinth_project': return api(`/project/${args?.projectId ?? args?.id}`).catch(() => null)
       case 'share_preview': return { modrinth: 18, curseforge: 6, unresolved: [], unresolved_bytes: 0 }
       case 'share_instance': throw { code: 'share_stale', message: 'revision 4 was pushed since you last updated — get it first' }
+      case 'take_create_code': return new URLSearchParams(location.search).get('code')
+      case 'get_minecraft_versions': return fetch('https://launchermeta.mojang.com/mc/game/version_manifest_v2.json').then(r => r.json())
+        .then(m => m.versions.filter((v: any) => args?.includeSnapshots || v.type === 'release').map((v: any) => ({ id: v.id, kind: v.type, release_time: v.releaseTime })))
+      case 'get_loader_support': {
+        const games = (list: [string, boolean][]) => Object.fromEntries(list)
+        const all = (list: string) => games(list.split(' ').map(v => [v.replace('*', ''), !v.endsWith('*')]))
+        return {
+          fabric: all('26.3 26.2 26.1.2 26.1.1 26.1 1.21.11 1.21.10 1.21.8 1.21.4 1.21.1 1.20.1 1.19.2 1.18.2 1.16.5 1.14.4'),
+          quilt: all('26.3 26.2 1.21.11 1.21.1 1.20.1 1.19.2 1.18.2'),
+          neoforge: all('26.3 26.2 26.1.2 26.1.1* 26.1* 1.21.11 1.21.10 1.21.9* 1.21.8 1.21.4 1.21.1 1.20.6'),
+          forge: all('26.3 26.2 26.1.2 1.21.11 1.21.1 1.20.1 1.19.2 1.18.2 1.16.5 1.12.2 1.8.9 1.7.10'),
+        }
+      }
+      case 'get_loader_versions':
+        if (args?.mcVersion === '1.18.2') throw { code: 'network', message: 'error sending request for url' }
+        return [['9-beta', false], ['8', true], ['7', true], ['6', true]].map(([n, stable]) => ({ version: `${args?.mcVersion}.${n}`, stable }))
+      case 'detect_external_instances': return new URLSearchParams(location.search).has('empty') ? [] : [
+        ['modrinth', 'Elysian Horizon', '1.21.1', 'neoforge'], ['modrinth', 'Fabric 26.2', '26.2', 'fabric'], ['modrinth', 'NeoForge 26.2', '26.2', 'neoforge'],
+        ['prism', 'GT New Horizons with a name long enough to be cut off somewhere', '1.7.10', 'forge'], ['prism', 'Vanilla', '26.3', null],
+        ['curseforge', 'All the Mods 10', '1.21.1', 'neoforge'], ['curseforge', 'RLCraft', '1.12.2', 'forge'], ['curseforge', 'Broken pack', null, null],
+      ].map(([launcher, name, mc_version, loader]) => ({ launcher, name, path: `C:/${name}`, game_dir: `C:/${name}`, mc_version, loader, loader_version: null }))
+      case 'import_share': return new Promise((_, no) => setTimeout(() => no({ code: 'not_found', message: 'this code does not exist or has expired' }), 1500))
+      case 'import_external_instance': if (args?.name === 'RLCraft') throw { code: 'io', message: 'the folder could not be read' }; return new Promise(() => {})
+      case 'create_instance': if (args?.name === 'fail') throw { code: 'disk_full', message: 'no space left on device' }; return { ...instances[0], id: 'created', name: args?.name }
       case 'share_revision': return 4
       case 'share_changes': return { revision: 4, changes: [
         { project_id: 'p3', name: 'Create', kind: 'mod', ours: '6.0.4', theirs: '6.0.6', by: 'them' },

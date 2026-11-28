@@ -10,6 +10,7 @@ const props = defineProps<{ instanceId: string, instanceName: string }>()
 const { t } = useI18n()
 const account = useSpectraAccount()
 const activity = useActivityCenter()
+const updatePack = usePackUpdate()
 const instances = useInstancesStore()
 
 interface Person { id: string, name: string | null, username: string | null, image: string | null }
@@ -265,9 +266,8 @@ const resolveAndPush = () => run('resolve', async () => {
 const pull = () => run('pull', async () => {
   if (!share.value) return
   const code = share.value.code
-  await activity.withTask(t('spectra.updating', { name: props.instanceName }), () =>
-    invoke('sync_share', { id: props.instanceId, code }))
-  await Promise.all([instances.load(), loadShare()])
+  await updatePack({ id: props.instanceId, name: props.instanceName }, code)
+  await loadShare()
 })
 
 const confirmingRevoke = ref(false)

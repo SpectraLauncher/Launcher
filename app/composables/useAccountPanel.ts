@@ -1,10 +1,20 @@
+export type PeopleView =
+  | { kind: 'person', id: string }
+  | { kind: 'inbox' | 'add' | 'me' | 'signIn' }
+
+/** What the panel beside the people rail shows; nothing while it is closed. */
 export const useAccountPanel = () => {
-  const isOpen = useState('account-panel-open', () => false)
+  const view = useState<PeopleView | null>('account-panel-view', () => null)
+
+  const shows = (v: PeopleView) =>
+    view.value?.kind === v.kind && (v.kind !== 'person' || (view.value as { id?: string }).id === v.id)
 
   return {
-    isOpen,
-    open: () => { isOpen.value = true },
-    close: () => { isOpen.value = false },
-    toggle: () => { isOpen.value = !isOpen.value },
+    view,
+    isOpen: computed(() => view.value !== null),
+    shows,
+    open: (v: PeopleView) => { view.value = v },
+    close: () => { view.value = null },
+    toggle: (v: PeopleView) => { view.value = shows(v) ? null : v },
   }
 }
