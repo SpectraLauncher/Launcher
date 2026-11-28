@@ -1,3 +1,18 @@
+## Changes (v1.1.2)
+
+### ✨ Features & Improvements
+- **Creating an instance has its own window**: There is no choice screen any more. The window opens on a form that is ready to create, with your own setup, modpacks and importing one tab apart. As soon as you pick a loader or a game version you see what works together: versions the loader doesn't run leave the list, ones that only have a beta build say so, and searching for an unsupported version offers the loaders that do run it.
+- **Drop a pack to import it**: A .mrpack or .zip dropped on the create window starts importing.
+- **Your friends are always in sight**: When you are signed in, a slim bar on the right shows your friends and their status, your notifications and your own account. Click a friend to open them: send them a pack, see the packs you share and who is behind, update or install one, or open their profile on the website.
+- **Favourite friends**: Star a friend to keep them at the top of the bar. Favourites are kept on this computer.
+- **A shared pack tells you what could not be installed**: Updating from a notification or from the Share tab now lists the mods that failed, the way the instance page already did.
+
+### 🐛 Bug Fixes
+- **The "not supported" message goes away**: When a loader didn't support the chosen game version, the message stayed even after you picked a loader that does. This is fixed when creating an instance and when changing the loader of an existing one.
+- **Importing from the Modrinth App works again**: Its instances didn't show up at all, because the app now keeps them in a database. Both the new and the old format are read.
+- **NeoForge on Minecraft 26.x is no longer called unsupported**: The launcher didn't recognise the new version numbers.
+- **Changing who can push updates works**: Allowing or stopping it for someone who already has the pack was refused by the launcher.
+
 ## Changes (v1.1.1)
 
 ### ✨ Features & Improvements
