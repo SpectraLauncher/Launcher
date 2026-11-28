@@ -485,6 +485,7 @@ pub async fn import_share(app: AppHandle, code: String) -> AppResult<ShareImport
     let cf_enabled = curseforge::cf_enabled();
     let loader = loader_str(&manifest.loader);
     let mc = Some(manifest.mc_version.clone());
+    let pinned: HashSet<String> = manifest.items.iter().map(|i| i.project_id.clone()).collect();
     let total = manifest.items.len() as u64;
     let mut installed = 0usize;
     let mut failed: Vec<String> = Vec::new();
@@ -496,24 +497,13 @@ pub async fn import_share(app: AppHandle, code: String) -> AppResult<ShareImport
                 needs_curseforge += 1;
                 continue;
             }
-            curseforge::curseforge_install_with_deps(
-                instance.id.clone(),
-                item.project_id.clone(),
-                item.version_id.clone(),
-                mc.clone(),
-                loader.clone(),
-            )
-            .await
-            .map(|_| ())
+            curseforge::install_with_deps(&instance.id, &item.project_id, &item.version_id, &mc, &loader, &pinned)
+                .await
+                .map(|_| ())
         } else {
-            modrinth::modrinth_install_with_deps(
-                instance.id.clone(),
-                item.version_id.clone(),
-                mc.clone(),
-                loader.clone(),
-            )
-            .await
-            .map(|_| ())
+            modrinth::install_with_deps(&instance.id, &item.version_id, &mc, &loader, &pinned)
+                .await
+                .map(|_| ())
         };
 
         match result {
@@ -747,6 +737,7 @@ pub async fn sync_share(app: AppHandle, id: String, code: String) -> AppResult<S
     let cf_enabled = curseforge::cf_enabled();
     let loader = loader_str(&manifest.loader);
     let mc = Some(manifest.mc_version.clone());
+    let pinned: HashSet<String> = manifest.items.iter().map(|i| i.project_id.clone()).collect();
     let total = todo.len() as u64;
     let mut installed = 0usize;
     let mut failed: Vec<String> = Vec::new();
@@ -758,24 +749,13 @@ pub async fn sync_share(app: AppHandle, id: String, code: String) -> AppResult<S
                 needs_curseforge += 1;
                 continue;
             }
-            curseforge::curseforge_install_with_deps(
-                id.clone(),
-                item.project_id.clone(),
-                item.version_id.clone(),
-                mc.clone(),
-                loader.clone(),
-            )
-            .await
-            .map(|_| ())
+            curseforge::install_with_deps(&id, &item.project_id, &item.version_id, &mc, &loader, &pinned)
+                .await
+                .map(|_| ())
         } else {
-            modrinth::modrinth_install_with_deps(
-                id.clone(),
-                item.version_id.clone(),
-                mc.clone(),
-                loader.clone(),
-            )
-            .await
-            .map(|_| ())
+            modrinth::install_with_deps(&id, &item.version_id, &mc, &loader, &pinned)
+                .await
+                .map(|_| ())
         };
 
         match result {
@@ -900,6 +880,7 @@ pub async fn share_resolve(
     let loader = loader_str(&manifest.loader);
     let mc = Some(manifest.mc_version.clone());
     let cf_enabled = curseforge::cf_enabled();
+    let pinned: HashSet<String> = manifest.items.iter().map(|i| i.project_id.clone()).collect();
     let (mut installed, mut removed, mut needs_curseforge) = (0usize, 0usize, 0usize);
     let mut failed: Vec<String> = Vec::new();
 
@@ -921,30 +902,16 @@ pub async fn share_resolve(
                 needs_curseforge += 1;
                 continue;
             }
-            curseforge::curseforge_install_with_deps(
-                id.clone(),
-                item.project_id.clone(),
-                item.version_id.clone(),
-                mc.clone(),
-                loader.clone(),
-            )
-            .await
-            .map(|_| ())
+            curseforge::install_with_deps(&id, &item.project_id, &item.version_id, &mc, &loader, &pinned)
+                .await
+                .map(|_| ())
         } else {
-            modrinth::modrinth_install_with_deps(id.clone(), item.version_id.clone(), mc.clone(), loader.clone())
+            modrinth::install_with_deps(&id, &item.version_id, &mc, &loader, &pinned)
                 .await
                 .map(|_| ())
         };
         match result {
-            Ok(()) => {
-                installed += 1;
-                // The install replaced the index entry; the old jar is still on disk.
-                if let Some(mine) = mine.filter(|m| m.filename != item.filename) {
-                    let path = game_dir.join(folder_for_kind(&mine.kind)).join(&mine.filename);
-                    let _ = std::fs::remove_file(&path);
-                    let _ = std::fs::remove_file(path.with_extension("jar.disabled"));
-                }
-            }
+            Ok(()) => installed += 1,
             Err(e) => {
                 log::warn!("merge: {} failed: {e}", item.name);
                 failed.push(item.name.clone());
@@ -975,7 +942,7 @@ pub fn take_pending_share(state: tauri::State<'_, crate::AppState>) -> Option<St
 #[cfg(test)]
 mod tests {
     use super::{code_from_url, diff_items, origin_for, plan_sync};
-    use crate::commands::modrinth::InstalledItem;
+    use crate::commands::modrinth::{install_with_deps, remove_replaced, ContentIndex, InstalledItem};
     use std::collections::HashSet;
 
     fn item(project: &str, version: &str) -> InstalledItem {
@@ -1064,5 +1031,77 @@ mod tests {
         assert_eq!(code_from_url("spectra://share?x=1"), None);
         assert_eq!(code_from_url("spectra://share/AB"), None);
         assert_eq!(code_from_url("https://usespectra.app/s/ABC123"), None);
+    }
+
+    #[test]
+    fn a_new_version_replaces_the_old_file() {
+        let _guard = crate::paths::lock_data_dir();
+        let root = std::env::temp_dir().join(format!("spectra-replace-{}", uuid::Uuid::new_v4()));
+        std::env::set_var("SPECTRA_DATA_DIR", &root);
+        let mods = crate::paths::instance_game_dir("replace").join("mods");
+        std::fs::create_dir_all(&mods).unwrap();
+        for f in ["sodium-1.jar.disabled", "sodium-2.jar", "lithium.jar"] {
+            std::fs::write(mods.join(f), b"x").unwrap();
+        }
+        let old = InstalledItem { filename: "sodium-1.jar".into(), ..item("sodium", "v1") };
+        let mut index = ContentIndex { items: vec![old, item("lithium", "v1")] };
+
+        remove_replaced("replace", &mut index, "sodium", "sodium-2.jar");
+        assert!(!mods.join("sodium-1.jar.disabled").exists());
+        assert!(mods.join("sodium-2.jar").exists() && mods.join("lithium.jar").exists());
+        assert_eq!(index.items.len(), 1);
+
+        // Installing the very same file again must not delete it.
+        index.items.push(InstalledItem { filename: "Sodium-2.jar".into(), ..item("sodium", "v2") });
+        remove_replaced("replace", &mut index, "sodium", "sodium-2.jar");
+        assert!(mods.join("sodium-2.jar").exists());
+
+        std::fs::remove_dir_all(&root).unwrap();
+        std::env::remove_var("SPECTRA_DATA_DIR");
+    }
+
+    #[tokio::test]
+    #[ignore = "downloads from Modrinth"]
+    async fn a_pack_keeps_the_version_it_names() {
+        const SODIUM: &str = "AANobbMI";
+        const SODIUM_OLD: &str = "SMxNOGZ6";
+        const SODIUM_NEW: &str = "S7r4WOXY";
+        // Requires Sodium without naming a version of it.
+        const SODIUM_EXTRA: &str = "F1bh5wGE";
+
+        let _guard = crate::paths::lock_data_dir();
+        let root = std::env::temp_dir().join(format!("spectra-pinned-{}", uuid::Uuid::new_v4()));
+        std::env::set_var("SPECTRA_DATA_DIR", &root);
+        let (mc, loader) = (Some("1.21.1".to_string()), Some("fabric".to_string()));
+        let sodiums = |id: &str| {
+            let mods = crate::paths::instance_game_dir(id).join("mods");
+            let mut out: Vec<String> = std::fs::read_dir(mods).unwrap().flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .filter(|f| f.starts_with("sodium-fabric"))
+                .collect();
+            out.sort();
+            out
+        };
+
+        // Pinned: the latest Sodium is never downloaded.
+        let pinned: HashSet<String> = [SODIUM.to_string()].into();
+        install_with_deps("pack", SODIUM_EXTRA, &mc, &loader, &pinned).await.unwrap();
+        assert!(sodiums("pack").is_empty());
+        install_with_deps("pack", SODIUM_OLD, &mc, &loader, &pinned).await.unwrap();
+        assert_eq!(sodiums("pack"), ["sodium-fabric-0.8.13+mc1.21.1.jar"]);
+
+        // An update of the pack swaps the version instead of adding it.
+        install_with_deps("pack", SODIUM_NEW, &mc, &loader, &pinned).await.unwrap();
+        assert_eq!(sodiums("pack"), ["sodium-fabric-0.8.14-beta.2+mc1.21.1.jar"]);
+
+        // Not pinned: the dependency comes along, then gives way to the chosen version.
+        let none = HashSet::new();
+        install_with_deps("by-hand", SODIUM_EXTRA, &mc, &loader, &none).await.unwrap();
+        assert_eq!(sodiums("by-hand").len(), 1);
+        install_with_deps("by-hand", SODIUM_OLD, &mc, &loader, &none).await.unwrap();
+        assert_eq!(sodiums("by-hand"), ["sodium-fabric-0.8.13+mc1.21.1.jar"]);
+
+        std::fs::remove_dir_all(&root).unwrap();
+        std::env::remove_var("SPECTRA_DATA_DIR");
     }
 }

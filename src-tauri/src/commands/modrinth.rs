@@ -805,17 +805,51 @@ pub async fn modrinth_install_with_deps(
     game_version: Option<String>,
     loader: Option<String>,
 ) -> AppResult<Vec<InstalledItem>> {
+    install_with_deps(&instance_id, &version_id, &game_version, &loader, &Default::default()).await
+}
+
+/// `pinned` are projects the caller installs itself, at a version of its own
+/// choosing: they are never pulled in as someone's dependency at the latest one.
+pub(crate) async fn install_with_deps(
+    instance_id: &str,
+    version_id: &str,
+    game_version: &Option<String>,
+    loader: &Option<String>,
+    pinned: &std::collections::HashSet<String>,
+) -> AppResult<Vec<InstalledItem>> {
     let http = client()?;
-    let mut index = read_content_index(&instance_id);
+    let mut index = read_content_index(instance_id);
     let mut visited: std::collections::HashSet<String> =
-        index.items.iter().map(|i| i.project_id.clone()).collect();
+        index.items.iter().map(|i| i.project_id.clone()).chain(pinned.iter().cloned()).collect();
     let mut added: Vec<InstalledItem> = Vec::new();
 
-    install_rec(&http, &instance_id, &version_id, false, &game_version, &loader, &mut visited, &mut index, &mut added)
-        .await?;
+    let result =
+        install_rec(&http, instance_id, version_id, false, game_version, loader, &mut visited, &mut index, &mut added)
+            .await;
 
-    write_content_index(&instance_id, &index)?;
+    // Written even when a dependency failed: the files installed before it are on disk.
+    write_content_index(instance_id, &index)?;
+    result?;
     Ok(added)
+}
+
+/// Drops a project's previous entry from the index together with its file, so
+/// a new version never ends up next to the old one.
+pub(crate) fn remove_replaced(instance_id: &str, index: &mut ContentIndex, project_id: &str, filename: &str) {
+    index.items.retain(|old| {
+        if old.project_id != project_id {
+            return true;
+        }
+        // Windows names ignore case: removing one would remove the new file.
+        if !old.filename.eq_ignore_ascii_case(filename) {
+            let dir = paths::instance_game_dir(instance_id)
+                .join(crate::commands::share::folder_for_kind(&old.kind));
+            let name = safe_name(&old.filename);
+            let _ = std::fs::remove_file(dir.join(&name));
+            let _ = std::fs::remove_file(dir.join(format!("{name}.disabled")));
+        }
+        false
+    });
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -878,11 +912,14 @@ fn install_rec<'a>(
             author: None,
             env: None,
         };
-        index.items.retain(|i| i.project_id != item.project_id);
+        remove_replaced(instance_id, index, &item.project_id, &item.filename);
         index.items.push(item.clone());
         added.push(item);
 
         for dep in version.dependencies.iter().filter(|d| d.dependency_type == "required") {
+            if dep.project_id.as_ref().is_some_and(|pid| visited.contains(pid)) {
+                continue;
+            }
             let dep_version_id = if let Some(vid) = &dep.version_id {
                 Some(vid.clone())
             } else if let Some(pid) = &dep.project_id {

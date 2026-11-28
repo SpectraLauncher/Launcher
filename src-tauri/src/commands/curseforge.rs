@@ -616,36 +616,50 @@ pub async fn curseforge_install_with_deps(
     game_version: Option<String>,
     loader: Option<String>,
 ) -> AppResult<CfInstallResult> {
-    let mut index = read_content_index(&instance_id);
+    install_with_deps(&instance_id, &project_id, &file_id, &game_version, &loader, &Default::default()).await
+}
+
+/// `pinned`: see `modrinth::install_with_deps`.
+pub(crate) async fn install_with_deps(
+    instance_id: &str,
+    project_id: &str,
+    file_id: &str,
+    game_version: &Option<String>,
+    loader: &Option<String>,
+    pinned: &std::collections::HashSet<String>,
+) -> AppResult<CfInstallResult> {
+    let mut index = read_content_index(instance_id);
     let mut visited: std::collections::HashSet<String> =
-        index.items.iter().map(|i| i.project_id.clone()).collect();
+        index.items.iter().map(|i| i.project_id.clone()).chain(pinned.iter().cloned()).collect();
     let mut added = Vec::new();
     let mut blocked = Vec::new();
 
-    install_rec(
-        &instance_id,
-        &project_id,
-        &file_id,
+    let result = install_rec(
+        instance_id,
+        project_id,
+        file_id,
         false,
-        &game_version,
-        &loader,
+        game_version,
+        loader,
         &mut visited,
         &mut index,
         &mut added,
         &mut blocked,
     )
-    .await?;
+    .await;
 
-    write_content_index(&instance_id, &index)?;
+    // Written even when a dependency failed: the files installed before it are on disk.
+    write_content_index(instance_id, &index)?;
     if !blocked.is_empty() {
-        let mut all = blocked_mods(&instance_id);
+        let mut all = blocked_mods(instance_id);
         for b in &blocked {
             if !all.iter().any(|x| x.file_id == b.file_id) {
                 all.push(b.clone());
             }
         }
-        save_blocked_mods(&instance_id, &all);
+        save_blocked_mods(instance_id, &all);
     }
+    result?;
     Ok(CfInstallResult { added, blocked })
 }
 
@@ -729,7 +743,7 @@ fn install_rec<'a>(
             author: None,
             env: None,
         };
-        index.items.retain(|i| i.project_id != item.project_id);
+        crate::commands::modrinth::remove_replaced(instance_id, index, &item.project_id, &item.filename);
         index.items.push(item.clone());
         added.push(item);
 

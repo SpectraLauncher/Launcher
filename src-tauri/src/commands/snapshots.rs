@@ -214,6 +214,7 @@ pub async fn restore_snapshot(
     let cf_enabled = curseforge::cf_enabled();
     let loader = loader_str(&manifest.loader);
     let mc = Some(manifest.mc_version.clone());
+    let pinned: HashSet<String> = manifest.items.iter().map(|i| i.project_id.clone()).collect();
     let total = todo.len() as u64;
     let mut installed = 0usize;
     let mut failed: Vec<String> = Vec::new();
@@ -225,24 +226,13 @@ pub async fn restore_snapshot(
                 needs_curseforge += 1;
                 continue;
             }
-            curseforge::curseforge_install_with_deps(
-                id.clone(),
-                item.project_id.clone(),
-                item.version_id.clone(),
-                mc.clone(),
-                loader.clone(),
-            )
-            .await
-            .map(|_| ())
+            curseforge::install_with_deps(&id, &item.project_id, &item.version_id, &mc, &loader, &pinned)
+                .await
+                .map(|_| ())
         } else {
-            modrinth::modrinth_install_with_deps(
-                id.clone(),
-                item.version_id.clone(),
-                mc.clone(),
-                loader.clone(),
-            )
-            .await
-            .map(|_| ())
+            modrinth::install_with_deps(&id, &item.version_id, &mc, &loader, &pinned)
+                .await
+                .map(|_| ())
         };
 
         if let Err(e) = outcome {
