@@ -130,6 +130,21 @@
           </div>
           <div v-if="showChangelog && changelogHtml" class="mk-md mt-3 max-h-64 overflow-y-auto border-t border-primary/20 pt-3 text-sm" v-html="changelogHtml" />
         </div>
+
+        <div v-if="packBehind" class="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-primary/40 bg-primary/8 p-3.5">
+          <UIcon name="i-lucide-circle-arrow-up" class="size-4 shrink-0 text-primary" />
+          <div class="min-w-0 flex-1">
+            <p class="text-sm font-medium text-highlighted">{{ $t('instance.packUpdate', { n: liveRevision }) }}</p>
+            <p class="text-[13px] text-muted">{{ $t('instance.packUpdateHint') }}</p>
+          </div>
+          <UButton
+            size="xs"
+            :loading="updatingPack"
+            :disabled="isBusy"
+            :label="$t('instance.updateNow')"
+            @click="updatePack"
+          />
+        </div>
       </div>
 
       <UModal
@@ -234,7 +249,7 @@
       <div v-else>
         <InstanceLogs v-if="activeTab === 'logs'" :instance-id="id" :initial-rel="initialCrashRel" />
 
-        <InstanceContent v-else-if="activeTab === 'content'" :instance-id="id" :initial-kind="initialKind" />
+        <InstanceContent v-else-if="activeTab === 'content'" :key="instance.share_origin?.revision ?? 0" :instance-id="id" :initial-kind="initialKind" />
 
         <InstanceGameFiles v-else-if="isGameFileTab" :instance-id="id" :tab="activeTab as GameFileTab" @quick-play="handleQuickPlay" />
 
@@ -301,6 +316,7 @@ onMounted(async () => {
   await instances.ensureLoaded()
   mc.attach()
   checkModpackUpdate()
+  checkPackUpdate()
   try {
     if (await invoke<boolean>('is_instance_running', { id: id.value })) {
       activity.markRunning(id.value)
@@ -322,6 +338,45 @@ async function checkModpackUpdate() {
   try {
     modpackUpdate.value = await modrinth.checkModpackUpdate(id.value)
   } catch {  }
+}
+
+// A pack shared by a friend: the live revision is asked for here too, so a
+// dismissed notification does not take the only way to update with it.
+const notifications = useSpectraNotifications()
+const liveRevision = ref(0)
+const updatingPack = ref(false)
+const packBehind = computed(() =>
+  !!instance.value?.share_origin && liveRevision.value > instance.value.share_origin.revision)
+
+async function checkPackUpdate() {
+  const code = instance.value?.share_origin?.code
+  if (!code) return
+  // An expired code or no connection just means there is nothing to offer.
+  liveRevision.value = await invoke<number>('share_revision', { code }).catch(() => 0)
+}
+
+watch(() => notifications.items.value
+  .find(n => n.kind === 'instance_update' && n.shareCode === instance.value?.share_origin?.code)?.id,
+(note) => { if (note) checkPackUpdate() })
+
+async function updatePack() {
+  const target = instance.value
+  const code = target?.share_origin?.code
+  if (!target || !code) return
+  updatingPack.value = true
+  try {
+    const res = await activity.withTask(t('spectra.updating', { name: target.name }), () =>
+      invoke<{ failed: string[], needs_curseforge: number }>('sync_share', { id: target.id, code }))
+    await instances.load()
+    if (res.needs_curseforge) toast.add({ title: t('share.needsCurseforge', { n: res.needs_curseforge }), color: 'warning' })
+    if (res.failed.length) toast.add({ title: t('share.someFailed', { n: res.failed.length }), description: res.failed.join(', '), color: 'warning' })
+    else toast.add({ title: t('instance.updated'), color: 'success' })
+    notifications.poll()
+  } catch (e) {
+    toast.add({ title: errorText(e), color: 'error' })
+  } finally {
+    updatingPack.value = false
+  }
 }
 
 async function toggleChangelog() {

@@ -139,7 +139,9 @@
     "shortcutCreated": "快捷方式已添加到桌面",
     "exported": "实例已导出",
     "changeIcon": "更改图标",
-    "iconChanged": "图标已更改"
+    "iconChanged": "图标已更改",
+    "packUpdate": "此共享整合包的第 {n} 版已发布",
+    "packUpdateHint": "整合包中的模组和配置会被替换。你自己的模组会保留。"
   },
   "common": {
     "save": "保存",

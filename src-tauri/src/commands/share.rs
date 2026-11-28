@@ -572,6 +572,13 @@ async fn revision_of(code: &str) -> AppResult<u32> {
     Ok(meta.revision)
 }
 
+/// The revision now live, so a copy can tell it is behind without downloading
+/// the pack and without an account.
+#[tauri::command]
+pub async fn share_revision(code: String) -> AppResult<u32> {
+    revision_of(&normalize_code(&code)?).await
+}
+
 #[derive(Serialize)]
 pub struct ShareSyncResult {
     pub revision: u32,

@@ -150,6 +150,7 @@ export default defineNuxtPlugin(() => {
       case 'modrinth_project': return api(`/project/${args?.projectId ?? args?.id}`).catch(() => null)
       case 'share_preview': return { modrinth: 18, curseforge: 6, unresolved: [], unresolved_bytes: 0 }
       case 'share_instance': throw { code: 'share_stale', message: 'revision 4 was pushed since you last updated — get it first' }
+      case 'share_revision': return 4
       case 'share_changes': return { revision: 4, changes: [
         { project_id: 'p3', name: 'Create', kind: 'mod', ours: '6.0.4', theirs: '6.0.6', by: 'them' },
         { project_id: 'p9', name: 'Distant Horizons', kind: 'mod', ours: null, theirs: '2.3.0', by: 'them' },

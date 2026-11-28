@@ -139,7 +139,9 @@
     "shortcutCreated": "Skrót dodany na pulpicie",
     "exported": "Instancja wyeksportowana",
     "changeIcon": "Zmień ikonę",
-    "iconChanged": "Ikona zmieniona"
+    "iconChanged": "Ikona zmieniona",
+    "packUpdate": "Jest wersja {n} tej udostępnionej paczki",
+    "packUpdateHint": "Mody i konfiguracja z paczki zostaną zastąpione. Twoje własne mody zostają."
   },
   "common": {
     "save": "Zapisz",

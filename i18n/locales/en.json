@@ -139,7 +139,9 @@
     "shortcutCreated": "Shortcut added to the desktop",
     "exported": "Instance exported",
     "changeIcon": "Change icon",
-    "iconChanged": "Icon changed"
+    "iconChanged": "Icon changed",
+    "packUpdate": "Revision {n} of this shared pack is out",
+    "packUpdateHint": "The pack's mods and config are replaced. Your own mods stay."
   },
   "common": {
     "save": "Save",

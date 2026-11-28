@@ -139,7 +139,9 @@
     "shortcutCreated": "Verknüpfung auf dem Desktop angelegt",
     "exported": "Instanz exportiert",
     "changeIcon": "Symbol ändern",
-    "iconChanged": "Symbol geändert"
+    "iconChanged": "Symbol geändert",
+    "packUpdate": "Version {n} dieses geteilten Packs ist da",
+    "packUpdateHint": "Mods und Konfiguration des Packs werden ersetzt. Deine eigenen Mods bleiben."
   },
   "common": {
     "save": "Speichern",

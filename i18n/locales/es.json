@@ -139,7 +139,9 @@
     "shortcutCreated": "Acceso directo añadido al escritorio",
     "exported": "Instancia exportada",
     "changeIcon": "Cambiar icono",
-    "iconChanged": "Icono cambiado"
+    "iconChanged": "Icono cambiado",
+    "packUpdate": "Ya está la revisión {n} de este paquete compartido",
+    "packUpdateHint": "Se reemplazan los mods y la configuración del paquete. Tus propios mods se quedan."
   },
   "common": {
     "save": "Guardar",

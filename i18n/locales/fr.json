@@ -139,7 +139,9 @@
     "shortcutCreated": "Raccourci ajouté sur le bureau",
     "exported": "Instance exportée",
     "changeIcon": "Changer l'icône",
-    "iconChanged": "Icône changée"
+    "iconChanged": "Icône changée",
+    "packUpdate": "La révision {n} de ce pack partagé est sortie",
+    "packUpdateHint": "Les mods et la configuration du pack sont remplacés. Tes propres mods restent."
   },
   "common": {
     "save": "Enregistrer",
