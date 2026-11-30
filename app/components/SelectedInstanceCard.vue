@@ -1,9 +1,14 @@
 <template>
-  <div v-if="selected" class="flex flex-wrap items-center gap-4 rounded-xl border border-default bg-muted p-4">
+  <div v-if="selected" class="relative flex flex-wrap items-center gap-4 rounded-xl border border-default bg-muted p-4 transition-colors hover:border-(--ui-border-accented) hover:bg-elevated">
     <InstanceIcon :instance="selected" class="size-16 rounded-xl text-[24px]" />
     <div class="min-w-0 flex-1">
       <div class="flex items-center gap-2">
-        <span class="truncate text-base font-semibold text-highlighted">{{ selected.name }}</span>
+        <!-- The link covers the whole card; the buttons sit above it. -->
+        <NuxtLink
+          :to="`/instance/${selected.id}`"
+          draggable="false"
+          class="truncate text-base font-semibold text-highlighted outline-none after:absolute after:inset-0 after:rounded-xl after:outline-primary focus-visible:after:outline-2"
+        >{{ selected.name }}</NuxtLink>
         <UBadge v-if="playing" color="primary" variant="subtle" size="sm" :label="$t('instanceCard.nowPlaying')" />
       </div>
       <div class="mt-0.5 truncate text-[13px] tabular-nums text-muted">{{ subtitle }}</div>
@@ -13,7 +18,7 @@
       </p>
     </div>
 
-    <div class="flex items-center gap-2">
+    <div class="relative flex items-center gap-2">
       <UButton
         v-if="playing"
         color="error"
