@@ -1,20 +1,29 @@
 <template>
   <Transition
-    enter-active-class="transition duration-200 ease-out motion-reduce:transition-none"
-    enter-from-class="translate-x-8 opacity-0"
-    leave-active-class="transition duration-150 ease-in motion-reduce:transition-none"
-    leave-to-class="translate-x-8 opacity-0"
+    enter-active-class="transition-opacity duration-200 ease-out"
+    enter-from-class="opacity-0"
+    leave-active-class="transition-opacity duration-150 ease-out"
+    leave-to-class="opacity-0"
+  >
+    <div v-if="view" class="absolute inset-0 z-20 bg-black/60" aria-hidden="true" />
+  </Transition>
+  <Transition
+    enter-active-class="transition duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
+    enter-from-class="translate-x-[calc(100%+0.75rem)] motion-reduce:translate-x-0 motion-reduce:opacity-0"
+    leave-active-class="transition duration-150 ease-in"
+    leave-to-class="translate-x-[calc(100%+0.75rem)] motion-reduce:translate-x-0 motion-reduce:opacity-0"
   >
     <aside
       v-if="view"
       ref="panelEl"
+      role="dialog"
       tabindex="-1"
       :aria-label="title"
-      class="absolute top-0 right-0 z-20 flex h-full w-[380px] flex-col border-l border-default bg-muted shadow-[-16px_0_48px_rgba(0,0,0,0.45)] outline-none"
+      class="absolute inset-y-3 right-3 z-20 flex w-[380px] flex-col overflow-hidden rounded-2xl border border-default bg-muted shadow-[0_24px_64px_rgba(0,0,0,0.5)] outline-none"
     >
       <PeoplePerson v-if="view.kind === 'person' && person" :key="person.id" :person="person" />
       <template v-else>
-        <div class="flex shrink-0 items-center gap-2 px-6 pt-6 pb-4">
+        <div class="flex shrink-0 items-center gap-2 border-b border-default py-3 pr-3 pl-5">
           <h2 class="flex-1 text-[15px] font-semibold text-highlighted">{{ title }}</h2>
           <UButton icon="i-lucide-x" color="neutral" variant="ghost" size="sm" square :aria-label="$t('common.close')" :title="$t('common.close')" @click="panel.close()" />
         </div>

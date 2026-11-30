@@ -1,6 +1,6 @@
 <template>
   <div class="flex min-h-0 flex-1 flex-col">
-    <header class="shrink-0 border-b border-default px-6 pt-6 pb-5">
+    <header class="shrink-0 border-b border-default p-5">
       <div class="flex items-center gap-4">
         <PersonAvatar :person="person" :size="64" :status="person.status" />
         <div class="min-w-0 flex-1">
@@ -14,7 +14,7 @@
           variant="ghost"
           size="sm"
           square
-          class="self-start"
+          class="-mt-2 -mr-2 self-start"
           :aria-label="$t('common.close')"
           :title="$t('common.close')"
           @click="panel.close()"
@@ -59,7 +59,7 @@
       <p v-if="error" role="alert" class="mt-3 text-[13px] text-error">{{ error }}</p>
     </header>
 
-    <div class="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+    <div class="min-h-0 flex-1 overflow-y-auto p-5">
       <template v-if="sending">
         <div class="mb-3 flex items-center gap-2">
           <h3 class="flex-1 text-[15px] font-semibold text-highlighted">{{ $t('spectra.sendTo', { name: personLabel(person) }) }}</h3>

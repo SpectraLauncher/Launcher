@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+  <div class="min-h-0 flex-1 overflow-y-auto p-5">
     <form class="flex gap-2" @submit.prevent="addFriend">
       <UInput
         v-model="query"

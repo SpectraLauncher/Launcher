@@ -1,5 +1,5 @@
 <template>
-  <div class="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 pb-6">
+  <div class="flex min-h-0 flex-1 flex-col overflow-y-auto p-5">
     <div class="flex items-center gap-4">
       <PersonAvatar :person="account.user.value" :size="64" :status="PRESENCE_STATUS[account.presence.value]" />
       <div class="min-w-0 flex-1">

@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+  <div class="min-h-0 flex-1 overflow-y-auto px-5 pt-1.5 pb-5">
     <p v-if="error" role="alert" class="mb-3 text-[13px] text-error">{{ error }}</p>
 
     <div v-if="!requests.length && !notes.length" class="flex flex-col items-center pt-16 text-center">

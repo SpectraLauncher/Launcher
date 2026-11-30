@@ -4,7 +4,7 @@
       <div
         data-tauri-drag-region
         class="pointer-events-auto fixed inset-x-0 top-0 z-[100] flex h-10 items-center gap-3 bg-(--mk-chrome) pr-2 text-sm text-toned select-none"
-        :class="isMac ? 'pl-[80px]' : ''"
+        :class="[isMac ? 'pl-[80px]' : '', DIM, panel.isOpen.value ? 'after:opacity-100' : 'after:opacity-0']"
         @pointerdown.self.stop
       >
         <div v-if="!isMac" data-tauri-drag-region class="flex w-16 shrink-0 justify-center">
@@ -60,7 +60,8 @@
         <div
           v-if="!isContentWindow && spectra.user.value?.emailVerified === false"
           role="status"
-          class="flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-amber-400/25 bg-amber-400/10 px-4 py-2 text-center text-xs text-amber-100"
+          class="relative flex shrink-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-amber-400/25 bg-amber-400/10 px-4 py-2 text-center text-xs text-amber-100"
+          :class="[DIM, panel.isOpen.value ? 'after:opacity-100' : 'after:opacity-0']"
         >
           <UIcon name="i-lucide-mail-warning" class="size-4 shrink-0" />
           <span>{{ t('spectra.verifyEmailWarning') }}</span>
@@ -71,7 +72,7 @@
 
         <div class="flex min-h-0 flex-1">
           <div class="relative min-w-0 flex-1 overflow-hidden">
-            <NuxtLayout>
+            <NuxtLayout :inert="panel.isOpen.value">
               <NuxtPage />
             </NuxtLayout>
 
@@ -97,6 +98,10 @@ import { convertFileSrc, invoke } from '@tauri-apps/api/core'
 import { emitTo, listen } from '@tauri-apps/api/event'
 import type { UnlistenFn } from '@tauri-apps/api/event'
 
+/** Darkens the bars above the page while the people panel is open; they stay clickable. */
+const DIM = "after:pointer-events-none after:absolute after:inset-0 after:bg-black/60 after:transition-opacity after:duration-200 after:content-['']"
+
+const panel = useAccountPanel()
 const { t, locale } = useI18n()
 const theme = useThemeStore()
 const toast = useToast()

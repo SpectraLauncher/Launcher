@@ -235,8 +235,7 @@ The instance page puts its tab bar in a sticky strip directly under the header. 
 Flat by default. Depth comes from tonal steps (chrome, ground, surface, raised) and hairline borders. Hovering a card raises it one tonal step and strengthens its border; nothing lifts or casts a shadow. Shadows only appear on surfaces that float over the page.
 
 ### Shadow Vocabulary
-- **Overlay** (`box-shadow: 0 24px 64px rgba(0,0,0,0.5)`): modals and the file-drop target, over a 60% black scrim.
-- **Side sheet** (`box-shadow: -16px 0 48px rgba(0,0,0,0.45)`): the account sidebar sliding in from the right.
+- **Overlay** (`box-shadow: 0 24px 64px rgba(0,0,0,0.5)`): modals, the file-drop target and the people panel, over a 60% black scrim. The people panel slides in from the right with 16px corners, 12px in from the frame; the people rail beside it stays lit because it switches the panel.
 
 ### Named Rules
 
