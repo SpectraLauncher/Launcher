@@ -281,6 +281,9 @@ Squared mode sets `--ui-radius` to 0 and forces `border-radius: 0` on every elem
 - **Segmented control:** the content-kind switch is a card-surface track with an inset hairline and 2px padding. The selected option is pressed graphite with highlighted text, and counts are dimmed tabular numbers. It shares a row with search, Add and an overflow menu.
 - **Settings sections:** a vertical list of 8px-cornered rows, raised fill on the active row.
 
+### Chat
+Flat rows on both surfaces, never bubbles: a 32px face, semibold name, muted tabular time, and the next messages from the same person within five minutes without a face. Day labels and lines about the group are centred and muted. The accent only marks the unread count, the open conversation (10% tint) and links. Send is a neutral soft button; Delete shows on hover and asks once more in red. The panel and the separate window share the list (search, Chats / Friends / Groups as a segmented control) and the conversation.
+
 ### Content Table
 Calm and dense. It has a hairline frame with 12px corners, a card-surface header row with uppercase 11px column heads (the sorted column turns accent), 36px icons, names in medium weight, versions and dates in muted tabular text, and half-strength hairlines between rows. Disabled entries fade to 55%. The row hover is the card surface. The delete action is neutral until hovered, then turns red.
 

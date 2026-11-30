@@ -13,7 +13,21 @@
         <span
           v-if="unread"
           class="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold tabular-nums text-inverted"
-        >{{ unread > 9 ? '9+' : unread }}</span>
+        >{{ count(unread) }}</span>
+      </button>
+    </UTooltip>
+
+    <UTooltip v-if="chats.available.value" :text="$t('chat.title')" :content="{ side: 'left' }">
+      <button
+        type="button"
+        class="relative flex size-10 shrink-0 items-center justify-center rounded-xl transition-colors"
+        :class="panel.shows({ kind: 'chats' }) ? 'bg-primary/15 text-primary' : 'text-muted hover:bg-elevated hover:text-highlighted'"
+        :aria-label="chats.unread.value ? `${$t('chat.title')} (${chats.unread.value})` : $t('chat.title')"
+        :aria-expanded="panel.shows({ kind: 'chats' })"
+        @click="panel.toggle({ kind: 'chats' })"
+      >
+        <UIcon name="i-lucide-message-circle" class="size-5" />
+        <span v-if="chats.unread.value" class="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold tabular-nums text-inverted">{{ count(chats.unread.value) }}</span>
       </button>
     </UTooltip>
 
@@ -33,6 +47,22 @@
       <template v-else-if="!friends.loaded.value">
         <div v-for="n in 4" :key="n" class="size-10 shrink-0 animate-pulse rounded-full bg-elevated" />
       </template>
+      <template v-if="chats.available.value">
+        <UTooltip v-for="c in groupChats" :key="c.id" :text="c.name ?? $t('chat.group')" :content="{ side: 'left' }">
+          <button
+            type="button"
+            class="relative shrink-0 rounded-full outline-offset-3"
+            :class="panel.shows({ kind: 'group', id: c.id }) ? RING : ''"
+            :aria-label="c.unread ? `${c.name ?? $t('chat.group')} (${c.unread})` : c.name ?? $t('chat.group')"
+            :aria-expanded="panel.shows({ kind: 'group', id: c.id })"
+            @click="panel.toggle({ kind: 'group', id: c.id })"
+          >
+            <GroupAvatar :chat="c" ring="var(--mk-chrome)" />
+            <span v-if="c.unread" class="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold tabular-nums text-inverted">{{ count(c.unread) }}</span>
+          </button>
+        </UTooltip>
+        <div v-if="groupChats.length && friends.friends.value.length" class="my-1.5 h-px w-8 shrink-0 bg-(--ui-border-accented)" />
+      </template>
       <template v-for="(group, i) in groups" :key="i">
         <div v-if="i && group.length && groups[0]!.length" class="my-1.5 h-px w-8 shrink-0 bg-(--ui-border-accented)" />
         <UTooltip v-for="f in group" :key="f.id" :text="`${personLabel(f)}, ${$t(`spectra.status.${f.status}`)}`" :content="{ side: 'left' }">
@@ -41,13 +71,14 @@
             class="relative shrink-0 rounded-full outline-offset-3 transition-opacity"
             :class="[
               panel.shows({ kind: 'person', id: f.id }) ? RING : '',
-              f.status === 'offline' && !panel.shows({ kind: 'person', id: f.id }) ? 'opacity-50 hover:opacity-100 focus-visible:opacity-100' : '',
+              f.status === 'offline' && !waiting(f.id) && !panel.shows({ kind: 'person', id: f.id }) ? 'opacity-50 hover:opacity-100 focus-visible:opacity-100' : '',
             ]"
-            :aria-label="`${personLabel(f)}, ${$t(`spectra.status.${f.status}`)}`"
+            :aria-label="`${personLabel(f)}, ${$t(`spectra.status.${f.status}`)}${waiting(f.id) ? ` (${waiting(f.id)})` : ''}`"
             :aria-expanded="panel.shows({ kind: 'person', id: f.id })"
             @click="panel.toggle({ kind: 'person', id: f.id })"
           >
             <PersonAvatar :person="f" :size="40" :status="f.status" ring="var(--mk-chrome)" />
+            <span v-if="waiting(f.id)" class="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-semibold tabular-nums text-inverted">{{ count(waiting(f.id)) }}</span>
           </button>
         </UTooltip>
       </template>
@@ -92,9 +123,13 @@ const panel = useAccountPanel()
 const account = useSpectraAccount()
 const friends = useFriends()
 const notifications = useSpectraNotifications()
+const chats = useChats()
 
 const unread = computed(() => notifications.unread.value)
 const groups = computed(() => [friends.starred.value, friends.others.value])
+const groupChats = computed(() => chats.chats.value.filter(c => c.kind === 'group'))
+const waiting = (id: string) => chats.chatOf({ kind: 'person', id })?.unread ?? 0
+const count = (n: number) => (n > 9 ? '9+' : n)
 
 const failed = computed(() =>
   (!account.isSignedIn.value && !!account.error.value) || (!!friends.error.value && !friends.friends.value.length))
@@ -113,8 +148,10 @@ onBeforeUnmount(() => {
 })
 watch(() => account.user.value?.id, (id) => {
   friends.clear()
+  chats.clear()
   if (!id) return
   friends.load()
+  chats.start()
   notifications.start()
 }, { immediate: true })
 // A request or an answer came in.

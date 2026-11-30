@@ -820,6 +820,63 @@
     },
     "friendsFailed": "无法加载好友。重试"
   },
+  "chat": {
+    "title": "聊天",
+    "search": "搜索好友和聊天",
+    "tab": {
+      "chats": "聊天",
+      "friends": "好友",
+      "groups": "群组"
+    },
+    "none": {
+      "chats": "还没有聊天。选择一位好友开始吧。",
+      "friends": "还没有好友。通过用户名添加好友。",
+      "groups": "还没有群组。和好友一起创建一个吧。"
+    },
+    "noMatches": "没有匹配的名称。",
+    "newGroup": "新建群组",
+    "group": "群组",
+    "groupName": "群组名称",
+    "groupNamePlaceholder": "周五服务器小队",
+    "pickFriends": "选择成员",
+    "everyoneIn": "你的好友都已在群里。",
+    "createGroup": "创建群组",
+    "addPeople": "添加成员",
+    "removePerson": "移出群组",
+    "removeConfirm": "移出？",
+    "leave": "退出群组",
+    "leaveConfirm": "退出？再点一次",
+    "owner": "群主",
+    "you": "你",
+    "groupLine": "成员：{n}，在线：{online}",
+    "notFriend": "不在你的好友列表中",
+    "notWritable": "只能给好友发消息。",
+    "back": "返回聊天列表",
+    "openWindow": "在独立窗口中打开",
+    "pane": {
+      "chat": "聊天",
+      "packs": "整合包",
+      "people": "成员"
+    },
+    "placeholder": "发消息给 {name}",
+    "older": "显示更早的消息",
+    "deleted": "消息已删除",
+    "deleteMessage": "删除消息",
+    "deleteConfirm": "删除？",
+    "notSent": "未发送。",
+    "discard": "放弃",
+    "emptyThread": "这里还没有消息",
+    "emptyThreadHint": "和 {name} 打个招呼吧。",
+    "pickOne": "选择一个聊天",
+    "pickOneHint": "聊天和好友在左侧。",
+    "note": {
+      "created": "{who} 创建了群组“{name}”",
+      "added": "{who} 添加了 {name}",
+      "left": "{name} 退出了群组",
+      "removed": "{who} 移出了 {name}",
+      "renamed": "{who} 将群组改名为“{name}”"
+    }
+  },
   "snapshots": {
     "title": "还原点",
     "intro": "还原点会记住这个实例的模组、配置和内容清单——不包含存档。还原后实例会回到那个状态。",

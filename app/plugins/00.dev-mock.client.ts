@@ -89,6 +89,74 @@ export default defineNuxtPlugin(() => {
   })) ?? []
 
   let presence = 'visible'
+  const face = (id: string, username: string) => ({ id, name: username, username, image: null })
+  const ME = face('me', 'makotopd')
+  const OLA = face('u1', 'ola_mc')
+  const TOMEK = face('u2', 'tomek')
+  const MARTA = face('u5', 'marta')
+  let nextMessage = 100
+  const said = (chat: string, author: any, body: string | null, minutes: number, kind = 'text') =>
+    ({ id: nextMessage++, chat, author, kind, body, created: Date.now() - minutes * 60_000 })
+  const history: Record<string, any[]> = {
+    d1: [
+      said('d1', OLA, 'Grasz wieczorem? Wrzuciłam nową wersję SprocketSMP, jest tam już Create 6.', 1500),
+      said('d1', ME, 'Będę po 20', 1490),
+      said('d1', ME, 'Pobiorę paczkę wcześniej, żeby nie blokować', 1489),
+      said('d1', OLA, 'Super. Współrzędne bazy:\n-1240 / 71 / 388\nMapa: https://map.example.com/#sprocket.', 30),
+      said('d1', OLA, null, 24),
+      said('d1', OLA, 'Jestem już na serwerze', 12),
+    ],
+    g1: [
+      said('g1', OLA, 'Ekipa SprocketSMP', 4000, 'created'),
+      said('g1', TOMEK, 'Kto był ostatni przy reaktorze?', 70),
+      said('g1', MARTA, 'Na pewno nie ja', 66),
+      said('g1', ME, 'Ja nawet nie wiem, gdzie on stoi', 64),
+      said('g1', OLA, 'marta', 60, 'added'),
+      said('g1', TOMEK, 'No to mamy krater. Zrobię snapshot, zanim ktoś spróbuje to naprawiać, i dajcie znać, kto ma kopię świata sprzed wczoraj.', 5),
+    ],
+    d5: [said('d5', MARTA, 'Dzięki za pomoc z modami!', 9000)],
+  }
+  if (new URLSearchParams(location.search).has('long')) history.g1!.unshift(...Array.from({ length: 120 }, (_, i) => said('g1', i % 3 ? TOMEK : OLA, `Wiadomość numer ${i}`, 5000 - i)))
+  history.g1!.forEach((m) => { m.id = nextMessage++ })
+  const chatInfo: any[] = [
+    { id: 'd1', kind: 'dm', name: null, ownerId: null, members: [ME, OLA], unread: 2, writable: true },
+    { id: 'g1', kind: 'group', name: 'Ekipa SprocketSMP', ownerId: new URLSearchParams(location.search).has('owner') ? 'me' : 'u1', members: [OLA, ME, TOMEK, MARTA], unread: 1, writable: true },
+    { id: 'd5', kind: 'dm', name: null, ownerId: null, members: [ME, MARTA], unread: 0, writable: false },
+  ]
+  const chatView = (c: any) => ({ ...c, last: history[c.id]?.at(-1) ?? null, updated: history[c.id]?.at(-1)?.created ?? Date.now() })
+  const chatApi = (method: string, path: string, body: any) => {
+    const [, , , id, what, item] = path.split('?')[0]!.split('/')
+    const chat = chatInfo.find(c => c.id === id)
+    if (!id && method === 'GET') {
+      if (new URLSearchParams(location.search).has('nochat')) throw { code: 'unknown', message: 'Page not found: /api/chats' }
+      return { chats: chatInfo.map(chatView) }
+    }
+    if (!id) {
+      const made = body.userId
+        ? { id: `d${body.userId}`, kind: 'dm', name: null, ownerId: null, members: [ME, face(body.userId, 'tomek')], unread: 0, writable: true }
+        : { id: `g${Date.now()}`, kind: 'group', name: body.name, ownerId: 'me', members: [ME, ...body.userIds.map((u: string) => face(u, u))], unread: 0, writable: true }
+      chatInfo.push(made)
+      history[made.id] = body.userId ? [] : [said(made.id, ME, body.name, 0, 'created')]
+      return { chat: chatView(made) }
+    }
+    if (what === 'messages' && method === 'GET') {
+      const before = Number(new URLSearchParams(path.split('?')[1]).get('before')) || Infinity
+      const all = history[id]!.filter(m => m.id < before)
+      return { messages: all.slice(-50), more: all.length > 50 }
+    }
+    if (what === 'messages' && method === 'POST') {
+      if (body.body === 'fail') throw { code: 'network', message: 'network error' }
+      const message = said(id, ME, body.body, 0)
+      history[id]!.push(message)
+      return new Promise(done => setTimeout(() => done({ message }), 400))
+    }
+    if (what === 'messages') history[id]!.find(m => String(m.id) === item).body = null
+    if (what === 'read') chat.unread = 0
+    if (what === 'members' && method === 'DELETE') chat.members = chat.members.filter((m: any) => m.id !== item)
+    if (what === 'members' && method === 'POST') chat.members.push(...body.userIds.map((u: string) => face(u, u)))
+    if (method === 'PATCH') chat.name = body.name
+    return chat ? { chat: chatView(chat), ok: true } : null
+  }
   mockIPC((cmd, args: any) => {
     switch (cmd) {
       case 'list_instances': return instances
@@ -127,6 +195,7 @@ export default defineNuxtPlugin(() => {
             ...(new URLSearchParams(location.search).has('many') ? Array.from({ length: 14 }, (_, i) => ({ id: `m${i}`, name: `Friend ${i}`, username: `friend_${i}`, image: null, friendshipId: 50 + i, status: i % 3 ? 'offline' : 'online' })) : []),
           ],
         }
+        if (args?.path?.startsWith('/api/chats')) return chatApi(args.method, args.path, args.body)
         if (args?.path === '/api/presence') { presence = args.body.mode; return null }
         if (args?.path?.startsWith('/api/notifications') && args.method === 'GET') return new URLSearchParams(location.search).has('noinbox') ? { unread: 0, notifications: [] } : { unread: 2, notifications: [
           { id: 3, kind: 'instance_update', shareCode: 'K7PX2Q', data: { name: 'SprocketSMP', revision: 4 }, read: false, created: Date.now() - 12 * 60_000, actor: { id: 'u1', name: 'Ola', username: 'ola_mc', image: null } },
@@ -169,6 +238,8 @@ export default defineNuxtPlugin(() => {
       case 'modrinth_project': return api(`/project/${args?.projectId ?? args?.id}`).catch(() => null)
       case 'share_preview': return { modrinth: 18, curseforge: 6, unresolved: [], unresolved_bytes: 0 }
       case 'share_instance': throw { code: 'share_stale', message: 'revision 4 was pushed since you last updated — get it first' }
+      case 'take_chat_target': return new URLSearchParams(location.search).has('group') ? { kind: 'group', id: 'g1' } : null
+      case 'open_chat_window': return null
       case 'take_create_code': return new URLSearchParams(location.search).get('code')
       case 'get_minecraft_versions': return fetch('https://launchermeta.mojang.com/mc/game/version_manifest_v2.json').then(r => r.json())
         .then(m => m.versions.filter((v: any) => args?.includeSnapshots || v.type === 'release').map((v: any) => ({ id: v.id, kind: v.type, release_time: v.releaseTime })))

@@ -58,6 +58,10 @@ pub fn allowed(method: &str, path: &str) -> bool {
 
     let path = path.split('?').next().unwrap_or("");
     let segments: Vec<&str> = path.trim_matches('/').split('/').collect();
+    // Ids and codes only: a `..` would be resolved into another route on the way.
+    if !segments.iter().all(|s| s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')) {
+        return false;
+    }
 
     matches!(
         (method, segments.as_slice()),
@@ -67,6 +71,12 @@ pub fn allowed(method: &str, path: &str) -> bool {
             | ("DELETE", ["api", "notifications", _])
             | ("POST", ["api", "notifications", "read"])
             | ("POST", ["api", "presence"])
+            | ("GET" | "POST", ["api", "chats"])
+            | ("PATCH", ["api", "chats", _])
+            | ("GET" | "POST", ["api", "chats", _, "messages"])
+            | ("DELETE", ["api", "chats", _, "messages", _])
+            | ("POST", ["api", "chats", _, "members" | "read"])
+            | ("DELETE", ["api", "chats", _, "members", _])
             | ("GET", ["api", "shares"])
             | ("DELETE", ["api", "share", _])
             | ("POST", ["api", "share", _, "extend"])
@@ -208,7 +218,9 @@ pub async fn spectra_session() -> AppResult<Option<Value>> {
 #[tauri::command]
 pub async fn spectra_logout() -> AppResult<()> {
     let _ = call("POST", "/api/auth/sign-out", Some(serde_json::json!({}))).await;
-    save_token(None)
+    let saved = save_token(None);
+    crate::commands::chat::account_changed();
+    saved
 }
 
 #[tauri::command]
@@ -259,6 +271,7 @@ pub async fn redeem_login(app: AppHandle, token: String) {
             if let Err(e) = save_token(Some(session_token)) {
                 log::error!("could not store the Spectra session: {e}");
             }
+            crate::commands::chat::account_changed();
             let _ = app.emit("spectra://account", ());
         }
         Err(e) => {
@@ -310,6 +323,15 @@ mod tests {
             ("POST", "/api/notifications/read"),
             ("DELETE", "/api/notifications/9"),
             ("POST", "/api/presence"),
+            ("GET", "/api/chats"),
+            ("POST", "/api/chats"),
+            ("PATCH", "/api/chats/aB3"),
+            ("GET", "/api/chats/aB3/messages?before=12"),
+            ("POST", "/api/chats/aB3/messages"),
+            ("DELETE", "/api/chats/aB3/messages/12"),
+            ("POST", "/api/chats/aB3/members"),
+            ("DELETE", "/api/chats/aB3/members/u1"),
+            ("POST", "/api/chats/aB3/read"),
             ("GET", "/api/shares"),
             ("DELETE", "/api/share/ABC123"),
             ("POST", "/api/share/ABC123/extend"),
@@ -347,6 +369,10 @@ mod tests {
             // traversal and near misses
             ("GET", "/api/friends/../admin/users"),
             ("GET", "/api/friendsx"),
+            ("DELETE", "/api/chats/../members/u1"),
+            ("DELETE", "/api/friends/%2e%2e"),
+            ("DELETE", "/api/chats/aB3"),
+            ("GET", "/api/chats/stream"),
             ("GET", "/api/share/ABC123/complete"),
             ("GET", "/api/share/ABC123"),
             ("GET", "/api/share/../admin/users?meta"),

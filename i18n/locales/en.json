@@ -821,6 +821,63 @@
     },
     "friendsFailed": "Friends could not be loaded. Try again"
   },
+  "chat": {
+    "title": "Chats",
+    "search": "Search friends and chats",
+    "tab": {
+      "chats": "Chats",
+      "friends": "Friends",
+      "groups": "Groups"
+    },
+    "none": {
+      "chats": "No chats yet. Pick a friend to write to.",
+      "friends": "No friends yet. Add someone by their username.",
+      "groups": "No groups yet. Start one with your friends."
+    },
+    "noMatches": "Nothing with that name.",
+    "newGroup": "New group",
+    "group": "Group",
+    "groupName": "Group name",
+    "groupNamePlaceholder": "Friday server crew",
+    "pickFriends": "Who is in it",
+    "everyoneIn": "All your friends are already here.",
+    "createGroup": "Create group",
+    "addPeople": "Add people",
+    "removePerson": "Remove from group",
+    "removeConfirm": "Remove?",
+    "leave": "Leave group",
+    "leaveConfirm": "Leave? Click again",
+    "owner": "owner",
+    "you": "you",
+    "groupLine": "People: {n}, online: {online}",
+    "notFriend": "Not on your friends list",
+    "notWritable": "You can only write to friends.",
+    "back": "Back to chats",
+    "openWindow": "Open in its own window",
+    "pane": {
+      "chat": "Chat",
+      "packs": "Packs",
+      "people": "People"
+    },
+    "placeholder": "Write to {name}",
+    "older": "Show older messages",
+    "deleted": "Message deleted",
+    "deleteMessage": "Delete message",
+    "deleteConfirm": "Delete?",
+    "notSent": "Not sent.",
+    "discard": "Discard",
+    "emptyThread": "Nothing here yet",
+    "emptyThreadHint": "Say hello to {name}.",
+    "pickOne": "Pick a chat",
+    "pickOneHint": "Your chats and friends are on the left.",
+    "note": {
+      "created": "{who} created the group “{name}”",
+      "added": "{who} added {name}",
+      "left": "{name} left the group",
+      "removed": "{who} removed {name}",
+      "renamed": "{who} renamed the group to “{name}”"
+    }
+  },
   "snapshots": {
     "title": "Restore points",
     "intro": "A restore point remembers this instance’s mods, configs and content list — not your worlds. Put one back and the instance goes to exactly that state.",

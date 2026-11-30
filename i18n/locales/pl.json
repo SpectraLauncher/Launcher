@@ -821,6 +821,63 @@
     },
     "friendsFailed": "Nie udało się wczytać znajomych. Spróbuj ponownie"
   },
+  "chat": {
+    "title": "Czaty",
+    "search": "Szukaj znajomych i czatów",
+    "tab": {
+      "chats": "Czaty",
+      "friends": "Znajomi",
+      "groups": "Grupy"
+    },
+    "none": {
+      "chats": "Nie masz jeszcze czatów. Wybierz znajomego i napisz.",
+      "friends": "Nie masz jeszcze znajomych. Dodaj kogoś po nazwie użytkownika.",
+      "groups": "Nie masz jeszcze grup. Załóż grupę ze znajomymi."
+    },
+    "noMatches": "Nie ma nic o takiej nazwie.",
+    "newGroup": "Nowa grupa",
+    "group": "Grupa",
+    "groupName": "Nazwa grupy",
+    "groupNamePlaceholder": "Ekipa z piątkowego serwera",
+    "pickFriends": "Kto w niej będzie",
+    "everyoneIn": "Wszyscy Twoi znajomi już tu są.",
+    "createGroup": "Utwórz grupę",
+    "addPeople": "Dodaj osoby",
+    "removePerson": "Usuń z grupy",
+    "removeConfirm": "Usunąć?",
+    "leave": "Opuść grupę",
+    "leaveConfirm": "Opuścić? Kliknij ponownie",
+    "owner": "właściciel",
+    "you": "Ty",
+    "groupLine": "Osoby: {n}, online: {online}",
+    "notFriend": "Poza listą znajomych",
+    "notWritable": "Pisać można tylko do znajomych.",
+    "back": "Wróć do czatów",
+    "openWindow": "Otwórz w osobnym oknie",
+    "pane": {
+      "chat": "Czat",
+      "packs": "Paczki",
+      "people": "Osoby"
+    },
+    "placeholder": "Napisz do {name}",
+    "older": "Pokaż starsze wiadomości",
+    "deleted": "Wiadomość usunięta",
+    "deleteMessage": "Usuń wiadomość",
+    "deleteConfirm": "Usunąć?",
+    "notSent": "Nie wysłano.",
+    "discard": "Odrzuć",
+    "emptyThread": "Jeszcze nic tu nie ma",
+    "emptyThreadHint": "Przywitaj się z {name}.",
+    "pickOne": "Wybierz czat",
+    "pickOneHint": "Czaty i znajomi są po lewej.",
+    "note": {
+      "created": "{who} zakłada grupę „{name}”",
+      "added": "{who} dodaje: {name}",
+      "left": "{name} opuszcza grupę",
+      "removed": "{who} usuwa z grupy: {name}",
+      "renamed": "{who} zmienia nazwę grupy na „{name}”"
+    }
+  },
   "snapshots": {
     "title": "Punkty przywracania",
     "intro": "Punkt przywracania pamięta mody, configi i listę zawartości tej instancji — nie zapisuje światów. Przywrócenie ustawia instancję dokładnie w tym stanie.",

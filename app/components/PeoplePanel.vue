@@ -21,13 +21,32 @@
       :aria-label="title"
       class="absolute inset-y-3 right-3 z-20 flex w-[380px] flex-col overflow-hidden rounded-2xl border border-default bg-muted shadow-[0_24px_64px_rgba(0,0,0,0.5)] outline-none"
     >
-      <PeoplePerson v-if="view.kind === 'person' && person" :key="person.id" :person="person" />
+      <ChatPane
+        v-if="target"
+        :key="`${target.kind}:${target.id}`"
+        :target="target"
+        @back="panel.open({ kind: 'chats' })"
+        @popout="popOut(target)"
+        @close="panel.close()"
+      />
       <template v-else>
-        <div class="flex shrink-0 items-center gap-2 border-b border-default py-3 pr-3 pl-5">
-          <h2 class="flex-1 text-[15px] font-semibold text-highlighted">{{ title }}</h2>
+        <div class="flex shrink-0 items-center gap-2 border-b border-default py-3 pr-3 pl-5" :class="{ 'border-b-0 pb-0': view.kind === 'chats' }">
+          <ChatHome v-if="view.kind === 'chats'" ring="var(--ui-bg-muted)" />
+          <template v-else>
+            <UButton v-if="view.kind === 'newGroup' || (view.kind === 'add' && chats.available.value)" icon="i-lucide-arrow-left" color="neutral" variant="ghost" size="sm" square class="-ml-2" :aria-label="$t('chat.back')" :title="$t('chat.back')" @click="panel.open({ kind: 'chats' })" />
+            <h2 class="min-w-0 flex-1 truncate text-[15px] font-semibold text-highlighted">{{ title }}</h2>
+          </template>
+          <UButton v-if="view.kind === 'chats'" icon="i-lucide-square-arrow-out-up-right" color="neutral" variant="ghost" size="sm" square :aria-label="$t('chat.openWindow')" :title="$t('chat.openWindow')" @click="popOut()" />
           <UButton icon="i-lucide-x" color="neutral" variant="ghost" size="sm" square :aria-label="$t('common.close')" :title="$t('common.close')" @click="panel.close()" />
         </div>
-        <PeopleInbox v-if="view.kind === 'inbox'" />
+        <ChatList
+          v-if="view.kind === 'chats'"
+          @select="t => panel.open(t)"
+          @new-group="panel.open({ kind: 'newGroup' })"
+          @add-friend="panel.open({ kind: 'add' })"
+        />
+        <ChatPicker v-else-if="view.kind === 'newGroup'" @done="c => panel.open({ kind: 'group', id: c.id })" @cancel="panel.open({ kind: 'chats' })" />
+        <PeopleInbox v-else-if="view.kind === 'inbox'" />
         <PeopleAdd v-else-if="view.kind === 'add'" />
         <PeopleMe v-else-if="view.kind === 'me'" />
         <div v-else-if="view.kind === 'signIn'" class="flex flex-1 flex-col items-center justify-center px-8 pb-16 text-center">
@@ -44,28 +63,46 @@
 </template>
 
 <script setup lang="ts">
+import type { ChatTarget } from '~/composables/useChats'
+
 const { t } = useI18n()
 const panel = useAccountPanel()
 const account = useSpectraAccount()
 const friends = useFriends()
+const chats = useChats()
 
 const view = computed(() => panel.view.value)
-const person = computed(() => {
+// Somebody to write to: a friend, or anyone there is already a chat with.
+const target = computed<ChatTarget | null>(() => {
   const v = view.value
-  return v?.kind === 'person' ? friends.friends.value.find(f => f.id === v.id) ?? null : null
+  if (v?.kind !== 'person' && v?.kind !== 'group') return null
+  const known = chats.chatOf(v) || (v.kind === 'person' && friends.friends.value.some(f => f.id === v.id))
+  return known ? v : null
 })
 const title = computed(() => {
   switch (view.value?.kind) {
-    case 'person': return personLabel(person.value)
+    case 'chats': return t('chat.title')
+    case 'newGroup': return t('chat.newGroup')
+    case 'person':
+    case 'group': return t('chat.title')
     case 'inbox': return t('spectra.inbox')
     case 'add': return t('spectra.addFriend')
     default: return t('spectra.title')
   }
 })
 
-// Someone who is no longer a friend, or an account that signed in or out,
-// leaves nothing to show.
-watch(person, (now, before) => { if (before && !now && view.value?.kind === 'person') panel.close() })
+function popOut(to: ChatTarget | null = null) {
+  panel.close()
+  chats.openWindow(to)
+}
+
+// Someone who is no longer a friend, a group you left, or an account that
+// signed in or out leaves nothing to show.
+watch(target, (now, before) => {
+  if (!before || now || (view.value?.kind !== 'person' && view.value?.kind !== 'group')) return
+  if (chats.available.value) panel.open({ kind: 'chats' })
+  else panel.close()
+})
 watch([() => account.isSignedIn.value, () => account.hasRail.value], () => panel.close())
 
 const signingIn = ref(false)

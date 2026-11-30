@@ -821,6 +821,63 @@
     },
     "friendsFailed": "Freunde konnten nicht geladen werden. Erneut versuchen"
   },
+  "chat": {
+    "title": "Chats",
+    "search": "Freunde und Chats suchen",
+    "tab": {
+      "chats": "Chats",
+      "friends": "Freunde",
+      "groups": "Gruppen"
+    },
+    "none": {
+      "chats": "Noch keine Chats. Wähle einen Freund und schreib ihm.",
+      "friends": "Noch keine Freunde. Füge jemanden über den Benutzernamen hinzu.",
+      "groups": "Noch keine Gruppen. Starte eine mit deinen Freunden."
+    },
+    "noMatches": "Nichts mit diesem Namen.",
+    "newGroup": "Neue Gruppe",
+    "group": "Gruppe",
+    "groupName": "Gruppenname",
+    "groupNamePlaceholder": "Freitagsserver",
+    "pickFriends": "Wer ist dabei",
+    "everyoneIn": "Alle deine Freunde sind schon hier.",
+    "createGroup": "Gruppe erstellen",
+    "addPeople": "Personen hinzufügen",
+    "removePerson": "Aus der Gruppe entfernen",
+    "removeConfirm": "Entfernen?",
+    "leave": "Gruppe verlassen",
+    "leaveConfirm": "Verlassen? Noch einmal klicken",
+    "owner": "Besitzer",
+    "you": "du",
+    "groupLine": "Personen: {n}, online: {online}",
+    "notFriend": "Nicht in deiner Freundesliste",
+    "notWritable": "Du kannst nur Freunden schreiben.",
+    "back": "Zurück zu den Chats",
+    "openWindow": "In eigenem Fenster öffnen",
+    "pane": {
+      "chat": "Chat",
+      "packs": "Packs",
+      "people": "Personen"
+    },
+    "placeholder": "Nachricht an {name}",
+    "older": "Ältere Nachrichten anzeigen",
+    "deleted": "Nachricht gelöscht",
+    "deleteMessage": "Nachricht löschen",
+    "deleteConfirm": "Löschen?",
+    "notSent": "Nicht gesendet.",
+    "discard": "Verwerfen",
+    "emptyThread": "Noch nichts hier",
+    "emptyThreadHint": "Sag {name} Hallo.",
+    "pickOne": "Wähle einen Chat",
+    "pickOneHint": "Deine Chats und Freunde findest du links.",
+    "note": {
+      "created": "{who} hat die Gruppe „{name}“ erstellt",
+      "added": "{who} hat {name} hinzugefügt",
+      "left": "{name} hat die Gruppe verlassen",
+      "removed": "{who} hat {name} entfernt",
+      "renamed": "{who} hat die Gruppe in „{name}“ umbenannt"
+    }
+  },
   "snapshots": {
     "title": "Wiederherstellungspunkte",
     "intro": "Ein Wiederherstellungspunkt merkt sich Mods, Configs und die Inhaltsliste dieser Instanz — keine Welten. Beim Zurücksetzen ist die Instanz genau in diesem Zustand.",

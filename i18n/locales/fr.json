@@ -821,6 +821,63 @@
     },
     "friendsFailed": "Impossible de charger les amis. Réessayer"
   },
+  "chat": {
+    "title": "Discussions",
+    "search": "Rechercher des amis et des discussions",
+    "tab": {
+      "chats": "Discussions",
+      "friends": "Amis",
+      "groups": "Groupes"
+    },
+    "none": {
+      "chats": "Aucune discussion. Choisissez un ami et écrivez-lui.",
+      "friends": "Aucun ami pour l’instant. Ajoutez quelqu’un par son nom d’utilisateur.",
+      "groups": "Aucun groupe. Créez-en un avec vos amis."
+    },
+    "noMatches": "Rien à ce nom.",
+    "newGroup": "Nouveau groupe",
+    "group": "Groupe",
+    "groupName": "Nom du groupe",
+    "groupNamePlaceholder": "Le serveur du vendredi",
+    "pickFriends": "Qui en fait partie",
+    "everyoneIn": "Tous vos amis sont déjà là.",
+    "createGroup": "Créer le groupe",
+    "addPeople": "Ajouter des personnes",
+    "removePerson": "Retirer du groupe",
+    "removeConfirm": "Retirer ?",
+    "leave": "Quitter le groupe",
+    "leaveConfirm": "Quitter ? Cliquez encore",
+    "owner": "propriétaire",
+    "you": "vous",
+    "groupLine": "Personnes : {n}, en ligne : {online}",
+    "notFriend": "Pas dans votre liste d’amis",
+    "notWritable": "Vous ne pouvez écrire qu’à vos amis.",
+    "back": "Retour aux discussions",
+    "openWindow": "Ouvrir dans une fenêtre",
+    "pane": {
+      "chat": "Discussion",
+      "packs": "Packs",
+      "people": "Personnes"
+    },
+    "placeholder": "Écrire à {name}",
+    "older": "Afficher les messages précédents",
+    "deleted": "Message supprimé",
+    "deleteMessage": "Supprimer le message",
+    "deleteConfirm": "Supprimer ?",
+    "notSent": "Non envoyé.",
+    "discard": "Abandonner",
+    "emptyThread": "Rien ici pour l’instant",
+    "emptyThreadHint": "Dites bonjour à {name}.",
+    "pickOne": "Choisissez une discussion",
+    "pickOneHint": "Vos discussions et vos amis sont à gauche.",
+    "note": {
+      "created": "{who} a créé le groupe « {name} »",
+      "added": "{who} a ajouté {name}",
+      "left": "{name} a quitté le groupe",
+      "removed": "{who} a retiré {name}",
+      "renamed": "{who} a renommé le groupe « {name} »"
+    }
+  },
   "snapshots": {
     "title": "Points de restauration",
     "intro": "Un point de restauration retient les mods, les configs et la liste de contenu de cette instance — pas tes mondes. En le restaurant, l’instance revient exactement à cet état.",

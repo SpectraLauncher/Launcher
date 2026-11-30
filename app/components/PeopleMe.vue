@@ -21,7 +21,7 @@
     <fieldset class="mt-7" :disabled="busy">
       <legend class="mb-2 text-[15px] font-semibold text-highlighted">{{ $t('spectra.statusLabel') }}</legend>
       <label
-        v-for="m in MODES"
+        v-for="m in PRESENCE_MODES"
         :key="m"
         class="relative -mx-3 flex cursor-pointer items-start gap-3 rounded-lg px-3 py-2.5 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-primary"
         :class="account.presence.value === m ? 'bg-primary/10' : 'hover:bg-elevated'"
@@ -47,21 +47,16 @@
 import { invoke } from '@tauri-apps/api/core'
 import type { PresenceMode } from '~/composables/useSpectraAccount'
 
-const MODES: PresenceMode[] = ['visible', 'dnd', 'hidden']
-
 const account = useSpectraAccount()
 const busy = ref(false)
 const error = ref('')
 
 async function setPresence(mode: PresenceMode) {
-  const before = account.presence.value
   busy.value = true
   error.value = ''
-  account.presence.value = mode
   try {
-    await account.api('POST', '/api/presence', { mode })
+    await account.setPresence(mode)
   } catch (e) {
-    account.presence.value = before
     error.value = errorText(e)
   } finally {
     busy.value = false

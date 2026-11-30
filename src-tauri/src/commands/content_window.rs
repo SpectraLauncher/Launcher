@@ -31,7 +31,7 @@ pub async fn open_content_window(app: AppHandle, config: Value) -> AppResult<()>
     build_window(&app, LABEL, "browser", (1320.0, 860.0), (960.0, 600.0))
 }
 
-fn build_window(app: &AppHandle, label: &str, url: &str, size: (f64, f64), min: (f64, f64)) -> AppResult<()> {
+pub fn build_window(app: &AppHandle, label: &str, url: &str, size: (f64, f64), min: (f64, f64)) -> AppResult<()> {
     let builder = WebviewWindowBuilder::new(app, label, WebviewUrl::App(url.into()))
         .title("Spectra")
         .inner_size(size.0, size.1)

@@ -821,6 +821,63 @@
     },
     "friendsFailed": "No se pudieron cargar los amigos. Reintentar"
   },
+  "chat": {
+    "title": "Chats",
+    "search": "Buscar amigos y chats",
+    "tab": {
+      "chats": "Chats",
+      "friends": "Amigos",
+      "groups": "Grupos"
+    },
+    "none": {
+      "chats": "Aún no hay chats. Elige a un amigo y escríbele.",
+      "friends": "Aún no tienes amigos. Añade a alguien por su nombre de usuario.",
+      "groups": "Aún no hay grupos. Crea uno con tus amigos."
+    },
+    "noMatches": "No hay nada con ese nombre.",
+    "newGroup": "Grupo nuevo",
+    "group": "Grupo",
+    "groupName": "Nombre del grupo",
+    "groupNamePlaceholder": "El servidor de los viernes",
+    "pickFriends": "Quién participa",
+    "everyoneIn": "Todos tus amigos ya están aquí.",
+    "createGroup": "Crear grupo",
+    "addPeople": "Añadir personas",
+    "removePerson": "Quitar del grupo",
+    "removeConfirm": "¿Quitar?",
+    "leave": "Salir del grupo",
+    "leaveConfirm": "¿Salir? Haz clic otra vez",
+    "owner": "propietario",
+    "you": "tú",
+    "groupLine": "Personas: {n}, en línea: {online}",
+    "notFriend": "No está en tu lista de amigos",
+    "notWritable": "Solo puedes escribir a tus amigos.",
+    "back": "Volver a los chats",
+    "openWindow": "Abrir en su propia ventana",
+    "pane": {
+      "chat": "Chat",
+      "packs": "Packs",
+      "people": "Personas"
+    },
+    "placeholder": "Escribe a {name}",
+    "older": "Mostrar mensajes anteriores",
+    "deleted": "Mensaje eliminado",
+    "deleteMessage": "Eliminar mensaje",
+    "deleteConfirm": "¿Eliminar?",
+    "notSent": "No enviado.",
+    "discard": "Descartar",
+    "emptyThread": "Aún no hay nada aquí",
+    "emptyThreadHint": "Saluda a {name}.",
+    "pickOne": "Elige un chat",
+    "pickOneHint": "Tus chats y amigos están a la izquierda.",
+    "note": {
+      "created": "{who} creó el grupo «{name}»",
+      "added": "{who} añadió a {name}",
+      "left": "{name} salió del grupo",
+      "removed": "{who} quitó a {name}",
+      "renamed": "{who} cambió el nombre del grupo a «{name}»"
+    }
+  },
   "snapshots": {
     "title": "Puntos de restauración",
     "intro": "Un punto de restauración recuerda los mods, la configuración y la lista de contenido de esta instancia, no tus mundos. Al restaurarlo, la instancia vuelve exactamente a ese estado.",

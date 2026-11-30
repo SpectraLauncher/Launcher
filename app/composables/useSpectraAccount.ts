@@ -14,6 +14,8 @@ export interface SpectraUser {
 export type FriendStatus = 'online' | 'in_game' | 'dnd' | 'offline'
 export type PresenceMode = 'visible' | 'dnd' | 'hidden'
 
+export const PRESENCE_MODES: PresenceMode[] = ['visible', 'dnd', 'hidden']
+
 export interface SpectraFriend {
   id: string
   name: string | null
@@ -66,6 +68,18 @@ export const useSpectraAccount = () => {
     }
   }
 
+  /** Shown at once and taken back if the server refuses. */
+  async function setPresence(mode: PresenceMode) {
+    const before = presence.value
+    presence.value = mode
+    try {
+      await api('POST', '/api/presence', { mode })
+    } catch (e) {
+      presence.value = before
+      throw e
+    }
+  }
+
   async function linkMinecraft() {
     const linked = await invoke<{ username: string } | null>('spectra_link_minecraft').catch(() => null)
     if (linked && user.value) user.value = { ...user.value, mcUsername: linked.username }
@@ -87,7 +101,7 @@ export const useSpectraAccount = () => {
 
   const displayName = computed(() => user.value?.username || user.value?.name || '')
 
-  return { user, loading, error, isSignedIn, hasRail, presence, displayName, api, refresh, login, logout, linkMinecraft }
+  return { user, loading, error, isSignedIn, hasRail, presence, displayName, api, refresh, login, logout, linkMinecraft, setPresence }
 }
 
 export function spectraInitial(name?: string | null) {
