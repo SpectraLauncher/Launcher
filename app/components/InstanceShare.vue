@@ -128,12 +128,6 @@ function toggleExpand(dir: string) {
 const boxClass = (state: string) =>
   state === 'unchecked' ? 'border-(--ui-border-accented) hover:border-white/40' : 'border-primary bg-primary'
 
-function fmtSize(n: number) {
-  if (n < 1024) return `${n} B`
-  if (n < 1024 ** 2) return `${(n / 1024).toFixed(0)} KB`
-  if (n < 1024 ** 3) return `${(n / 1024 / 1024).toFixed(1)} MB`
-  return `${(n / 1024 / 1024 / 1024).toFixed(2)} GB`
-}
 const share = ref<OwnedShare | null>(null)
 const anonymous = ref<ShareResult | null>(null)
 const friends = ref<SpectraFriend[]>([])
@@ -379,7 +373,7 @@ watch(() => account.isSignedIn.value, () => {
           {{ $t('share.extraFiles', { n: preview.unresolved.length }) }}
         </p>
         <p class="mt-0.5 text-xs text-muted">
-          {{ $t('share.extraFilesHint', { size: fmtSize(preview.unresolved_bytes) }) }}
+          {{ $t('share.extraFilesHint', { size: fileSize(preview.unresolved_bytes) }) }}
         </p>
 
         <div class="mt-2 max-h-56 overflow-y-auto">
@@ -413,7 +407,7 @@ watch(() => account.isSignedIn.value, () => {
               <span class="shrink-0 rounded-full bg-elevated px-1.5 py-0.5 text-[10px] text-neutral-400">
                 {{ g.files.length }}
               </span>
-              <span class="w-16 shrink-0 text-right tabular-nums text-[11px] text-muted">{{ fmtSize(g.bytes) }}</span>
+              <span class="w-16 shrink-0 text-right tabular-nums text-[11px] text-muted">{{ fileSize(g.bytes) }}</span>
             </div>
 
             <template v-if="expanded.has(g.dir)">
@@ -435,14 +429,14 @@ watch(() => account.isSignedIn.value, () => {
                   class="min-w-0 flex-1 truncate text-sm"
                   :class="{ 'text-neutral-500 line-through': !selected.has(f.path) }"
                 >{{ f.path.split('/').slice(1).join('/') }}</span>
-                <span class="w-16 shrink-0 text-right tabular-nums text-[11px] text-muted">{{ fmtSize(f.size) }}</span>
+                <span class="w-16 shrink-0 text-right tabular-nums text-[11px] text-muted">{{ fileSize(f.size) }}</span>
               </div>
             </template>
           </div>
         </div>
 
         <p class="mt-2 border-t border-default pt-2 text-xs" :class="selected.size ? 'text-primary' : 'text-muted'">
-          {{ $t('share.extraFilesSelected', { n: selected.size, size: fmtSize(selectedBytes) }) }}
+          {{ $t('share.extraFilesSelected', { n: selected.size, size: fileSize(selectedBytes) }) }}
         </p>
       </div>
 

@@ -131,7 +131,7 @@ function onOutsidePointer(e: PointerEvent) {
   panel.close()
 }
 function onKey(e: KeyboardEvent) {
-  if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[role="menu"]')) return
+  if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('[role="menu"], [data-reka-popper-content-wrapper] [role="dialog"]')) return
   panel.close()
 }
 function listen(on: boolean) {

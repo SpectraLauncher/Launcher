@@ -59,7 +59,13 @@ async function takeTarget() {
   if (given) pick(given)
 }
 
-const refresh = () => { if (!document.hidden) friends.load() }
+const instances = useInstancesStore()
+// The library may have changed in the main window since the last look.
+const refresh = () => {
+  if (document.hidden) return
+  friends.load()
+  instances.load()
+}
 let timer: ReturnType<typeof setInterval> | null = null
 let unlisten: UnlistenFn | null = null
 onMounted(async () => {

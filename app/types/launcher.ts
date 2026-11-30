@@ -206,6 +206,7 @@ export interface ShareResult {
   code: string
   url: string
   expires: number
+  revision: number
 }
 
 export interface ShareImportResult {

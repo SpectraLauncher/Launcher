@@ -104,8 +104,9 @@ const isSelected = (target: ChatTarget) => props.selected?.kind === target.kind 
 function preview(message: ChatMessage | null, group: boolean): string {
   if (!message) return ''
   const who = message.author.id === chats.me.value ? t('chat.you') : personLabel(message.author)
-  if (message.kind !== 'text') return t(`chat.note.${message.kind}`, { who: personLabel(message.author), name: message.body ?? '' })
-  const text = message.body ?? t('chat.deleted')
+  if (isChatNote(message)) return t(`chat.note.${message.kind}`, { who: personLabel(message.author), name: message.body ?? '' })
+  const text = message.body === null ? t('chat.deleted')
+    : message.kind === 'instance' ? t('chat.sentInstance', { name: message.body }) : message.body
   return group || message.author.id === chats.me.value ? `${who}: ${text}` : text
 }
 

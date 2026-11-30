@@ -4,13 +4,28 @@ import { getCurrentWindow, UserAttentionType } from '@tauri-apps/api/window'
 
 export interface ChatPerson { id: string, name: string | null, username: string | null, image: string | null }
 
+/** A pack sent as a message. */
+export interface ChatShare {
+  code: string
+  name: string
+  mcVersion: string | null
+  loader: string | null
+  mods: number
+  /** Null once the pack has expired or was taken back. */
+  revision: number | null
+}
+
 export interface ChatMessage {
   /** Negative while it has not reached the server. */
   id: number
   chat: string
   author: ChatPerson
-  kind: 'text' | 'created' | 'added' | 'left' | 'removed' | 'renamed'
+  kind: 'text' | 'instance' | 'created' | 'added' | 'left' | 'removed' | 'renamed'
   body: string | null
+  share: ChatShare | null
+  /** `body` is null when the message answered is gone. */
+  reply: { id: number, author: ChatPerson | null, body: string | null } | null
+  reactions: { emoji: string, users: string[] }[]
   created: number
   nonce?: string
   state?: 'sending' | 'failed'
@@ -36,7 +51,7 @@ export type ChatTarget = { kind: 'person' | 'group', id: string }
 interface Thread { items: ChatMessage[], more: boolean, loaded: boolean, loading: boolean, error: string }
 
 interface ChatEvent {
-  type: 'message' | 'deleted' | 'read' | 'chat'
+  type: 'message' | 'changed' | 'deleted' | 'read' | 'chat'
   chat: string
   id?: number
   nonce?: string
@@ -46,6 +61,9 @@ interface ChatEvent {
 export const CHAT_TEXT_MAX = 2000
 export const CHAT_NAME_MAX = 60
 export const CHAT_MEMBERS_MAX = 20
+
+/** A line about the group rather than something somebody said. */
+export const isChatNote = (m: Pick<ChatMessage, 'kind'>) => m.kind !== 'text' && m.kind !== 'instance'
 
 /** The page that just arrived wins; older messages stay only if they connect to it. */
 export function mergePage(known: ChatMessage[], page: ChatMessage[]): ChatMessage[] {
@@ -159,7 +177,12 @@ export const useChats = () => {
     })
     set('sending')
     try {
-      const res = await account.api<{ message: ChatMessage }>('POST', `/api/chats/${message.chat}/messages`, { body: message.body, nonce })
+      const res = await account.api<{ message: ChatMessage }>('POST', `/api/chats/${message.chat}/messages`, {
+        body: message.share ? undefined : message.body,
+        share: message.share?.code,
+        replyTo: message.reply?.id,
+        nonce,
+      })
       receive(res.message, nonce)
       const chat = find(message.chat)
       if (chat && (chat.last?.id ?? 0) < res.message.id) patchChat(chat.id, { last: res.message, updated: res.message.created, unread: 0 })
@@ -168,12 +191,14 @@ export const useChats = () => {
     }
   }
 
-  async function send(target: ChatTarget, text: string) {
+  async function send(target: ChatTarget, draft: { text?: string, share?: ChatShare, replyTo?: ChatMessage | null }) {
     const chat = chatOf(target)
       ?? put((await account.api<{ chat: Chat }>('POST', '/api/chats', { userId: target.id })).chat)
     const { id, name, username, image } = account.user.value!
     const message: ChatMessage = {
-      id: -Date.now(), chat: chat.id, author: { id, name, username, image }, kind: 'text', body: text,
+      id: -Date.now(), chat: chat.id, author: { id, name, username, image }, kind: draft.share ? 'instance' : 'text',
+      body: draft.share?.name ?? draft.text ?? '', share: draft.share ?? null, reactions: [],
+      reply: draft.replyTo ? { id: draft.replyTo.id, author: draft.replyTo.author, body: draft.replyTo.body } : null,
       created: Date.now(), nonce: crypto.randomUUID(), state: 'sending',
     }
     patch(chat.id, { items: [...thread(chat.id).items, message] })
@@ -185,8 +210,36 @@ export const useChats = () => {
     patch(message.chat, { items: thread(message.chat).items.filter(m => m.nonce !== message.nonce) })
   }
 
+  async function react(message: ChatMessage, emoji: string) {
+    const mine = message.reactions.some(r => r.emoji === emoji && r.users.includes(me.value))
+    const others = message.reactions.filter(r => r.emoji !== emoji)
+    const users = (message.reactions.find(r => r.emoji === emoji)?.users ?? []).filter(u => u !== me.value)
+    if (!mine) users.push(me.value)
+    // Shown at once; the server's answer replaces it, or the old state comes back.
+    replace({
+      ...message,
+      reactions: [...others, ...(users.length ? [{ emoji, users }] : [])].sort((a, b) => (a.emoji < b.emoji ? -1 : 1)),
+    })
+    try {
+      replace((await account.api<{ message: ChatMessage }>('POST',
+        `/api/chats/${message.chat}/messages/${message.id}/reactions`, { emoji, on: !mine })).message)
+    } catch (e) {
+      replace(message)
+      throw e
+    }
+  }
+
+  function replace(message: ChatMessage) {
+    patch(message.chat, { items: thread(message.chat).items.map(m => (m.id === message.id ? message : m)) })
+  }
+
   function erase(chatId: string, id: number) {
-    patch(chatId, { items: thread(chatId).items.map(m => (m.id === id ? { ...m, body: null } : m)) })
+    patch(chatId, {
+      items: thread(chatId).items.map((m) => {
+        if (m.id === id) return { ...m, body: null, share: null, reply: null, reactions: [] }
+        return m.reply?.id === id ? { ...m, reply: { ...m.reply, body: null } } : m
+      }),
+    })
     const chat = find(chatId)
     if (chat?.last?.id === id) patchChat(chatId, { last: { ...chat.last, body: null } })
   }
@@ -221,14 +274,16 @@ export const useChats = () => {
       const { message } = event
       if (thread(message.chat).loaded) receive(message, event.nonce)
       const mine = message.author.id === me.value
-      if (!mine && message.kind === 'text') callAttention()
+      if (!mine && !isChatNote(message)) callAttention()
       if (!chat) return void load()
       if ((chat.last?.id ?? 0) >= message.id) return
       patchChat(chat.id, {
         last: message,
         updated: message.created,
-        unread: mine ? 0 : chat.unread + (message.kind === 'text' ? 1 : 0),
+        unread: mine ? 0 : chat.unread + (isChatNote(message) ? 0 : 1),
       })
+    } else if (event.type === 'changed' && event.message) {
+      replace(event.message)
     } else if (event.type === 'deleted') {
       erase(event.chat, event.id!)
       if (chat?.unread) load()
@@ -274,7 +329,7 @@ export const useChats = () => {
   return {
     chats, loaded, available, error, unread, me, drafts,
     find, peerOf, chatOf, targetOf, draftKey, thread,
-    load, loadThread, loadOlder, send, retry, discard, remove, markRead,
+    load, loadThread, loadOlder, send, retry, discard, remove, react, markRead,
     createGroup, addPeople, rename, removePerson, start, clear, openWindow,
   }
 }

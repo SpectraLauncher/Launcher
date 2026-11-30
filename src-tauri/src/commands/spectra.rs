@@ -75,6 +75,7 @@ pub fn allowed(method: &str, path: &str) -> bool {
             | ("PATCH", ["api", "chats", _])
             | ("GET" | "POST", ["api", "chats", _, "messages"])
             | ("DELETE", ["api", "chats", _, "messages", _])
+            | ("POST", ["api", "chats", _, "messages", _, "reactions"])
             | ("POST", ["api", "chats", _, "members" | "read"])
             | ("DELETE", ["api", "chats", _, "members", _])
             | ("GET", ["api", "shares"])
@@ -329,6 +330,7 @@ mod tests {
             ("GET", "/api/chats/aB3/messages?before=12"),
             ("POST", "/api/chats/aB3/messages"),
             ("DELETE", "/api/chats/aB3/messages/12"),
+            ("POST", "/api/chats/aB3/messages/12/reactions"),
             ("POST", "/api/chats/aB3/members"),
             ("DELETE", "/api/chats/aB3/members/u1"),
             ("POST", "/api/chats/aB3/read"),

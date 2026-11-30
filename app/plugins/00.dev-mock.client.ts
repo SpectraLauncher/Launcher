@@ -96,7 +96,7 @@ export default defineNuxtPlugin(() => {
   const MARTA = face('u5', 'marta')
   let nextMessage = 100
   const said = (chat: string, author: any, body: string | null, minutes: number, kind = 'text') =>
-    ({ id: nextMessage++, chat, author, kind, body, created: Date.now() - minutes * 60_000 })
+    ({ id: nextMessage++, chat, author, kind, body, created: Date.now() - minutes * 60_000, share: null as any, reply: null as any, reactions: [] as any[] })
   const history: Record<string, any[]> = {
     d1: [
       said('d1', OLA, 'Grasz wieczorem? Wrzuciłam nową wersję SprocketSMP, jest tam już Create 6.', 1500),
@@ -118,6 +118,16 @@ export default defineNuxtPlugin(() => {
   }
   if (new URLSearchParams(location.search).has('long')) history.g1!.unshift(...Array.from({ length: 120 }, (_, i) => said('g1', i % 3 ? TOMEK : OLA, `Wiadomość numer ${i}`, 5000 - i)))
   history.g1!.forEach((m) => { m.id = nextMessage++ })
+  const packCard = (code: string, name: string, revision: number | null, mods = 52) => ({ code, name, mcVersion: '1.21.1', loader: 'neoforge', mods, revision })
+  const card = (chat: string, author: any, share: any, minutes: number) => ({ ...said(chat, author, share.name, minutes, 'instance'), share })
+  history.g1!.push(
+    { ...said('g1', MARTA, 'To nie ja!', 4), reply: { id: history.g1!.at(-1)!.id, author: TOMEK, body: history.g1!.at(-1)!.body } },
+    { ...said('g1', OLA, '🔥😂', 4), reactions: [{ emoji: '👍', users: ['me', 'u2'] }, { emoji: '😮', users: ['u5'] }] },
+    card('g1', OLA, packCard('K7PX2Q', 'SprocketSMP', 4), 3),
+    card('g1', TOMEK, packCard('N3W0NE', 'Create: Astral', 2, 118), 2),
+    card('g1', TOMEK, packCard('GONE00', 'Stara paczka z serwera', null, 8), 2),
+    { ...said('g1', OLA, 'A tego już nie ma', 1), reply: { id: 3, author: null, body: null } },
+  )
   const chatInfo: any[] = [
     { id: 'd1', kind: 'dm', name: null, ownerId: null, members: [ME, OLA], unread: 2, writable: true },
     { id: 'g1', kind: 'group', name: 'Ekipa SprocketSMP', ownerId: new URLSearchParams(location.search).has('owner') ? 'me' : 'u1', members: [OLA, ME, TOMEK, MARTA], unread: 1, writable: true },
@@ -146,11 +156,21 @@ export default defineNuxtPlugin(() => {
     }
     if (what === 'messages' && method === 'POST') {
       if (body.body === 'fail') throw { code: 'network', message: 'network error' }
-      const message = said(id, ME, body.body, 0)
+      if (body.share === 'AAAAAA' && new URLSearchParams(location.search).has('nosend')) throw { code: 'unknown', message: 'this code does not exist or has expired' }
+      const message = body.share ? card(id, ME, packCard(body.share, body.share === 'K7PX2Q' ? 'SprocketSMP' : 'Cobblemon Official Modpack', 2), 0) : said(id, ME, body.body, 0)
+      const answered = history[id]!.find(m => m.id === body.replyTo)
+      if (answered) message.reply = { id: answered.id, author: answered.author, body: answered.body }
       history[id]!.push(message)
       return new Promise(done => setTimeout(() => done({ message }), 400))
     }
-    if (what === 'messages') history[id]!.find(m => String(m.id) === item).body = null
+    if (path.endsWith('/reactions')) {
+      const m = history[id]!.find(x => String(x.id) === item)
+      const r = m.reactions.find((x: any) => x.emoji === body.emoji) ?? (m.reactions.push({ emoji: body.emoji, users: [] }), m.reactions.at(-1))
+      r.users = body.on ? [...r.users, 'me'] : r.users.filter((u: string) => u !== 'me')
+      m.reactions = m.reactions.filter((x: any) => x.users.length)
+      return { message: structuredClone(m) }
+    }
+    if (what === 'messages') Object.assign(history[id]!.find(m => String(m.id) === item), { body: null, share: null, reply: null, reactions: [] })
     if (what === 'read') chat.unread = 0
     if (what === 'members' && method === 'DELETE') chat.members = chat.members.filter((m: any) => m.id !== item)
     if (what === 'members' && method === 'POST') chat.members.push(...body.userIds.map((u: string) => face(u, u)))
@@ -207,6 +227,7 @@ export default defineNuxtPlugin(() => {
           { id: 'u9', name: 'Olek', username: 'olek', image: null, mcUsername: 'Olek_PL', relation: null },
         ] }
         if (args?.path?.endsWith('/invite')) return { sent: 1 }
+        if (args?.path?.endsWith('?meta')) return { owner_id: 'u1', revision: 4 }
         if (args?.path === '/api/shares' && new URLSearchParams(location.search).has('nopacks')) throw { code: 'network', message: 'network error' }
         if (args?.path === '/api/shares') return { shares: [{
           code: 'AAAAAA', instance_id: 'cobblemon', name: 'Cobblemon Official Modpack', revision: 2, downloads: 1, expires: Date.now() + 5 * day,
@@ -236,8 +257,14 @@ export default defineNuxtPlugin(() => {
       case 'modrinth_categories':
       case 'curseforge_categories': return api('/tag/category').then((c: any[]) => c.filter(x => x.project_type === (args?.projectType ?? 'mod'))).catch(() => [])
       case 'modrinth_project': return api(`/project/${args?.projectId ?? args?.id}`).catch(() => null)
-      case 'share_preview': return { modrinth: 18, curseforge: 6, unresolved: [], unresolved_bytes: 0 }
-      case 'share_instance': throw { code: 'share_stale', message: 'revision 4 was pushed since you last updated — get it first' }
+      case 'share_preview': return { modrinth: 18, curseforge: 6, unresolved: args?.id === 'create' ? [{ path: 'mods/own.jar', size: 2_400_000 }, { path: 'mods/other.jar', size: 900_000 }] : [], unresolved_bytes: 3_300_000 }
+      case 'share_instance':
+        if (!args?.code) return new Promise((done) => {
+          const step = (stage: string, current: number) => (window as any).__TAURI_INTERNALS__.invoke('plugin:event|emit', { event: 'share://progress', payload: { stage, current, total: 10 } })
+          ;['scanning', 'packing', 'uploading', 'finishing'].forEach((stage, i) => setTimeout(() => step(stage, 6), 300 * (i + 1)))
+          setTimeout(() => done({ code: 'FRE5H1', url: '', expires: Date.now(), revision: 1, pushed: false }), 1600)
+        })
+        throw { code: 'share_stale', message: 'revision 4 was pushed since you last updated — get it first' }
       case 'take_chat_target': return new URLSearchParams(location.search).has('group') ? { kind: 'group', id: 'g1' } : null
       case 'open_chat_window': return null
       case 'take_create_code': return new URLSearchParams(location.search).get('code')
