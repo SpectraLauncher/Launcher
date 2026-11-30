@@ -45,12 +45,22 @@ pub async fn save_skin(
     crate::blocking(move || store_skin(name, model, source_path)).await
 }
 
+/// Keeps a skin the launcher only has as a picture, such as a default one.
+#[tauri::command]
+pub async fn save_skin_png(name: String, model: String, data_url: String) -> AppResult<SavedSkin> {
+    crate::blocking(move || add_skin(name, model, &png_from_data_url(&data_url)?)).await
+}
+
 fn store_skin(name: String, model: String, source_path: String) -> AppResult<SavedSkin> {
+    let png = std::fs::read(&source_path).map_err(|e| format!("copy skin: {e}"))?;
+    add_skin(name, model, &png)
+}
+
+fn add_skin(name: String, model: String, png: &[u8]) -> AppResult<SavedSkin> {
     std::fs::create_dir_all(paths::skins_dir()).map_err(|e| e.to_string())?;
 
     let id = uuid::Uuid::new_v4().to_string();
-    std::fs::copy(&source_path, skin_png_file(&id))
-        .map_err(|e| format!("copy skin: {e}"))?;
+    std::fs::write(skin_png_file(&id), png).map_err(|e| format!("write skin: {e}"))?;
 
     let skin = SavedSkin {
         id,

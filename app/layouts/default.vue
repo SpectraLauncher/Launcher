@@ -147,13 +147,10 @@ async function handleDrop(paths: string[]) {
   }
 }
 
-const isMicrosoft = computed(() => accounts.activeAccount?.kind === 'microsoft')
-
 interface MenuItem {
   to: string
   label: string
   icon: string
-  microsoftOnly?: boolean
 }
 
 const allMenu: MenuItem[] = [
@@ -176,7 +173,6 @@ const allMenu: MenuItem[] = [
     to: '/skins',
     label: 'nav.skins',
     icon: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
-    microsoftOnly: true,
   },
   {
     to: '/settings',
@@ -185,7 +181,7 @@ const allMenu: MenuItem[] = [
   },
 ]
 
-const menu = computed(() => allMenu.filter(i => i.to !== '/settings' && (!i.microsoftOnly || isMicrosoft.value)))
+const menu = allMenu.filter(i => i.to !== '/settings')
 const settingsItem = allMenu.find(i => i.to === '/settings')!
 
 const recent = computed(() =>

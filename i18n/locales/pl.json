@@ -709,14 +709,56 @@
     "noCape": "Bez peleryny",
     "capeSet": "Peleryna zmieniona",
     "title": "Wybór skórki",
-    "capesButton": "Peleryny",
     "editOnline": "Edytuj na stronie",
     "capesDemo": "Zaloguj się przez Microsoft, żeby założyć pelerynę.",
     "capesEmpty": "Nie masz żadnych peleryn.",
     "defaultsEmpty": "Domyślne skórki pojawią się, gdy zainstalujesz jakąś wersję Minecrafta.",
     "demoTitle": "Przeglądasz w trybie demo",
     "demoDesc": "Możesz oglądać i podejrzeć każdą skórkę. Zaloguj się przez Microsoft, żeby ustawić ją na koncie.",
-    "signIn": "Zaloguj przez Microsoft"
+    "signIn": "Zaloguj przez Microsoft",
+    "heading": "Twój wygląd",
+    "previewOf": "Podgląd: {name}",
+    "pose": "Poza",
+    "poses": {
+      "stand": "Stoi",
+      "walk": "Idzie",
+      "run": "Biegnie",
+      "fly": "Leci",
+      "wave": "Macha"
+    },
+    "rotate": "Powolny obrót",
+    "viewFront": "Pokaż przód",
+    "viewBack": "Pokaż tył",
+    "elytra": "Pokaż jako elytrę",
+    "tabs": {
+      "skins": "Skórki",
+      "capes": "Peleryny",
+      "cosmetics": "Kosmetyki"
+    },
+    "nothingWorn": "Bez peleryny i kosmetyków",
+    "removeConfirm": "Usunąć?",
+    "capesDesc": "Peleryny należące do Twojego konta Minecraft. Zmianę widzą wszyscy w grze.",
+    "capeHidden": "Peleryna jest ukryta w podglądzie, gdy nosisz skrzydła.",
+    "cosmetics": {
+      "title": "Kosmetyki Spectra",
+      "beta": "Beta",
+      "desc": "Pojawiają się w Fabric 1.21 i 1.21.1, gdzie launcher sam dołącza swój mod, gdy coś nosisz. Na razie widzisz je tylko Ty.",
+      "worksIn": "Działa w: {names}",
+      "noInstances": "Nie masz instancji Fabric 1.21 ani 1.21.1, więc na razie widać je tylko tutaj.",
+      "none": "Nic",
+      "slots": {
+        "head": "Głowa",
+        "back": "Plecy",
+        "tail": "Ogon",
+        "companion": "Towarzysz"
+      },
+      "items": {
+        "crystal_crown": "Kryształowa korona",
+        "moth_wings": "Skrzydła ćmy",
+        "fox_tail": "Lisi ogon",
+        "wisp": "Ognik"
+      }
+    }
   },
   "instSettings": {
     "tabs": {

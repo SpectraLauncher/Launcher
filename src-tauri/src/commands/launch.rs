@@ -388,11 +388,14 @@ async fn launch_inner(app: &AppHandle, id: &str, quick_play: Option<QuickPlay>) 
 
     let memory_mb = (if instance.override_memory { instance.memory_mb } else { None })
         .unwrap_or(settings.default_memory_mb) as u64;
-    let java_args = if instance.override_java_args {
+    let mut java_args = if instance.override_java_args {
         instance.java_args.clone()
     } else {
         settings.default_java_args.clone()
     };
+    if let Err(e) = crate::commands::cosmetics::prepare_launch(&instance, &mut java_args) {
+        log::warn!("starting {id} without cosmetics: {}", e.message);
+    }
     let (fullscreen, width, height) = if instance.override_window {
         (instance.fullscreen, instance.width, instance.height)
     } else {

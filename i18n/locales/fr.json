@@ -709,14 +709,56 @@
     "noCape": "Aucune cape",
     "capeSet": "Cape mise à jour",
     "title": "Sélecteur de skin",
-    "capesButton": "Capes",
     "editOnline": "Modifier sur le site",
     "capesDemo": "Connectez-vous avec Microsoft pour porter une cape.",
     "capesEmpty": "Vous ne possédez aucune cape.",
     "defaultsEmpty": "Les skins par défaut apparaîtront une fois une version de Minecraft installée.",
     "demoTitle": "Vous parcourez en mode démo",
     "demoDesc": "Regardez et prévisualisez n'importe quel skin. Connectez-vous avec Microsoft pour l'appliquer à votre compte.",
-    "signIn": "Se connecter avec Microsoft"
+    "signIn": "Se connecter avec Microsoft",
+    "heading": "Votre apparence",
+    "previewOf": "Aperçu : {name}",
+    "pose": "Pose",
+    "poses": {
+      "stand": "Debout",
+      "walk": "Marche",
+      "run": "Course",
+      "fly": "Vol",
+      "wave": "Salut"
+    },
+    "rotate": "Tourner lentement",
+    "viewFront": "Voir de face",
+    "viewBack": "Voir de dos",
+    "elytra": "Afficher en élytres",
+    "tabs": {
+      "skins": "Skins",
+      "capes": "Capes",
+      "cosmetics": "Cosmétiques"
+    },
+    "nothingWorn": "Ni cape ni cosmétique",
+    "removeConfirm": "Supprimer ?",
+    "capesDesc": "Les capes de votre compte Minecraft. Tout le monde voit le changement en jeu.",
+    "capeHidden": "La cape est masquée dans l’aperçu tant que vous portez des ailes.",
+    "cosmetics": {
+      "title": "Cosmétiques Spectra",
+      "beta": "Bêta",
+      "desc": "Ils apparaissent dans Fabric 1.21 et 1.21.1, où le launcher ajoute lui-même son mod quand vous portez quelque chose. Pour l’instant, vous seul les voyez.",
+      "worksIn": "Fonctionne dans : {names}",
+      "noInstances": "Vous n’avez aucune instance Fabric 1.21 ou 1.21.1 : ils ne sont visibles qu’ici pour l’instant.",
+      "none": "Rien",
+      "slots": {
+        "head": "Tête",
+        "back": "Dos",
+        "tail": "Queue",
+        "companion": "Compagnon"
+      },
+      "items": {
+        "crystal_crown": "Couronne de cristal",
+        "moth_wings": "Ailes de papillon de nuit",
+        "fox_tail": "Queue de renard",
+        "wisp": "Feu follet"
+      }
+    }
   },
   "instSettings": {
     "tabs": {

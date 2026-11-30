@@ -62,6 +62,9 @@ importers:
       tailwindcss:
         specifier: ^4.3.1
         version: 4.3.1
+      three:
+        specifier: 0.156.1
+        version: 0.156.1
       vue:
         specifier: ^3.5.35
         version: 3.5.38(typescript@6.0.3)
@@ -78,6 +81,9 @@ importers:
       '@tauri-apps/cli':
         specifier: ^2.11.2
         version: 2.11.2
+      '@types/three':
+        specifier: 0.156.0
+        version: 0.156.0
       emojibase-data:
         specifier: ^18.0.0
         version: 18.0.0(emojibase@18.0.0)

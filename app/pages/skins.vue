@@ -1,203 +1,221 @@
 <template>
   <div class="flex h-full flex-col">
-    <div class="min-h-0 flex-1 overflow-y-auto px-8 pb-10 pt-7">
-      <div class="mx-auto grid max-w-[1400px] grid-cols-1 gap-8 lg:grid-cols-[360px_1fr]">
-        <div class="lg:sticky lg:top-0 lg:self-start">
-          <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h1 class="text-[22px] font-semibold tracking-[-0.01em] text-highlighted">{{ $t('skins.title') }}</h1>
-            <div class="flex flex-wrap items-center gap-2">
-              <AddonSlot name="skins.header" />
-            </div>
-          </div>
-
-          <div class="flex flex-col items-center gap-4 rounded-2xl border border-default bg-linear-[160deg] from-primary-500/10 to-transparent p-5">
-            <canvas ref="viewerCanvas" class="rounded-xl" />
-
-            <div v-if="selectedSavedSkin" class="flex w-full max-w-52 rounded-lg border border-default p-0.5 text-xs">
-              <button
-                v-for="m in (['classic', 'slim'] as const)"
-                :key="m"
-                type="button"
-                class="flex-1 rounded-md py-1 font-medium transition"
-                :class="selectedSavedSkin.model === m ? 'bg-primary/20 text-primary' : 'text-neutral-400 hover:text-neutral-200'"
-                @click="setModel(m)"
-              >
-                {{ $t(`skins.${m}`) }}
-              </button>
-            </div>
-
-            <div class="flex w-full flex-wrap items-center justify-center gap-2">
-              <UButton
-                v-if="canApply"
-                icon="i-lucide-check"
-                :loading="applying"
-                :disabled="!isMicrosoft"
-                :label="$t('skins.apply')"
-                @click="applySelected"
-              />
-              <UBadge
-                v-else-if="selectedSavedActive"
-                color="success"
-                variant="subtle"
-                icon="i-lucide-circle-check"
-                :label="$t('skins.inUse')"
-              />
-
-              <UButton
-                icon="i-lucide-shirt"
-                color="neutral"
-                variant="soft"
-                :label="$t('skins.capesButton')"
-                @click="openCapes"
-              />
-
-              <UButton
-                icon="i-lucide-brush"
-                color="neutral"
-                variant="soft"
-                :disabled="!shown"
-                :loading="openingEditor"
-                :label="$t('skins.editOnline')"
-                @click="editOnline"
-              />
-            </div>
-
-            <div v-if="activeCape" class="flex items-center gap-2 text-xs text-muted">
-              <span class="w-4 h-6 rounded-sm ring-1 ring-white/10" :style="capeStyle(activeCape.url)" />
-              {{ activeCape.alias }}
-            </div>
-          </div>
+    <div class="flex min-h-0 flex-1">
+      <section class="flex w-[360px] shrink-0 flex-col gap-4 border-r border-default px-6 pt-7 pb-6" :aria-label="$t('skins.title')">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h1 class="min-w-0 truncate text-[22px] font-semibold tracking-[-0.01em] text-highlighted">{{ $t('skins.heading') }}</h1>
+          <AddonSlot name="skins.header" />
         </div>
 
-        <div class="space-y-8">
-          <section>
-            <h2 class="mb-3 text-sm font-semibold text-neutral-300">{{ $t('skins.saved') }}</h2>
-            <div class="flex flex-wrap gap-3">
-              <button
-                type="button"
-                class="flex h-28 w-24 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-2 text-center transition"
-                :class="dragOver ? 'border-primary bg-primary/10' : 'border-default text-neutral-400 hover:border-primary/60 hover:text-neutral-200'"
-                @click="pickFile"
-              >
-                <UIcon name="i-lucide-plus" class="size-6" />
-                <span class="text-[11px] leading-tight">{{ $t('skins.addHint') }}</span>
-              </button>
+        <SkinStage ref="stage" :skin="shown" :name="nickname" :cape="previewCape?.url ?? null" :worn="worn" />
 
-              <template v-if="savedLoading">
-                <div v-for="n in 4" :key="`sk-${n}`" class="w-24 rounded-xl border border-default bg-muted p-2">
-                  <div class="h-20 animate-pulse rounded-lg bg-elevated" />
+        <div class="shrink-0">
+          <p class="truncate text-[15px] font-semibold text-highlighted">{{ shownName }}</p>
+          <p class="mt-0.5 truncate text-[13px] text-muted">{{ wearing }}</p>
+        </div>
+
+        <div v-if="selectedSavedSkin" role="radiogroup" :aria-label="$t('skins.model')" class="flex shrink-0 rounded-lg bg-muted p-0.5 ring ring-default ring-inset">
+          <button
+            v-for="m in (['classic', 'slim'] as const)"
+            :key="m"
+            type="button"
+            role="radio"
+            :aria-checked="selectedSavedSkin.model === m"
+            class="flex-1 rounded-md py-1 text-[13px] font-medium transition-colors"
+            :class="selectedSavedSkin.model === m ? 'bg-accented text-highlighted' : 'text-muted hover:text-highlighted'"
+            @click="setModel(m)"
+          >
+            {{ $t(`skins.${m}`) }}
+          </button>
+        </div>
+
+        <div class="flex shrink-0 gap-2">
+          <UButton
+            v-if="canApply"
+            size="lg"
+            block
+            class="flex-1"
+            :loading="applying"
+            :disabled="!isMicrosoft"
+            :label="$t('skins.apply')"
+            @click="applySelected"
+          />
+          <span v-else class="flex flex-1 items-center gap-2 text-sm text-toned">
+            <template v-if="selectedSavedActive"><UIcon name="i-lucide-circle-check" class="size-4.5 text-primary" />{{ $t('skins.inUse') }}</template>
+          </span>
+          <UButton
+            icon="i-lucide-brush"
+            color="neutral"
+            variant="soft"
+            size="lg"
+            square
+            :disabled="!shown"
+            :loading="openingEditor"
+            :aria-label="$t('skins.editOnline')"
+            :title="$t('skins.editOnline')"
+            @click="editOnline"
+          />
+        </div>
+      </section>
+
+      <div class="flex min-w-0 flex-1 flex-col">
+        <div role="tablist" class="flex shrink-0 gap-1 border-b border-default px-7 pt-4">
+          <button
+            v-for="item in TABS"
+            :id="`skins-tab-${item.key}`"
+            :key="item.key"
+            type="button"
+            role="tab"
+            :aria-selected="tab === item.key"
+            aria-controls="skins-panel"
+            class="-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors"
+            :class="tab === item.key ? 'border-primary text-highlighted' : 'border-transparent text-muted hover:text-highlighted'"
+            @click="tab = item.key"
+          >
+            <UIcon :name="item.icon" class="size-4" />
+            {{ $t(`skins.tabs.${item.key}`) }}
+          </button>
+        </div>
+
+        <div id="skins-panel" role="tabpanel" :aria-labelledby="`skins-tab-${tab}`" class="min-h-0 flex-1 overflow-y-auto px-8 pt-6 pb-10">
+          <div class="max-w-[1040px]">
+            <template v-if="tab === 'skins'">
+              <section>
+                <h2 class="mb-3 text-[15px] font-semibold text-highlighted">{{ $t('skins.saved') }}</h2>
+                <div class="grid grid-cols-[repeat(auto-fill,minmax(116px,1fr))] gap-3">
+                  <button
+                    type="button"
+                    class="flex min-h-36 flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-3 text-center transition-colors"
+                    :class="dragOver ? 'border-primary bg-primary/10 text-primary' : 'border-(--ui-border-accented) text-muted hover:border-primary hover:text-primary'"
+                    @click="pickFile"
+                  >
+                    <UIcon name="i-lucide-plus" class="size-6" />
+                    <span class="text-[13px] leading-tight">{{ $t('skins.addHint') }}</span>
+                  </button>
+
+                  <template v-if="savedLoading">
+                    <div v-for="n in 4" :key="`sk-${n}`" class="h-36 animate-pulse rounded-xl bg-muted" />
+                  </template>
+
+                  <div
+                    v-for="s in saved"
+                    :key="s.id"
+                    class="group relative rounded-xl border transition-colors"
+                    :class="selected.kind === 'saved' && selected.id === s.id ? 'border-primary bg-primary/10' : 'border-default bg-muted hover:border-(--ui-border-accented) hover:bg-elevated'"
+                  >
+                    <button type="button" class="flex w-full flex-col items-center gap-2 rounded-xl p-3" :aria-pressed="selected.kind === 'saved' && selected.id === s.id" @click="previewSaved(s)">
+                      <img v-if="savedBust[s.id]" :src="savedBust[s.id]" class="h-24 w-full object-contain" alt="" draggable="false">
+                      <span v-else class="h-24 w-full rounded-lg bg-elevated" :class="{ 'animate-pulse': savedBust[s.id] === undefined }" />
+                      <span class="w-full truncate text-center text-[13px] text-toned" :title="s.name">{{ s.name }}</span>
+                    </button>
+                    <UIcon v-if="s.active" name="i-lucide-circle-check" class="pointer-events-none absolute top-2 left-2 size-4.5 text-primary" :aria-label="$t('skins.inUse')" :title="$t('skins.inUse')" />
+                    <UButton
+                      icon="i-lucide-trash-2"
+                      size="xs"
+                      color="neutral"
+                      variant="ghost"
+                      class="absolute top-1.5 right-1.5 bg-muted opacity-0 group-hover:opacity-100 hover:text-error focus-visible:opacity-100"
+                      :class="{ 'text-error opacity-100': confirming === s.id }"
+                      :label="confirming === s.id ? $t('skins.removeConfirm') : undefined"
+                      :aria-label="`${$t('common.remove')}: ${s.name}`"
+                      :title="$t('common.remove')"
+                      @click="remove(s)"
+                      @blur="confirming = ''"
+                    />
+                  </div>
                 </div>
-              </template>
+                <p v-if="!savedLoading && !saved.length" class="mt-3 text-[13px] text-muted">{{ $t('skins.noSaved') }}</p>
+              </section>
 
-              <div
-                v-for="s in saved"
-                :key="s.id"
-                class="group relative flex w-24 cursor-pointer flex-col items-center gap-1 rounded-xl border p-2 transition"
-                :class="selected.kind === 'saved' && selected.id === s.id ? 'border-primary bg-primary/10' : 'border-default bg-muted hover:border-primary/40'"
-                @click="previewSaved(s)"
-              >
-                <img v-if="savedBust[s.id]" :src="savedBust[s.id]" class="h-20 w-full object-contain" :alt="s.name" >
-                <div v-else class="h-20 w-full animate-pulse rounded-lg bg-elevated" />
-                <span class="w-full truncate text-center text-[11px] text-neutral-300" :title="s.name">{{ s.name }}</span>
-                <UIcon
-                  v-if="s.active"
-                  name="i-lucide-circle-check"
-                  class="absolute top-1.5 left-1.5 size-4 text-success"
-                  :title="$t('skins.inUse')"
-                />
+              <section class="mt-8">
+                <h2 class="mb-3 text-[15px] font-semibold text-highlighted">{{ $t('skins.defaults') }}</h2>
+                <p v-if="!defaults.length" class="text-[13px] text-muted">{{ $t('skins.defaultsEmpty') }}</p>
+                <div class="grid grid-cols-[repeat(auto-fill,minmax(116px,1fr))] gap-3">
+                  <button
+                    v-for="d in defaults"
+                    :key="d.name"
+                    type="button"
+                    class="flex flex-col items-center gap-2 rounded-xl border p-3 transition-colors"
+                    :class="selected.kind === 'default' && selected.name === d.name ? 'border-primary bg-primary/10' : 'border-default bg-muted hover:border-(--ui-border-accented) hover:bg-elevated'"
+                    :aria-pressed="selected.kind === 'default' && selected.name === d.name"
+                    @click="previewDefault(d)"
+                  >
+                    <img v-if="defaultBust[d.name]" :src="defaultBust[d.name]" class="h-24 w-full object-contain" alt="" draggable="false">
+                    <span v-else class="h-24 w-full rounded-lg bg-elevated" :class="{ 'animate-pulse': defaultBust[d.name] === undefined }" />
+                    <span class="w-full truncate text-center text-[13px] text-toned">{{ d.name }}</span>
+                  </button>
+                </div>
+              </section>
+            </template>
+
+            <template v-else-if="tab === 'capes'">
+              <p class="mb-5 max-w-[75ch] text-[13px] text-muted">{{ $t(isMicrosoft ? 'skins.capesDesc' : 'skins.capesDemo') }}</p>
+              <p v-if="capesError" role="alert" class="mb-4 flex flex-wrap items-center gap-3 text-[13px] text-error">
+                {{ capesError }}
+                <UButton size="sm" color="neutral" variant="soft" icon="i-lucide-refresh-cw" :label="$t('common.retry')" @click="loadCapes" />
+              </p>
+              <div v-if="capesLoading" class="grid grid-cols-[repeat(auto-fill,minmax(116px,1fr))] gap-3">
+                <div v-for="n in 3" :key="`cape-sk-${n}`" class="h-48 animate-pulse rounded-xl bg-muted" />
+              </div>
+              <div v-else-if="isMicrosoft && !capesError" role="radiogroup" :aria-label="$t('skins.capes')" class="grid grid-cols-[repeat(auto-fill,minmax(116px,1fr))] gap-3">
                 <button
                   type="button"
-                  class="absolute top-1 right-1 hidden rounded-md bg-black/60 p-1 text-neutral-300 transition group-hover:block hover:text-error"
-                  :title="$t('common.remove')"
-                  @click.stop="remove(s)"
+                  role="radio"
+                  :aria-checked="!activeCape"
+                  :disabled="!!choosing"
+                  class="flex flex-col items-center gap-2 rounded-xl border p-3 transition-colors"
+                  :class="!activeCape ? 'border-primary bg-primary/10' : 'border-default bg-muted hover:border-(--ui-border-accented) hover:bg-elevated'"
+                  @click="chooseCape(null)"
                 >
-                  <UIcon name="i-lucide-trash-2" class="size-3.5" />
+                  <span class="flex h-36 w-full items-center justify-center"><UIcon :name="choosing === 'none' ? 'i-lucide-loader-circle' : 'i-lucide-ban'" class="size-7 text-dimmed" :class="{ 'animate-spin': choosing === 'none' }" /></span>
+                  <span class="text-[13px] text-toned">{{ $t('skins.noCape') }}</span>
+                </button>
+                <button
+                  v-for="c in capes"
+                  :key="c.id"
+                  type="button"
+                  role="radio"
+                  :aria-checked="c.active"
+                  :disabled="!!choosing"
+                  class="relative flex flex-col items-center gap-2 rounded-xl border p-3 transition-colors"
+                  :class="c.active ? 'border-primary bg-primary/10' : 'border-default bg-muted hover:border-(--ui-border-accented) hover:bg-elevated'"
+                  @click="chooseCape(c)"
+                >
+                  <span class="aspect-[10/16] h-36 rounded-sm" :class="{ 'opacity-50': choosing === c.id }" :style="capeStyle(c.url)" />
+                  <span class="w-full truncate text-center text-[13px] text-toned" :title="c.alias">{{ c.alias }}</span>
+                  <UIcon v-if="c.active" name="i-lucide-circle-check" class="absolute top-2 right-2 size-4.5 text-primary" />
                 </button>
               </div>
+              <p v-if="isMicrosoft && !capesLoading && !capesError && !capes.length" class="mt-3 text-[13px] text-muted">{{ $t('skins.capesEmpty') }}</p>
+              <p v-if="activeCape && worn.includes('moth_wings')" class="mt-4 text-[13px] text-muted">{{ $t('skins.capeHidden') }}</p>
+            </template>
 
-              <p v-if="!savedLoading && !saved.length" class="self-center text-sm text-muted">{{ $t('skins.noSaved') }}</p>
-            </div>
-          </section>
-
-          <section>
-            <h2 class="mb-3 text-sm font-semibold text-neutral-300">{{ $t('skins.defaults') }}</h2>
-            <p v-if="!defaults.length" class="text-sm text-muted">{{ $t('skins.defaultsEmpty') }}</p>
-            <div class="flex flex-wrap gap-3">
-              <button
-                v-for="d in defaults"
-                :key="d.name"
-                type="button"
-                class="flex w-24 flex-col items-center gap-1 rounded-xl border p-2 transition"
-                :class="selected.kind === 'default' && selected.name === d.name ? 'border-primary bg-primary/10' : 'border-default bg-muted hover:border-primary/40'"
-                @click="previewDefault(d)"
-              >
-                <img v-if="defaultBust[d.name]" :src="defaultBust[d.name]" class="h-20 w-full object-contain" :alt="d.name" >
-                <div v-else class="h-20 w-full animate-pulse rounded-lg bg-elevated" />
-                <span class="w-full truncate text-center text-[11px] text-neutral-300">{{ d.name }}</span>
-              </button>
-            </div>
-          </section>
+            <SkinCosmetics
+              v-else
+              :worn="worn"
+              :instances="cosmeticInstances"
+              :skin="shown"
+              :error="cosmeticsError"
+              @wear="wear"
+              @retry="loadCosmetics"
+            />
+          </div>
         </div>
       </div>
     </div>
 
     <div v-if="!isMicrosoft" class="shrink-0 border-t border-default bg-muted px-8 py-4">
-      <div class="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex min-w-0 items-start gap-3">
-          <UIcon name="i-lucide-info" class="mt-0.5 size-5 shrink-0 text-primary" />
+          <UIcon name="i-lucide-info" class="mt-0.5 size-5 shrink-0 text-muted" />
           <div class="min-w-0">
-            <p class="text-sm font-semibold">{{ $t('skins.demoTitle') }}</p>
+            <p class="text-sm font-semibold text-highlighted">{{ $t('skins.demoTitle') }}</p>
             <p class="text-sm text-muted">{{ $t('skins.demoDesc') }}</p>
           </div>
         </div>
-        <UButton
-          icon="i-simple-icons-microsoft"
-          :loading="signingIn"
-          :label="$t('skins.signIn')"
-          @click="signIn"
-        />
+        <UButton icon="i-simple-icons-microsoft" color="neutral" variant="soft" :loading="signingIn" :label="$t('skins.signIn')" @click="signIn" />
       </div>
     </div>
-
-    <UModal v-model:open="capesOpen" :title="$t('skins.capes')" :ui="{ content: 'max-w-2xl' }">
-      <template #body>
-        <p v-if="!isMicrosoft" class="mb-4 text-sm text-muted">{{ $t('skins.capesDemo') }}</p>
-
-        <div v-if="capesLoading" class="flex flex-wrap gap-3">
-          <div v-for="n in 3" :key="`cape-sk-${n}`" class="h-28 w-24 animate-pulse rounded-xl bg-elevated" />
-        </div>
-
-        <div v-else class="flex flex-wrap gap-3">
-          <button
-            type="button"
-            class="flex w-24 flex-col items-center gap-2 rounded-xl border p-2 transition"
-            :class="!activeCapeId ? 'border-primary bg-primary/10' : 'border-default bg-muted hover:border-primary/40'"
-            :disabled="!isMicrosoft"
-            @click="chooseCape(null)"
-          >
-            <div class="flex h-32 w-full items-center justify-center rounded-lg bg-elevated">
-              <UIcon name="i-lucide-slash" class="size-5 text-neutral-500" />
-            </div>
-            <span class="text-[11px] text-neutral-300">{{ $t('skins.noCape') }}</span>
-          </button>
-
-          <button
-            v-for="c in capes"
-            :key="c.id"
-            type="button"
-            class="flex w-24 flex-col items-center gap-2 rounded-xl border p-2 transition"
-            :class="c.active ? 'border-primary bg-primary/10' : 'border-default bg-muted hover:border-primary/40'"
-            :disabled="!isMicrosoft"
-            @click="chooseCape(c)"
-          >
-            <span class="h-32 w-full rounded-lg" :style="capeStyle(c.url)" />
-            <span class="w-full truncate text-center text-[11px] text-neutral-300" :title="c.alias">{{ c.alias }}</span>
-          </button>
-
-          <p v-if="!capes.length" class="self-center text-sm text-muted">{{ $t('skins.capesEmpty') }}</p>
-        </div>
-      </template>
-    </UModal>
   </div>
 </template>
 
@@ -220,8 +238,9 @@ interface DefaultSkin { name: string, model: 'classic' | 'slim', path: string | 
 
 const capes = ref<Cape[]>([])
 const capesLoading = ref(false)
-const capesOpen = ref(false)
-const activeCapeId = computed(() => capes.value.find(c => c.active)?.id ?? null)
+const capesError = ref('')
+/** The cape being put on, or 'none'. */
+const choosing = ref('')
 const activeCape = computed(() => capes.value.find(c => c.active) ?? null)
 
 const defaults = ref<DefaultSkin[]>([])
@@ -242,20 +261,59 @@ const selectedSavedSkin = computed(() =>
   selected.value.kind === 'saved' ? saved.value.find(s => s.id === selected.value.id) : undefined,
 )
 const selectedSavedActive = computed(() => !!selectedSavedSkin.value?.active)
-const canApply = computed(() => selected.value.kind === 'saved' && !selectedSavedActive.value)
+const canApply = computed(() => selected.value.kind === 'default' || (selected.value.kind === 'saved' && !selectedSavedActive.value))
 
-const viewerCanvas = ref<HTMLCanvasElement>()
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-let viewer: any = null
-
-const svModel = (m: 'classic' | 'slim') => (m === 'slim' ? 'slim' : 'default')
+type Tab = 'skins' | 'capes' | 'cosmetics'
+const TABS: { key: Tab, icon: string }[] = [
+  { key: 'skins', icon: 'i-lucide-shirt' },
+  { key: 'capes', icon: 'i-lucide-flag' },
+  { key: 'cosmetics', icon: 'i-lucide-sparkles' },
+]
+const tab = useState<Tab>('skins-tab', () => 'skins')
+const stage = ref<{ turn: (toBack: boolean) => void } | null>(null)
 
 const shown = ref<{ skin: string, model: 'classic' | 'slim' } | null>(null)
 
-async function loadIntoViewer(skin: string, model: 'classic' | 'slim') {
+function loadIntoViewer(skin: string, model: 'classic' | 'slim') {
   shown.value = { skin, model }
-  if (!viewer) return
-  await viewer.loadSkin(skin, { model: svModel(model) })
+}
+
+const shownName = computed(() => selected.value.kind === 'player' ? nickname.value : selected.value.name ?? nickname.value)
+const previewCape = computed(() => activeCape.value)
+const wearing = computed(() => {
+  const list = worn.value.map(id => t(`skins.cosmetics.items.${id}`))
+  if (activeCape.value) list.unshift(activeCape.value.alias)
+  return list.length ? list.join(', ') : t('skins.nothingWorn')
+})
+
+// --- cosmetics -------------------------------------------------------------------
+const worn = ref<CosmeticId[]>([])
+const cosmeticInstances = ref<{ id: string, name: string }[]>([])
+const cosmeticsError = ref('')
+
+async function loadCosmetics() {
+  cosmeticsError.value = ''
+  try {
+    const state = await invoke<{ worn: CosmeticId[], instances: { id: string, name: string }[] }>('get_cosmetics')
+    worn.value = state.worn
+    cosmeticInstances.value = state.instances
+  } catch (e) {
+    cosmeticsError.value = errorText(e)
+  }
+}
+
+async function wear(next: CosmeticId[], slot: CosmeticSlot) {
+  const before = worn.value
+  worn.value = next
+  cosmeticsError.value = ''
+  // Wings and tails are behind the player.
+  stage.value?.turn(next.length > before.length && (slot === 'back' || slot === 'tail'))
+  try {
+    worn.value = await invoke<CosmeticId[]>('set_cosmetics', { worn: next })
+  } catch (e) {
+    worn.value = before
+    cosmeticsError.value = errorText(e)
+  }
 }
 
 const openingEditor = ref(false)
@@ -282,6 +340,7 @@ async function skinDataUrl(d: DefaultSkin): Promise<string> {
 }
 
 async function loadCapes() {
+  capesError.value = ''
   if (!isMicrosoft.value) {
     capes.value = []
     return
@@ -289,35 +348,27 @@ async function loadCapes() {
   capesLoading.value = true
   try {
     capes.value = await invoke<Cape[]>('get_player_capes')
-  } catch {
+  } catch (e) {
     capes.value = []
+    capesError.value = errorText(e)
   } finally {
     capesLoading.value = false
   }
-  applyCapeToViewer()
-}
-
-function applyCapeToViewer() {
-  if (!viewer) return
-  const cape = activeCape.value
-  if (cape) viewer.loadCape(cape.url).catch(() => {})
-  else viewer.resetCape?.()
 }
 
 async function chooseCape(c: Cape | null) {
-  if (!isMicrosoft.value) return
+  if (!isMicrosoft.value || choosing.value || activeCape.value?.id === c?.id) return
+  choosing.value = c?.id ?? 'none'
+  stage.value?.turn(!!c)
   try {
     await invoke('set_active_cape', { capeId: c?.id ?? null })
     capes.value = capes.value.map(x => ({ ...x, active: x.id === c?.id }))
-    applyCapeToViewer()
     toast.add({ title: t('skins.capeSet'), color: 'success' })
   } catch (e) {
     toast.add({ title: errorText(e), color: 'error' })
+  } finally {
+    choosing.value = ''
   }
-}
-
-function openCapes() {
-  capesOpen.value = true
 }
 
 function capeStyle(url: string) {
@@ -341,7 +392,7 @@ async function setModel(model: 'classic' | 'slim') {
     const data = savedRaw[s.id] ?? (await invoke<string>('get_skin_data_url', { id: s.id }))
     savedRaw[s.id] = data
     savedBust[s.id] = await bust.render(data, model)
-    await loadIntoViewer(data, model)
+    loadIntoViewer(data, model)
   } catch (e) {
     toast.add({ title: errorText(e), color: 'error' })
   }
@@ -351,14 +402,14 @@ async function showPlayer() {
   selected.value = { kind: 'player' }
   const fallback = defaults.value[0]
   if (!isMicrosoft.value || !account.activeAccount) {
-    if (fallback) await loadIntoViewer(await skinDataUrl(fallback), fallback.model)
+    if (fallback) loadIntoViewer(await skinDataUrl(fallback), fallback.model)
     return
   }
   try {
     const ps = await invoke<PlayerSkin>('get_player_skin', { uuid: account.activeAccount.uuid })
-    await loadIntoViewer(ps.skin, ps.slim ? 'slim' : 'classic')
+    loadIntoViewer(ps.skin, ps.slim ? 'slim' : 'classic')
   } catch {
-    if (fallback) await loadIntoViewer(await skinDataUrl(fallback), fallback.model)
+    if (fallback) loadIntoViewer(await skinDataUrl(fallback), fallback.model)
   }
 }
 
@@ -386,7 +437,7 @@ async function previewSaved(s: SavedSkin) {
   try {
     const data = savedRaw[s.id] ?? (await invoke<string>('get_skin_data_url', { id: s.id }))
     savedRaw[s.id] = data
-    await loadIntoViewer(data, s.model)
+    loadIntoViewer(data, s.model)
   } catch (e) {
     toast.add({ title: errorText(e), color: 'error' })
   }
@@ -395,7 +446,7 @@ async function previewSaved(s: SavedSkin) {
 async function previewDefault(d: DefaultSkin) {
   selected.value = { kind: 'default', name: d.name }
   try {
-    await loadIntoViewer(await skinDataUrl(d), d.model)
+    loadIntoViewer(await skinDataUrl(d), d.model)
   } catch (e) {
     toast.add({ title: errorText(e), color: 'error' })
   }
@@ -422,12 +473,21 @@ async function applySelected() {
     toast.add({ title: t('skins.loginHint'), color: 'error' })
     return
   }
-  if (selected.value.kind !== 'saved' || !selected.value.id) return
+  if (!canApply.value || !shown.value) return
   applying.value = true
   try {
-    await invoke('apply_skin', { id: selected.value.id })
+    let id = selected.value.id
+    if (selected.value.kind === 'default') {
+      // Only saved skins can be sent to the account, so it joins them first.
+      const { skin, model } = shown.value
+      const kept = await invoke<SavedSkin>('save_skin_png', { name: selected.value.name, model, dataUrl: skin })
+      id = kept.id
+    }
+    await invoke('apply_skin', { id })
     toast.add({ title: t('skins.applied'), color: 'success' })
     await loadSaved()
+    const now = saved.value.find(s => s.id === id)
+    if (now) selected.value = { kind: 'saved', id: now.id, name: now.name }
   } catch (e) {
     toast.add({ title: errorText(e), color: 'error' })
   } finally {
@@ -486,7 +546,13 @@ async function pickFile() {
   if (typeof selectedPath === 'string') await addFromPath(selectedPath)
 }
 
+const confirming = ref('')
 async function remove(s: SavedSkin) {
+  if (confirming.value !== s.id) {
+    confirming.value = s.id
+    return
+  }
+  confirming.value = ''
   try {
     await invoke('delete_skin', { id: s.id })
     delete savedRaw[s.id]
@@ -503,21 +569,7 @@ let unlistenDrop: UnlistenFn | null = null
 onMounted(async () => {
   if (!account.accounts.length) await account.load()
 
-  const { SkinViewer, IdleAnimation } = await import('skinview3d')
-  viewer = new SkinViewer({ canvas: viewerCanvas.value!, width: 300, height: 400 })
-  viewer.animation = new IdleAnimation()
-  viewer.animation.speed = 0.7
-  viewer.zoom = 0.85
-  viewer.autoRotate = true
-  viewer.autoRotateSpeed = 0.45
-  viewer.controls.enablePan = false
-  viewer.controls.enableZoom = false
-  viewer.nameTag = nickname.value
-
-  viewerCanvas.value?.addEventListener('pointerdown', pauseRotation)
-  viewerCanvas.value?.addEventListener('pointerup', resumeRotation)
-  viewerCanvas.value?.addEventListener('pointerleave', resumeRotation)
-
+  loadCosmetics()
   await loadDefaults()
   await loadSaved()
   await initPlayerSkin()
@@ -534,23 +586,5 @@ onMounted(async () => {
   })
 })
 
-function pauseRotation() {
-  if (viewer) viewer.autoRotate = false
-}
-
-function resumeRotation() {
-  if (viewer) viewer.autoRotate = true
-}
-
-watch(nickname, (name) => {
-  if (viewer) viewer.nameTag = name
-})
-
-onBeforeUnmount(() => {
-  unlistenDrop?.()
-  viewerCanvas.value?.removeEventListener('pointerdown', pauseRotation)
-  viewerCanvas.value?.removeEventListener('pointerup', resumeRotation)
-  viewerCanvas.value?.removeEventListener('pointerleave', resumeRotation)
-  viewer?.dispose?.()
-})
+onBeforeUnmount(() => unlistenDrop?.())
 </script>

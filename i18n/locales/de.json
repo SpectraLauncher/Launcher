@@ -709,14 +709,56 @@
     "noCape": "Kein Umhang",
     "capeSet": "Umhang aktualisiert",
     "title": "Skin-Auswahl",
-    "capesButton": "Umhänge",
     "editOnline": "Auf der Website bearbeiten",
     "capesDemo": "Melde dich mit Microsoft an, um einen Umhang zu tragen.",
     "capesEmpty": "Du besitzt keine Umhänge.",
     "defaultsEmpty": "Standard-Skins erscheinen, sobald eine Minecraft-Version installiert ist.",
     "demoTitle": "Du siehst dich im Demo-Modus um",
     "demoDesc": "Schau dich um und sieh dir jeden Skin an. Melde dich mit Microsoft an, um einen zu übernehmen.",
-    "signIn": "Mit Microsoft anmelden"
+    "signIn": "Mit Microsoft anmelden",
+    "heading": "Dein Aussehen",
+    "previewOf": "Vorschau: {name}",
+    "pose": "Pose",
+    "poses": {
+      "stand": "Stehen",
+      "walk": "Gehen",
+      "run": "Laufen",
+      "fly": "Fliegen",
+      "wave": "Winken"
+    },
+    "rotate": "Langsam drehen",
+    "viewFront": "Vorderseite zeigen",
+    "viewBack": "Rückseite zeigen",
+    "elytra": "Als Elytren zeigen",
+    "tabs": {
+      "skins": "Skins",
+      "capes": "Umhänge",
+      "cosmetics": "Kosmetik"
+    },
+    "nothingWorn": "Kein Umhang, keine Kosmetik",
+    "removeConfirm": "Löschen?",
+    "capesDesc": "Die Umhänge deines Minecraft-Kontos. Eine Änderung sehen alle im Spiel.",
+    "capeHidden": "Der Umhang ist in der Vorschau verborgen, solange du Flügel trägst.",
+    "cosmetics": {
+      "title": "Spectra-Kosmetik",
+      "beta": "Beta",
+      "desc": "Sie erscheint in Fabric 1.21 und 1.21.1, wo der Launcher seine Mod selbst hinzufügt, sobald du etwas trägst. Vorerst siehst nur du sie.",
+      "worksIn": "Funktioniert in: {names}",
+      "noInstances": "Du hast keine Fabric-Instanz mit 1.21 oder 1.21.1, deshalb ist sie vorerst nur hier zu sehen.",
+      "none": "Nichts",
+      "slots": {
+        "head": "Kopf",
+        "back": "Rücken",
+        "tail": "Schweif",
+        "companion": "Begleiter"
+      },
+      "items": {
+        "crystal_crown": "Kristallkrone",
+        "moth_wings": "Mottenflügel",
+        "fox_tail": "Fuchsschweif",
+        "wisp": "Irrlicht"
+      }
+    }
   },
   "instSettings": {
     "tabs": {

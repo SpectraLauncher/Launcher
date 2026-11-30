@@ -1,0 +1,153 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "idle": {
+   "loop": true,
+   "animation_length": 3600,
+   "bones": {
+    "left_upper": {
+     "rotation": [
+      0,
+      "-(math.sin(query.anim_time * (220 + 0)) * 14 + 44)",
+      0
+     ]
+    },
+    "right_upper": {
+     "rotation": [
+      0,
+      "math.sin(query.anim_time * (220 + 0)) * 14 + 44",
+      0
+     ]
+    },
+    "left_lower": {
+     "rotation": [
+      0,
+      "-(math.sin(query.anim_time * (220 + 0)) * 14 + 44) * 0.7",
+      0
+     ]
+    },
+    "right_lower": {
+     "rotation": [
+      0,
+      "(math.sin(query.anim_time * (220 + 0)) * 14 + 44) * 0.7",
+      0
+     ]
+    }
+   }
+  },
+  "hop": {
+   "animation_length": 0.9,
+   "bones": {
+    "left_upper": {
+     "rotation": [
+      0,
+      "-(math.sin(query.anim_time * 1400) * 26 + 44)",
+      0
+     ]
+    },
+    "right_upper": {
+     "rotation": [
+      0,
+      "math.sin(query.anim_time * 1400) * 26 + 44",
+      0
+     ]
+    },
+    "left_lower": {
+     "rotation": [
+      0,
+      "-(math.sin(query.anim_time * 1400) * 26 + 44) * 0.7",
+      0
+     ]
+    },
+    "right_lower": {
+     "rotation": [
+      0,
+      "(math.sin(query.anim_time * 1400) * 26 + 44) * 0.7",
+      0
+     ]
+    }
+   }
+  },
+  "fold": {
+   "animation_length": 0.7,
+   "bones": {
+    "left_upper": {
+     "rotation": {
+      "0.0": [
+       0,
+       0,
+       0
+      ],
+      "0.3": [
+       0,
+       -78,
+       0
+      ],
+      "0.7": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    "right_upper": {
+     "rotation": {
+      "0.0": [
+       0,
+       0,
+       0
+      ],
+      "0.3": [
+       0,
+       78,
+       0
+      ],
+      "0.7": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    "left_lower": {
+     "rotation": {
+      "0.0": [
+       0,
+       0,
+       0
+      ],
+      "0.3": [
+       0,
+       -70,
+       0
+      ],
+      "0.7": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    "right_lower": {
+     "rotation": {
+      "0.0": [
+       0,
+       0,
+       0
+      ],
+      "0.3": [
+       0,
+       70,
+       0
+      ],
+      "0.7": [
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   }
+  }
+ }
+}

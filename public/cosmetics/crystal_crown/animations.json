@@ -1,0 +1,100 @@
+{
+ "format_version": "1.8.0",
+ "animations": {
+  "idle": {
+   "loop": true,
+   "animation_length": 4,
+   "bones": {
+    "gem": {
+     "rotation": [
+      0,
+      "query.anim_time * 90",
+      0
+     ],
+     "position": [
+      0,
+      "math.sin(query.anim_time * 180) * 0.8",
+      0
+     ]
+    },
+    "ring": {
+     "rotation": [
+      0,
+      "query.anim_time * -45",
+      0
+     ]
+    }
+   }
+  },
+  "flare": {
+   "animation_length": 0.8,
+   "bones": {
+    "gem": {
+     "rotation": [
+      0,
+      "query.anim_time * 720",
+      0
+     ],
+     "scale": {
+      "0.0": [
+       1,
+       1,
+       1
+      ],
+      "0.2": [
+       1.8,
+       1.8,
+       1.8
+      ],
+      "0.8": [
+       1,
+       1,
+       1
+      ]
+     },
+     "position": {
+      "0.0": [
+       0,
+       0,
+       0
+      ],
+      "0.2": [
+       0,
+       3,
+       0
+      ],
+      "0.8": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    "ring": {
+     "rotation": [
+      0,
+      "query.anim_time * 400",
+      0
+     ],
+     "scale": {
+      "0.0": [
+       1,
+       1,
+       1
+      ],
+      "0.25": [
+       1.6,
+       1,
+       1.6
+      ],
+      "0.8": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   }
+  }
+ }
+}

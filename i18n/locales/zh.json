@@ -708,14 +708,56 @@
     "noCape": "无披风",
     "capeSet": "披风已更新",
     "title": "皮肤选择器",
-    "capesButton": "披风",
     "editOnline": "在网站上编辑",
     "capesDemo": "使用 Microsoft 登录后即可佩戴披风。",
     "capesEmpty": "你没有任何披风。",
     "defaultsEmpty": "安装任意 Minecraft 版本后即可看到默认皮肤。",
     "demoTitle": "你正在以演示模式浏览",
     "demoDesc": "可以自由查看和预览任意皮肤。使用 Microsoft 登录后即可应用到账户。",
-    "signIn": "使用 Microsoft 登录"
+    "signIn": "使用 Microsoft 登录",
+    "heading": "你的外观",
+    "previewOf": "{name} 的预览",
+    "pose": "姿势",
+    "poses": {
+      "stand": "站立",
+      "walk": "行走",
+      "run": "奔跑",
+      "fly": "飞行",
+      "wave": "挥手"
+    },
+    "rotate": "缓慢旋转",
+    "viewFront": "查看正面",
+    "viewBack": "查看背面",
+    "elytra": "显示为鞘翅",
+    "tabs": {
+      "skins": "皮肤",
+      "capes": "披风",
+      "cosmetics": "装饰"
+    },
+    "nothingWorn": "没有披风或装饰",
+    "removeConfirm": "删除？",
+    "capesDesc": "你的 Minecraft 账户拥有的披风。更改后游戏中的所有人都能看到。",
+    "capeHidden": "佩戴翅膀时，预览中不显示披风。",
+    "cosmetics": {
+      "title": "Spectra 装饰",
+      "beta": "测试版",
+      "desc": "在 Fabric 1.21 和 1.21.1 中显示。佩戴后启动器会自动加入其模组。目前只有你能看到。",
+      "worksIn": "可用于：{names}",
+      "noInstances": "你没有 Fabric 1.21 或 1.21.1 实例，目前只能在这里看到。",
+      "none": "无",
+      "slots": {
+        "head": "头部",
+        "back": "背部",
+        "tail": "尾巴",
+        "companion": "伙伴"
+      },
+      "items": {
+        "crystal_crown": "水晶王冠",
+        "moth_wings": "飞蛾之翼",
+        "fox_tail": "狐狸尾巴",
+        "wisp": "鬼火"
+      }
+    }
   },
   "instSettings": {
     "tabs": {

@@ -7,6 +7,7 @@ pub mod chat;
 pub mod cloud_sync;
 pub mod content;
 pub mod content_window;
+pub mod cosmetics;
 pub mod curseforge;
 pub mod images;
 pub mod import;

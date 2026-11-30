@@ -91,6 +91,19 @@ export default defineNuxtPlugin(() => {
   })) ?? []
 
   let presence = 'visible'
+  let wardrobe: string[] = []
+  const capePicture = (colour: string) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 64
+    canvas.height = 32
+    const g = canvas.getContext('2d')!
+    g.fillStyle = colour
+    g.fillRect(0, 0, 22, 17)
+    g.fillStyle = '#ffffff'
+    g.fillRect(4, 5, 4, 4)
+    return canvas.toDataURL()
+  }
+  const capeList = [['c1', 'Migrator', '#b3261e'], ['c2', 'Vanilla', '#2e7d32']].map(([id, alias, colour]) => ({ id: id!, alias: alias!, url: capePicture(colour!), active: id === 'c1' }))
   const cleaned: Record<string, boolean> = {}
   const face = (id: string, username: string) => ({ id, name: username, username, image: null })
   const ME = face('me', 'makotopd')
@@ -203,6 +216,13 @@ export default defineNuxtPlugin(() => {
       case 'plugin:store|get': return [null, false]
       case 'plugin:app|version': return '1.1.0'
       case 'get_settings': return structuredClone(settings)
+      case 'get_cosmetics': return { worn: wardrobe, instances: new URLSearchParams(location.search).has('nofabric') ? [] : [{ id: 'cobblemon', name: 'Cobblemon Official Modpack' }] }
+      case 'set_cosmetics': if (new URLSearchParams(location.search).has('nowear')) throw { code: 'io', message: 'disk error' }; return (wardrobe = args?.worn)
+      case 'save_skin_png': return { id: 's2', name: args?.name, model: args?.model, active: false, created_at: ago(0) }
+      case 'apply_skin': return null
+      case 'import_player_skin': return { id: 's1', name: 'Explorer', model: 'classic', active: true, created_at: ago(20) }
+      case 'get_player_capes': return capeList
+      case 'set_active_cape': capeList.forEach((c) => { c.active = c.id === args?.capeId }); return null
       case 'get_default_settings': return structuredClone(initialSettings)
       case 'save_settings': Object.assign(settings, args?.settings); return null
       case 'get_launcher_paths': return { data_root: 'C:\\Users\\makoto\\AppData\\Roaming\\SpectraLauncher', runtimes: 'C:\\Users\\makoto\\AppData\\Roaming\\SpectraLauncher\\runtimes' }

@@ -709,14 +709,56 @@
     "noCape": "Sin capa",
     "capeSet": "Capa actualizada",
     "title": "Selector de skins",
-    "capesButton": "Capas",
     "editOnline": "Editar en la web",
     "capesDemo": "Inicia sesión con Microsoft para llevar una capa.",
     "capesEmpty": "No tienes ninguna capa.",
     "defaultsEmpty": "Las skins predeterminadas aparecerán cuando instales una versión de Minecraft.",
     "demoTitle": "Estás en modo demostración",
     "demoDesc": "Mira y previsualiza cualquier skin. Inicia sesión con Microsoft para aplicarla a tu cuenta.",
-    "signIn": "Iniciar sesión con Microsoft"
+    "signIn": "Iniciar sesión con Microsoft",
+    "heading": "Tu aspecto",
+    "previewOf": "Vista previa: {name}",
+    "pose": "Pose",
+    "poses": {
+      "stand": "De pie",
+      "walk": "Andando",
+      "run": "Corriendo",
+      "fly": "Volando",
+      "wave": "Saludando"
+    },
+    "rotate": "Girar despacio",
+    "viewFront": "Ver por delante",
+    "viewBack": "Ver por detrás",
+    "elytra": "Mostrar como élitros",
+    "tabs": {
+      "skins": "Skins",
+      "capes": "Capas",
+      "cosmetics": "Cosméticos"
+    },
+    "nothingWorn": "Sin capa ni cosméticos",
+    "removeConfirm": "¿Eliminar?",
+    "capesDesc": "Las capas de tu cuenta de Minecraft. Todos en el juego ven el cambio.",
+    "capeHidden": "La capa no se ve en la vista previa mientras llevas alas.",
+    "cosmetics": {
+      "title": "Cosméticos de Spectra",
+      "beta": "Beta",
+      "desc": "Aparecen en Fabric 1.21 y 1.21.1, donde el launcher añade su mod por sí solo cuando llevas algo. Por ahora solo los ves tú.",
+      "worksIn": "Funciona en: {names}",
+      "noInstances": "No tienes ninguna instancia de Fabric 1.21 o 1.21.1, así que por ahora solo se ven aquí.",
+      "none": "Nada",
+      "slots": {
+        "head": "Cabeza",
+        "back": "Espalda",
+        "tail": "Cola",
+        "companion": "Acompañante"
+      },
+      "items": {
+        "crystal_crown": "Corona de cristal",
+        "moth_wings": "Alas de polilla",
+        "fox_tail": "Cola de zorro",
+        "wisp": "Fuego fatuo"
+      }
+    }
   },
   "instSettings": {
     "tabs": {

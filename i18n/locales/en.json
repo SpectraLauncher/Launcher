@@ -709,14 +709,56 @@
     "noCape": "No cape",
     "capeSet": "Cape updated",
     "title": "Skin selector",
-    "capesButton": "Capes",
     "editOnline": "Edit on the website",
     "capesDemo": "Sign in with Microsoft to wear a cape.",
     "capesEmpty": "You do not own any capes.",
     "defaultsEmpty": "Default skins appear once you have installed a Minecraft version.",
     "demoTitle": "You are browsing in demo mode",
     "demoDesc": "Look around and preview any skin. Sign in with Microsoft to apply one to your account.",
-    "signIn": "Sign in with Microsoft"
+    "signIn": "Sign in with Microsoft",
+    "heading": "Your look",
+    "previewOf": "Preview of {name}",
+    "pose": "Pose",
+    "poses": {
+      "stand": "Standing",
+      "walk": "Walking",
+      "run": "Running",
+      "fly": "Flying",
+      "wave": "Waving"
+    },
+    "rotate": "Turn around slowly",
+    "viewFront": "Show the front",
+    "viewBack": "Show the back",
+    "elytra": "Show as elytra",
+    "tabs": {
+      "skins": "Skins",
+      "capes": "Capes",
+      "cosmetics": "Cosmetics"
+    },
+    "nothingWorn": "No cape or cosmetics",
+    "removeConfirm": "Delete?",
+    "capesDesc": "The capes your Minecraft account owns. A change is visible to everyone in the game.",
+    "capeHidden": "The cape is hidden in the preview while you wear wings.",
+    "cosmetics": {
+      "title": "Spectra cosmetics",
+      "beta": "Beta",
+      "desc": "They appear in Fabric 1.21 and 1.21.1, where the launcher adds its mod by itself when you wear something. For now only you can see them.",
+      "worksIn": "Works in: {names}",
+      "noInstances": "You have no Fabric 1.21 or 1.21.1 instance, so for now they only show here.",
+      "none": "None",
+      "slots": {
+        "head": "Head",
+        "back": "Back",
+        "tail": "Tail",
+        "companion": "Companion"
+      },
+      "items": {
+        "crystal_crown": "Crystal crown",
+        "moth_wings": "Moth wings",
+        "fox_tail": "Fox tail",
+        "wisp": "Wisp"
+      }
+    }
   },
   "instSettings": {
     "tabs": {
