@@ -737,7 +737,7 @@
     },
     "nothingWorn": "No cape or cosmetics",
     "removeConfirm": "Delete?",
-    "capesDesc": "The capes your Minecraft account owns. A change is visible to everyone in the game.",
+    "capesDesc": "The capes your Minecraft account owns. Click one to try it on; everyone in the game sees it after you save.",
     "capeHidden": "The cape is hidden in the preview while you wear wings.",
     "cosmetics": {
       "title": "Spectra cosmetics",
@@ -758,7 +758,9 @@
         "fox_tail": "Fox tail",
         "wisp": "Wisp"
       }
-    }
+    },
+    "capePreview": "Previewing: {name}. Not saved yet.",
+    "saveCape": "Save cape"
   },
   "instSettings": {
     "tabs": {

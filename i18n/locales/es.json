@@ -737,7 +737,7 @@
     },
     "nothingWorn": "Sin capa ni cosméticos",
     "removeConfirm": "¿Eliminar?",
-    "capesDesc": "Las capas de tu cuenta de Minecraft. Todos en el juego ven el cambio.",
+    "capesDesc": "Las capas de tu cuenta de Minecraft. Haz clic para probarte una; al guardar la verán todos en el juego.",
     "capeHidden": "La capa no se ve en la vista previa mientras llevas alas.",
     "cosmetics": {
       "title": "Cosméticos de Spectra",
@@ -758,7 +758,9 @@
         "fox_tail": "Cola de zorro",
         "wisp": "Fuego fatuo"
       }
-    }
+    },
+    "capePreview": "Vista previa: {name}. Aún sin guardar.",
+    "saveCape": "Guardar capa"
   },
   "instSettings": {
     "tabs": {

@@ -736,7 +736,7 @@
     },
     "nothingWorn": "没有披风或装饰",
     "removeConfirm": "删除？",
-    "capesDesc": "你的 Minecraft 账户拥有的披风。更改后游戏中的所有人都能看到。",
+    "capesDesc": "你的 Minecraft 账户拥有的披风。点击试穿，保存后游戏中的所有人都能看到。",
     "capeHidden": "佩戴翅膀时，预览中不显示披风。",
     "cosmetics": {
       "title": "Spectra 装饰",
@@ -757,7 +757,9 @@
         "fox_tail": "狐狸尾巴",
         "wisp": "鬼火"
       }
-    }
+    },
+    "capePreview": "预览：{name}，尚未保存。",
+    "saveCape": "保存披风"
   },
   "instSettings": {
     "tabs": {

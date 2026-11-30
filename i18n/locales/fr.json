@@ -737,7 +737,7 @@
     },
     "nothingWorn": "Ni cape ni cosmétique",
     "removeConfirm": "Supprimer ?",
-    "capesDesc": "Les capes de votre compte Minecraft. Tout le monde voit le changement en jeu.",
+    "capesDesc": "Les capes de votre compte Minecraft. Cliquez pour essayer ; une fois enregistrée, tout le monde la voit en jeu.",
     "capeHidden": "La cape est masquée dans l’aperçu tant que vous portez des ailes.",
     "cosmetics": {
       "title": "Cosmétiques Spectra",
@@ -758,7 +758,9 @@
         "fox_tail": "Queue de renard",
         "wisp": "Feu follet"
       }
-    }
+    },
+    "capePreview": "Aperçu : {name}. Pas encore enregistré.",
+    "saveCape": "Enregistrer la cape"
   },
   "instSettings": {
     "tabs": {

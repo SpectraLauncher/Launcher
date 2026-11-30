@@ -737,7 +737,7 @@
     },
     "nothingWorn": "Bez peleryny i kosmetyków",
     "removeConfirm": "Usunąć?",
-    "capesDesc": "Peleryny należące do Twojego konta Minecraft. Zmianę widzą wszyscy w grze.",
+    "capesDesc": "Peleryny należące do Twojego konta Minecraft. Kliknij, aby przymierzyć. Po zapisaniu zobaczą ją wszyscy w grze.",
     "capeHidden": "Peleryna jest ukryta w podglądzie, gdy nosisz skrzydła.",
     "cosmetics": {
       "title": "Kosmetyki Spectra",
@@ -758,7 +758,9 @@
         "fox_tail": "Lisi ogon",
         "wisp": "Ognik"
       }
-    }
+    },
+    "capePreview": "Podgląd: {name}. Jeszcze nie zapisano.",
+    "saveCape": "Zapisz pelerynę"
   },
   "instSettings": {
     "tabs": {

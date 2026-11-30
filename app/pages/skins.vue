@@ -161,33 +161,34 @@
                 <button
                   type="button"
                   role="radio"
-                  :aria-checked="!activeCape"
-                  :disabled="!!choosing"
-                  class="flex flex-col items-center gap-2 rounded-xl border p-3 transition-colors"
-                  :class="!activeCape ? 'border-primary bg-primary/10' : 'border-default bg-muted hover:border-(--ui-border-accented) hover:bg-elevated'"
-                  @click="chooseCape(null)"
+                  :aria-checked="!previewCape"
+                  :disabled="savingCape"
+                  class="relative flex flex-col items-center gap-2 rounded-xl border p-3 transition-colors"
+                  :class="!previewCape ? 'border-primary bg-primary/10' : 'border-default bg-muted hover:border-(--ui-border-accented) hover:bg-elevated'"
+                  @click="previewOf(null)"
                 >
-                  <span class="flex h-36 w-full items-center justify-center"><UIcon :name="choosing === 'none' ? 'i-lucide-loader-circle' : 'i-lucide-ban'" class="size-7 text-dimmed" :class="{ 'animate-spin': choosing === 'none' }" /></span>
+                  <span class="flex h-36 w-full items-center justify-center"><UIcon name="i-lucide-ban" class="size-7 text-dimmed" /></span>
                   <span class="text-[13px] text-toned">{{ $t('skins.noCape') }}</span>
+                  <UIcon v-if="!activeCape" name="i-lucide-circle-check" class="absolute top-2 right-2 size-4.5 text-primary" :aria-label="$t('skins.inUse')" :title="$t('skins.inUse')" />
                 </button>
                 <button
                   v-for="c in capes"
                   :key="c.id"
                   type="button"
                   role="radio"
-                  :aria-checked="c.active"
-                  :disabled="!!choosing"
+                  :aria-checked="previewCape?.id === c.id"
+                  :disabled="savingCape"
                   class="relative flex flex-col items-center gap-2 rounded-xl border p-3 transition-colors"
-                  :class="c.active ? 'border-primary bg-primary/10' : 'border-default bg-muted hover:border-(--ui-border-accented) hover:bg-elevated'"
-                  @click="chooseCape(c)"
+                  :class="previewCape?.id === c.id ? 'border-primary bg-primary/10' : 'border-default bg-muted hover:border-(--ui-border-accented) hover:bg-elevated'"
+                  @click="previewOf(c)"
                 >
-                  <span class="aspect-[10/16] h-36 rounded-sm" :class="{ 'opacity-50': choosing === c.id }" :style="capeStyle(c.url)" />
+                  <span class="aspect-[10/16] h-36 rounded-sm" :style="capeStyle(c.url)" />
                   <span class="w-full truncate text-center text-[13px] text-toned" :title="c.alias">{{ c.alias }}</span>
-                  <UIcon v-if="c.active" name="i-lucide-circle-check" class="absolute top-2 right-2 size-4.5 text-primary" />
+                  <UIcon v-if="c.active" name="i-lucide-circle-check" class="absolute top-2 right-2 size-4.5 text-primary" :aria-label="$t('skins.inUse')" :title="$t('skins.inUse')" />
                 </button>
               </div>
               <p v-if="isMicrosoft && !capesLoading && !capesError && !capes.length" class="mt-3 text-[13px] text-muted">{{ $t('skins.capesEmpty') }}</p>
-              <p v-if="activeCape && worn.includes('moth_wings')" class="mt-4 text-[13px] text-muted">{{ $t('skins.capeHidden') }}</p>
+              <p v-if="previewCape && worn.includes('moth_wings')" class="mt-4 text-[13px] text-muted">{{ $t('skins.capeHidden') }}</p>
             </template>
 
             <SkinCosmetics
@@ -200,6 +201,13 @@
               @retry="loadCosmetics"
             />
           </div>
+        </div>
+
+        <!-- On every tab: a cape tried on is not worn until it is saved. -->
+        <div v-if="capePending" class="flex shrink-0 flex-wrap items-center justify-end gap-x-3 gap-y-2 border-t border-default bg-muted px-8 py-3" role="status">
+          <p class="min-w-0 flex-1 text-sm wrap-anywhere" :class="saveError ? 'text-error' : 'text-toned'">{{ saveError || $t('skins.capePreview', { name: previewCape?.alias ?? $t('skins.noCape') }) }}</p>
+          <UButton color="neutral" variant="ghost" :disabled="savingCape" :label="$t('common.cancel')" @click="triedCape = undefined" />
+          <UButton :loading="savingCape" :label="$t('skins.saveCape')" @click="saveCape" />
         </div>
       </div>
     </div>
@@ -239,9 +247,16 @@ interface DefaultSkin { name: string, model: 'classic' | 'slim', path: string | 
 const capes = ref<Cape[]>([])
 const capesLoading = ref(false)
 const capesError = ref('')
-/** The cape being put on, or 'none'. */
-const choosing = ref('')
+const savingCape = ref(false)
+/** The cape tried on in the preview: null for none at all, undefined while nothing is. */
+const triedCape = ref<string | null>()
+const saveError = ref('')
+watch(triedCape, () => { saveError.value = '' })
 const activeCape = computed(() => capes.value.find(c => c.active) ?? null)
+const previewCape = computed(() => triedCape.value === undefined
+  ? activeCape.value
+  : capes.value.find(c => c.id === triedCape.value) ?? null)
+const capePending = computed(() => (previewCape.value?.id ?? null) !== (activeCape.value?.id ?? null))
 
 const defaults = ref<DefaultSkin[]>([])
 const defaultRaw = reactive<Record<string, string>>({})
@@ -279,10 +294,9 @@ function loadIntoViewer(skin: string, model: 'classic' | 'slim') {
 }
 
 const shownName = computed(() => selected.value.kind === 'player' ? nickname.value : selected.value.name ?? nickname.value)
-const previewCape = computed(() => activeCape.value)
 const wearing = computed(() => {
   const list = worn.value.map(id => t(`skins.cosmetics.items.${id}`))
-  if (activeCape.value) list.unshift(activeCape.value.alias)
+  if (previewCape.value) list.unshift(previewCape.value.alias)
   return list.length ? list.join(', ') : t('skins.nothingWorn')
 })
 
@@ -341,6 +355,7 @@ async function skinDataUrl(d: DefaultSkin): Promise<string> {
 
 async function loadCapes() {
   capesError.value = ''
+  triedCape.value = undefined
   if (!isMicrosoft.value) {
     capes.value = []
     return
@@ -356,18 +371,27 @@ async function loadCapes() {
   }
 }
 
-async function chooseCape(c: Cape | null) {
-  if (!isMicrosoft.value || choosing.value || activeCape.value?.id === c?.id) return
-  choosing.value = c?.id ?? 'none'
+function previewOf(c: Cape | null) {
+  triedCape.value = c?.id ?? null
   stage.value?.turn(!!c)
+}
+
+async function saveCape() {
+  if (!isMicrosoft.value || savingCape.value || !capePending.value) return
+  const id = previewCape.value?.id ?? null
+  savingCape.value = true
+  saveError.value = ''
   try {
-    await invoke('set_active_cape', { capeId: c?.id ?? null })
-    capes.value = capes.value.map(x => ({ ...x, active: x.id === c?.id }))
+    await invoke('set_active_cape', { capeId: id })
+    capes.value = capes.value.map(x => ({ ...x, active: x.id === id }))
+    triedCape.value = undefined
     toast.add({ title: t('skins.capeSet'), color: 'success' })
   } catch (e) {
-    toast.add({ title: errorText(e), color: 'error' })
+    // Still tried on, so saving can be tried again. Said beside the button,
+    // which a toast would cover.
+    saveError.value = errorText(e)
   } finally {
-    choosing.value = ''
+    savingCape.value = false
   }
 }
 

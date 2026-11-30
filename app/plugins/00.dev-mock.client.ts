@@ -222,7 +222,7 @@ export default defineNuxtPlugin(() => {
       case 'apply_skin': return null
       case 'import_player_skin': return { id: 's1', name: 'Explorer', model: 'classic', active: true, created_at: ago(20) }
       case 'get_player_capes': return capeList
-      case 'set_active_cape': capeList.forEach((c) => { c.active = c.id === args?.capeId }); return null
+      case 'set_active_cape': if (new URLSearchParams(location.search).has('nowear')) throw { code: 'network', message: 'network error' }; capeList.forEach((c) => { c.active = c.id === args?.capeId }); return null
       case 'get_default_settings': return structuredClone(initialSettings)
       case 'save_settings': Object.assign(settings, args?.settings); return null
       case 'get_launcher_paths': return { data_root: 'C:\\Users\\makoto\\AppData\\Roaming\\SpectraLauncher', runtimes: 'C:\\Users\\makoto\\AppData\\Roaming\\SpectraLauncher\\runtimes' }

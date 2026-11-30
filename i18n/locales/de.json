@@ -737,7 +737,7 @@
     },
     "nothingWorn": "Kein Umhang, keine Kosmetik",
     "removeConfirm": "Löschen?",
-    "capesDesc": "Die Umhänge deines Minecraft-Kontos. Eine Änderung sehen alle im Spiel.",
+    "capesDesc": "Die Umhänge deines Minecraft-Kontos. Klicke einen zum Anprobieren an; nach dem Speichern sehen ihn alle im Spiel.",
     "capeHidden": "Der Umhang ist in der Vorschau verborgen, solange du Flügel trägst.",
     "cosmetics": {
       "title": "Spectra-Kosmetik",
@@ -758,7 +758,9 @@
         "fox_tail": "Fuchsschweif",
         "wisp": "Irrlicht"
       }
-    }
+    },
+    "capePreview": "Vorschau: {name}. Noch nicht gespeichert.",
+    "saveCape": "Umhang speichern"
   },
   "instSettings": {
     "tabs": {
