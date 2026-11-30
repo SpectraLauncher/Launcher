@@ -71,7 +71,8 @@
         </div>
 
         <div class="flex min-h-0 flex-1">
-          <div class="relative min-w-0 flex-1 overflow-hidden">
+          <!-- clip, not hidden: focusing a field in the panel as it slides in must not scroll the app. -->
+          <div class="relative min-w-0 flex-1 overflow-clip">
             <NuxtLayout :inert="panel.isOpen.value">
               <NuxtPage />
             </NuxtLayout>
