@@ -416,6 +416,7 @@ async fn launch_inner(app: &AppHandle, id: &str, quick_play: Option<QuickPlay>) 
         game_args.push("--height".into());
         game_args.push(h.to_string());
     }
+    game_args.extend(settings.default_game_args.iter().cloned());
     match quick_play {
         Some(QuickPlay::Singleplayer { world }) => {
             game_args.push("--quickPlaySingleplayer".into());
@@ -477,6 +478,7 @@ async fn launch_inner(app: &AppHandle, id: &str, quick_play: Option<QuickPlay>) 
         }
     };
 
+    crate::commands::window::game_started(app, &settings.while_playing);
     if settings.open_console_on_launch {
         if let Err(e) = open_console_window(app.clone(), Some(id.to_string())).await {
             log::warn!("could not open the console window: {}", e.message);
@@ -562,6 +564,7 @@ async fn launch_inner(app: &AppHandle, id: &str, quick_play: Option<QuickPlay>) 
                 crate::discord::update_presence(&state);
             }
         }
+        crate::commands::window::game_ended(&app_bg);
         remove_lock(&id_bg);
         if let Err(e) = crate::commands::sync::push(&id_bg, &sync_version) {
             log::warn!("could not collect synced options from {id_bg}: {e}");
@@ -776,6 +779,7 @@ fn spawn_adopted_watcher(app: AppHandle, id: String, pid: u32) {
                     if let Ok(mut map) = state.discord_playing.lock() { map.remove(&id); }
                     crate::discord::update_presence(&state);
                 }
+                crate::commands::window::game_ended(&app);
                 remove_lock(&id);
                 let _ = app.emit("mc://exited", ExitInfo { instance_id: id, code: None });
                 break;

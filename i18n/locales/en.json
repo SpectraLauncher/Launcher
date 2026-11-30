@@ -351,7 +351,6 @@
   "settings": {
     "title": "Settings",
     "appearance": {
-      "title": "Appearance",
       "theme": "Theme",
       "themeDark": "Dark",
       "themeOled": "OLED (pure black)",
@@ -360,30 +359,36 @@
       "themeDesc": "Choose the interface darkness.",
       "accentDesc": "Accent color used across the launcher.",
       "sponsor": "Sponsored content",
-      "sponsorDesc": "Show sponsored modpacks, servers and hosting at the top of the home page.",
-      "sponsorEmpty": "No sponsored content configured (edit useSponsor.ts to add entries)."
+      "sponsorDesc": "Show sponsored modpacks, servers and hosting at the top of the home page."
     },
     "language": {
-      "title": "Language",
       "label": "Interface language",
       "auto": "Detected automatically on first run, remembered after that.",
-      "search": "Search languages…",
-      "noMatch": "No language matches"
+      "available": "Available languages"
     },
     "accounts": {
-      "title": "Accounts",
       "active": "Active",
       "microsoft": "Sign in with Microsoft",
       "offline": "Add offline account",
       "offlineUsername": "Username",
       "offlineHint": "Offline accounts work for singleplayer and offline-mode servers only.",
       "setActive": "Set active",
-      "noAccounts": "No accounts yet. Sign in to play."
+      "noAccounts": "No accounts yet. Sign in to play.",
+      "yours": "Your accounts",
+      "addMicrosoft": "Add Microsoft",
+      "add": "Add account",
+      "skins": "Skins",
+      "skinOf": "Skin of {name}",
+      "drag": "Drag to rotate",
+      "activeLine": "{kind} account, used to play",
+      "kindMicrosoft": "Microsoft",
+      "kindOffline": "Offline",
+      "remove": "Remove account",
+      "removeConfirm": "Remove?",
+      "nameRule": "3 to 16 letters, digits or underscores."
     },
     "defaults": {
-      "title": "Default instance options",
       "memory": "Default memory",
-      "javaPath": "Default Java path",
       "memoryDesc": "Default memory for instances without their own setting.",
       "consoleOnLaunch": "Open the console when the game starts",
       "consoleOnLaunchDesc": "Shows the game log in its own window every time an instance starts."
@@ -391,12 +396,15 @@
     "sections": {
       "appearance": "Appearance",
       "language": "Language",
-      "privacy": "Privacy",
-      "java": "Java installations",
-      "defaults": "Default instance options",
+      "java": "Java",
       "accounts": "Accounts",
       "sync": "Sync",
-      "addons": "Addons"
+      "addons": "Addons",
+      "launcher": "Launcher",
+      "storage": "Storage",
+      "minecraft": "Minecraft",
+      "developer": "Developer options",
+      "changelog": "Changelog"
     },
     "privacy": {
       "track_playtime": "Track playtime",
@@ -411,18 +419,126 @@
       "anonymous_statsDesc": "Share anonymous usage statistics to help improve the launcher. The following data is collected: operating system name, launcher version, launched Minecraft version, mod loader name, interface language, and which launcher features are used. No personal data is ever sent — this data is used only to understand which features are worth developing further and which are redundant."
     },
     "java": {
-      "title": "Java installations",
-      "detected": "Detected installations",
       "autoDetect": "Auto-detect",
       "scanning": "Scanning…",
       "noJava": "No Java installations detected.",
-      "setDefault": "Set as default",
       "isDefault": "Default",
       "defaultPath": "Default Java path",
       "defaultPathHint": "Used when an instance has none (the engine still manages Java itself).",
-      "detectedDesc": "Java versions found on your system and in the launcher."
+      "installed": "Installed Java versions",
+      "autoHint": "The launcher downloads the Java a game needs by itself. These are the versions found on this computer.",
+      "launcherFolder": "Launcher’s folder",
+      "vendor": "Vendor",
+      "version": "Version",
+      "path": "Path",
+      "actions": "Actions",
+      "system": "System",
+      "remove": "Remove this Java",
+      "removeConfirm": "Remove?",
+      "notJava": "This file is not a working Java.",
+      "setDefault": "Set as default"
     },
-    "madeBy": "Made by"
+    "madeBy": "Made by",
+    "groups": {
+      "launcher": "Launcher settings",
+      "game": "Game settings",
+      "about": "About"
+    },
+    "search": "Search settings…",
+    "results": "Search results",
+    "noResults": "No setting matches.",
+    "reset": "Back to default",
+    "refresh": "Refresh",
+    "open": "Open",
+    "browse": "Browse…",
+    "notYet": "Not applied yet",
+    "heads": {
+      "general": "General",
+      "system": "System",
+      "folders": "Folders and files",
+      "colours": "Colours",
+      "game": "Game",
+      "content": "Content",
+      "process": "Process",
+      "devTools": "Developer tools"
+    },
+    "launcher": {
+      "terms": "Terms and privacy",
+      "termsDesc": "What you agree to by using Spectra and what happens to your data.",
+      "termsOpen": "Terms",
+      "privacyOpen": "Privacy",
+      "maximized": "Start maximized",
+      "maximizedDesc": "Open the launcher window maximized. Applies on restart.",
+      "whilePlaying": "While playing",
+      "whilePlayingDesc": "What the launcher window does once a game is running. It comes back when the game ends.",
+      "playing": {
+        "keep": "Keep it visible",
+        "minimize": "Minimize it",
+        "hide": "Hide it"
+      },
+      "whenClosed": "When closed",
+      "whenClosedDesc": "What closing the window does. In the background Spectra keeps running; open it again from the tray icon or by launching it.",
+      "closed": {
+        "quit": "Quit the launcher",
+        "background": "Keep in the background"
+      },
+      "tray": "Tray icon",
+      "trayDesc": "Show Spectra in the system tray or menu bar.",
+      "trayOpen": "Open Spectra",
+      "trayQuit": "Quit",
+      "folder": "Launcher folder"
+    },
+    "storage": {
+      "freeUp": "Free up space",
+      "cache": "Image cache",
+      "cacheDesc": "Icons and thumbnails. They are downloaded again when needed.",
+      "logs": "Launcher logs",
+      "logsDesc": "Old logs of the launcher itself. Game logs stay.",
+      "using": "What’s using space",
+      "usingDesc": "How much each part of the launcher and each instance takes.",
+      "instances": "Instances",
+      "clean": "Clean up",
+      "measuring": "Measuring…",
+      "canFree": "{size} can be freed",
+      "nothing": "Nothing to free up",
+      "freed": "Freed {size}",
+      "entry": {
+        "assets": "Game assets",
+        "libraries": "Libraries",
+        "runtimes": "Java runtimes",
+        "cache": "Image cache",
+        "shared": "Synced game files",
+        "skins": "Skins",
+        "addons": "Addons",
+        "logs": "Launcher logs"
+      }
+    },
+    "game": {
+      "resolution": "Resolution",
+      "resolutionDesc": "Size of the game window in pixels. Empty means the game decides.",
+      "argsHint": "Extra arguments passed to Java, separated by spaces.",
+      "gameArgs": "Game arguments",
+      "gameArgsDesc": "Extra arguments passed to Minecraft, separated by spaces.",
+      "keepPoints": "Restore points to keep",
+      "keepPointsDesc": "Automatic ones per instance. The ones you take by hand are never deleted.",
+      "custom": "Custom",
+      "presets": "Memory presets",
+      "envKey": "Variable name",
+      "envValue": "Value",
+      "wrapperDesc": "Program the game is started through.",
+      "autoPoints": "Restore points before updates"
+    },
+    "developer": {
+      "debugLog": "Detailed launcher log",
+      "debugLogDesc": "Writes more to the launcher log, which helps when reporting a bug. Applies on restart.",
+      "console": "Game console",
+      "consoleDesc": "Open the log of running games in a separate window.",
+      "logs": "Log folder",
+      "logsDesc": "Where the launcher writes its logs."
+    },
+    "changelog": {
+      "current": "installed now"
+    }
   },
   "activity": {
     "idle": "No instance running",

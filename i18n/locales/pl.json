@@ -351,7 +351,6 @@
   "settings": {
     "title": "Ustawienia",
     "appearance": {
-      "title": "Wygląd",
       "theme": "Motyw",
       "themeDark": "Ciemny",
       "themeOled": "OLED (czysta czerń)",
@@ -360,30 +359,36 @@
       "themeDesc": "Wybierz jasność interfejsu.",
       "accentDesc": "Kolor akcentu używany w całym launcherze.",
       "sponsor": "Treści sponsorowane",
-      "sponsorDesc": "Pokazuj sponsorowane modpacki, serwery i hostingi na górze strony głównej.",
-      "sponsorEmpty": "Brak skonfigurowanych treści sponsorowanych (edytuj useSponsor.ts, aby dodać wpisy)."
+      "sponsorDesc": "Pokazuj sponsorowane modpacki, serwery i hostingi na górze strony głównej."
     },
     "language": {
-      "title": "Język",
       "label": "Język interfejsu",
       "auto": "Wykrywany automatycznie przy pierwszym uruchomieniu, potem zapamiętywany.",
-      "search": "Szukaj języka…",
-      "noMatch": "Brak pasującego języka"
+      "available": "Dostępne języki"
     },
     "accounts": {
-      "title": "Konta",
       "active": "Aktywne",
       "microsoft": "Zaloguj przez Microsoft",
       "offline": "Dodaj konto offline",
       "offlineUsername": "Nazwa gracza",
       "offlineHint": "Konta offline działają tylko w trybie jednoosobowym i na serwerach offline.",
       "setActive": "Ustaw jako aktywne",
-      "noAccounts": "Brak kont. Zaloguj się, aby zagrać."
+      "noAccounts": "Brak kont. Zaloguj się, aby zagrać.",
+      "yours": "Twoje konta",
+      "addMicrosoft": "Dodaj Microsoft",
+      "add": "Dodaj konto",
+      "skins": "Skiny",
+      "skinOf": "Skin gracza {name}",
+      "drag": "Przeciągnij, aby obrócić",
+      "activeLine": "Konto {kind}, używane do gry",
+      "kindMicrosoft": "Microsoft",
+      "kindOffline": "Offline",
+      "remove": "Usuń konto",
+      "removeConfirm": "Usunąć?",
+      "nameRule": "Od 3 do 16 liter, cyfr lub podkreśleń."
     },
     "defaults": {
-      "title": "Domyślne opcje instancji",
       "memory": "Domyślna pamięć",
-      "javaPath": "Domyślna ścieżka Javy",
       "memoryDesc": "Domyślna pamięć dla instancji bez własnego ustawienia.",
       "consoleOnLaunch": "Otwieraj konsolę przy starcie gry",
       "consoleOnLaunchDesc": "Pokazuje log gry w osobnym oknie przy każdym uruchomieniu instancji."
@@ -391,12 +396,15 @@
     "sections": {
       "appearance": "Wygląd",
       "language": "Język",
-      "privacy": "Prywatność",
-      "java": "Instalacje Javy",
-      "defaults": "Domyślne opcje instancji",
+      "java": "Java",
       "accounts": "Konta",
       "sync": "Synchronizacja",
-      "addons": "Addony"
+      "addons": "Addony",
+      "launcher": "Launcher",
+      "storage": "Miejsce na dysku",
+      "minecraft": "Minecraft",
+      "developer": "Opcje programisty",
+      "changelog": "Lista zmian"
     },
     "privacy": {
       "track_playtime": "Zliczanie czasu gry",
@@ -411,18 +419,126 @@
       "anonymous_statsDesc": "Udostępniaj anonimowe statystyki użycia, aby pomagać w ulepszaniu launchera. Zbierane dane to: nazwa systemu operacyjnego, wersja launchera, uruchamiana wersja Minecrafta, nazwa mod loadera, język interfejsu oraz używane funkcje launchera. Żadne dane osobowe nie są nigdy wysyłane — informacje te służą wyłącznie do określenia, które funkcje warto dalej rozwijać, a które są zbędne."
     },
     "java": {
-      "title": "Instalacje Javy",
-      "detected": "Wykryte instalacje",
       "autoDetect": "Wykryj automatycznie",
       "scanning": "Skanowanie…",
       "noJava": "Nie wykryto żadnej instalacji Javy.",
-      "setDefault": "Ustaw jako domyślną",
       "isDefault": "Domyślna",
       "defaultPath": "Domyślna ścieżka Javy",
       "defaultPathHint": "Używana, gdy instancja nie ma własnej (silnik gry i tak sam zarządza Javą).",
-      "detectedDesc": "Wersje Javy znalezione w systemie i w launcherze."
+      "installed": "Zainstalowane wersje Javy",
+      "autoHint": "Launcher sam pobiera Javę potrzebną grze. To wersje znalezione na tym komputerze.",
+      "launcherFolder": "Folder launchera",
+      "vendor": "Dostawca",
+      "version": "Wersja",
+      "path": "Ścieżka",
+      "actions": "Akcje",
+      "system": "Systemowa",
+      "remove": "Usuń tę Javę",
+      "removeConfirm": "Usunąć?",
+      "notJava": "Ten plik nie jest działającą Javą.",
+      "setDefault": "Ustaw jako domyślną"
     },
-    "madeBy": "Autor:"
+    "madeBy": "Autor:",
+    "groups": {
+      "launcher": "Ustawienia launchera",
+      "game": "Ustawienia gry",
+      "about": "Informacje"
+    },
+    "search": "Szukaj w ustawieniach…",
+    "results": "Wyniki wyszukiwania",
+    "noResults": "Żadne ustawienie nie pasuje.",
+    "reset": "Przywróć domyślne",
+    "refresh": "Odśwież",
+    "open": "Otwórz",
+    "browse": "Wybierz…",
+    "notYet": "Jeszcze nie działa",
+    "heads": {
+      "general": "Ogólne",
+      "system": "System",
+      "folders": "Foldery i pliki",
+      "colours": "Kolory",
+      "game": "Gra",
+      "content": "Zawartość",
+      "process": "Proces",
+      "devTools": "Narzędzia programisty"
+    },
+    "launcher": {
+      "terms": "Regulamin i prywatność",
+      "termsDesc": "Na co się zgadzasz, używając Spectry, i co dzieje się z Twoimi danymi.",
+      "termsOpen": "Regulamin",
+      "privacyOpen": "Prywatność",
+      "maximized": "Uruchamiaj zmaksymalizowany",
+      "maximizedDesc": "Okno launchera otwiera się zmaksymalizowane. Działa po ponownym uruchomieniu.",
+      "whilePlaying": "Podczas gry",
+      "whilePlayingDesc": "Co robi okno launchera, gdy gra działa. Wraca, gdy gra się skończy.",
+      "playing": {
+        "keep": "Zostaje widoczne",
+        "minimize": "Minimalizuje się",
+        "hide": "Ukrywa się"
+      },
+      "whenClosed": "Po zamknięciu",
+      "whenClosedDesc": "Co robi zamknięcie okna. W tle Spectra działa dalej, otworzysz ją z ikony w zasobniku albo uruchamiając ponownie.",
+      "closed": {
+        "quit": "Zamknij launcher",
+        "background": "Działaj w tle"
+      },
+      "tray": "Ikona w zasobniku",
+      "trayDesc": "Pokazuj Spectrę w zasobniku systemowym lub na pasku menu.",
+      "trayOpen": "Otwórz Spectrę",
+      "trayQuit": "Zakończ",
+      "folder": "Folder launchera"
+    },
+    "storage": {
+      "freeUp": "Zwolnij miejsce",
+      "cache": "Pamięć podręczna obrazów",
+      "cacheDesc": "Ikony i miniatury. W razie potrzeby pobiorą się ponownie.",
+      "logs": "Logi launchera",
+      "logsDesc": "Stare logi samego launchera. Logi gier zostają.",
+      "using": "Co zajmuje miejsce",
+      "usingDesc": "Ile zajmuje każda część launchera i każda instancja.",
+      "instances": "Instancje",
+      "clean": "Wyczyść",
+      "measuring": "Liczenie…",
+      "canFree": "Można zwolnić {size}",
+      "nothing": "Nie ma czego zwolnić",
+      "freed": "Zwolniono {size}",
+      "entry": {
+        "assets": "Zasoby gry",
+        "libraries": "Biblioteki",
+        "runtimes": "Środowiska Java",
+        "cache": "Pamięć podręczna obrazów",
+        "shared": "Synchronizowane pliki gry",
+        "skins": "Skiny",
+        "addons": "Dodatki",
+        "logs": "Logi launchera"
+      }
+    },
+    "game": {
+      "resolution": "Rozdzielczość",
+      "resolutionDesc": "Rozmiar okna gry w pikselach. Puste oznacza, że decyduje gra.",
+      "argsHint": "Dodatkowe argumenty dla Javy, oddzielone spacjami.",
+      "gameArgs": "Argumenty gry",
+      "gameArgsDesc": "Dodatkowe argumenty dla Minecrafta, oddzielone spacjami.",
+      "keepPoints": "Ile punktów przywracania trzymać",
+      "keepPointsDesc": "Automatycznych na instancję. Zrobione ręcznie nigdy nie są usuwane.",
+      "custom": "Własna",
+      "presets": "Gotowe wartości pamięci",
+      "envKey": "Nazwa zmiennej",
+      "envValue": "Wartość",
+      "wrapperDesc": "Program, przez który uruchamiana jest gra.",
+      "autoPoints": "Punkty przywracania przed aktualizacją"
+    },
+    "developer": {
+      "debugLog": "Szczegółowy log launchera",
+      "debugLogDesc": "Zapisuje więcej w logu launchera, co pomaga przy zgłaszaniu błędu. Działa po ponownym uruchomieniu.",
+      "console": "Konsola gry",
+      "consoleDesc": "Otwórz log działających gier w osobnym oknie.",
+      "logs": "Folder logów",
+      "logsDesc": "Miejsce, w którym launcher zapisuje logi."
+    },
+    "changelog": {
+      "current": "zainstalowana"
+    }
   },
   "activity": {
     "idle": "Żadna instancja nie jest włączona",

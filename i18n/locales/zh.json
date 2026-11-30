@@ -351,7 +351,6 @@
   "settings": {
     "title": "设置",
     "appearance": {
-      "title": "外观",
       "theme": "主题",
       "themeDark": "深色",
       "themeOled": "OLED（纯黑）",
@@ -360,30 +359,36 @@
       "themeDesc": "选择界面的暗度。",
       "accentDesc": "整个启动器使用的强调色。",
       "sponsor": "赞助内容",
-      "sponsorDesc": "在主页顶部显示赞助的整合包、服务器和托管服务。",
-      "sponsorEmpty": "未配置赞助内容（编辑 useSponsor.ts 以添加条目）。"
+      "sponsorDesc": "在主页顶部显示赞助的整合包、服务器和托管服务。"
     },
     "language": {
-      "title": "语言",
       "label": "界面语言",
       "auto": "首次运行时自动检测，之后记住。",
-      "search": "搜索语言…",
-      "noMatch": "没有匹配的语言"
+      "available": "可用语言"
     },
     "accounts": {
-      "title": "账户",
       "active": "活动",
       "microsoft": "使用 Microsoft 登录",
       "offline": "添加离线账户",
       "offlineUsername": "用户名",
       "offlineHint": "离线账户仅适用于单人游戏和离线模式服务器。",
       "setActive": "设为活动",
-      "noAccounts": "还没有账户。登录以开始游戏。"
+      "noAccounts": "还没有账户。登录以开始游戏。",
+      "yours": "你的账户",
+      "addMicrosoft": "添加 Microsoft",
+      "add": "添加账户",
+      "skins": "皮肤",
+      "skinOf": "{name} 的皮肤",
+      "drag": "拖动以旋转",
+      "activeLine": "{kind}账户，用于游戏",
+      "kindMicrosoft": "Microsoft ",
+      "kindOffline": "离线",
+      "remove": "移除账户",
+      "removeConfirm": "移除？",
+      "nameRule": "3 到 16 个字母、数字或下划线。"
     },
     "defaults": {
-      "title": "默认实例选项",
       "memory": "默认内存",
-      "javaPath": "默认 Java 路径",
       "memoryDesc": "没有自己设置的实例的默认内存。",
       "consoleOnLaunch": "启动游戏时打开控制台",
       "consoleOnLaunchDesc": "每次启动实例时，在单独的窗口中显示游戏日志。"
@@ -391,12 +396,15 @@
     "sections": {
       "appearance": "外观",
       "language": "语言",
-      "privacy": "隐私",
-      "java": "Java 安装",
-      "defaults": "默认实例选项",
+      "java": "Java",
       "accounts": "账户",
       "sync": "同步",
-      "addons": "插件"
+      "addons": "插件",
+      "launcher": "启动器",
+      "storage": "磁盘空间",
+      "minecraft": "Minecraft",
+      "developer": "开发者选项",
+      "changelog": "更新日志"
     },
     "privacy": {
       "track_playtime": "记录游玩时长",
@@ -411,18 +419,126 @@
       "anonymous_statsDesc": "分享匿名使用统计信息以帮助改进启动器。收集的数据包括：操作系统名称、启动器版本、启动的 Minecraft 版本、模组加载器名称、界面语言及使用的启动器功能。不会发送任何个人数据——这些数据仅用于了解哪些功能值得进一步开发，哪些功能是多余的。"
     },
     "java": {
-      "title": "Java 安装",
-      "detected": "检测到的安装",
       "autoDetect": "自动检测",
       "scanning": "扫描中…",
       "noJava": "未检测到 Java 安装。",
-      "setDefault": "设为默认",
       "isDefault": "默认",
       "defaultPath": "默认 Java 路径",
       "defaultPathHint": "当实例没有时使用（引擎仍会自行管理 Java）。",
-      "detectedDesc": "在你的系统和启动器中找到的 Java 版本。"
+      "installed": "已安装的 Java 版本",
+      "autoHint": "启动器会自动下载游戏所需的 Java。以下是在此电脑上找到的版本。",
+      "launcherFolder": "启动器文件夹",
+      "vendor": "供应商",
+      "version": "版本",
+      "path": "路径",
+      "actions": "操作",
+      "system": "系统",
+      "remove": "移除此 Java",
+      "removeConfirm": "移除？",
+      "notJava": "此文件不是可用的 Java。",
+      "setDefault": "设为默认"
     },
-    "madeBy": "作者"
+    "madeBy": "作者",
+    "groups": {
+      "launcher": "启动器设置",
+      "game": "游戏设置",
+      "about": "关于"
+    },
+    "search": "搜索设置…",
+    "results": "搜索结果",
+    "noResults": "没有匹配的设置。",
+    "reset": "恢复默认",
+    "refresh": "刷新",
+    "open": "打开",
+    "browse": "浏览…",
+    "notYet": "尚未生效",
+    "heads": {
+      "general": "常规",
+      "system": "系统",
+      "folders": "文件夹和文件",
+      "colours": "颜色",
+      "game": "游戏",
+      "content": "内容",
+      "process": "进程",
+      "devTools": "开发者工具"
+    },
+    "launcher": {
+      "terms": "条款与隐私",
+      "termsDesc": "使用 Spectra 时你同意的内容，以及你的数据如何处理。",
+      "termsOpen": "条款",
+      "privacyOpen": "隐私",
+      "maximized": "启动时最大化",
+      "maximizedDesc": "以最大化方式打开启动器窗口。重启后生效。",
+      "whilePlaying": "游戏运行时",
+      "whilePlayingDesc": "游戏运行后启动器窗口的行为。游戏结束后会恢复。",
+      "playing": {
+        "keep": "保持可见",
+        "minimize": "最小化",
+        "hide": "隐藏"
+      },
+      "whenClosed": "关闭窗口时",
+      "whenClosedDesc": "关闭窗口的行为。在后台时 Spectra 会继续运行，可从托盘图标或再次启动来打开。",
+      "closed": {
+        "quit": "退出启动器",
+        "background": "在后台运行"
+      },
+      "tray": "托盘图标",
+      "trayDesc": "在系统托盘或菜单栏中显示 Spectra。",
+      "trayOpen": "打开 Spectra",
+      "trayQuit": "退出",
+      "folder": "启动器文件夹"
+    },
+    "storage": {
+      "freeUp": "释放空间",
+      "cache": "图片缓存",
+      "cacheDesc": "图标和缩略图，需要时会重新下载。",
+      "logs": "启动器日志",
+      "logsDesc": "启动器自身的旧日志。游戏日志会保留。",
+      "using": "空间占用",
+      "usingDesc": "启动器各部分及每个实例占用的空间。",
+      "instances": "实例",
+      "clean": "清理",
+      "measuring": "正在计算…",
+      "canFree": "可释放 {size}",
+      "nothing": "没有可释放的内容",
+      "freed": "已释放 {size}",
+      "entry": {
+        "assets": "游戏资源",
+        "libraries": "库文件",
+        "runtimes": "Java 运行时",
+        "cache": "图片缓存",
+        "shared": "同步的游戏文件",
+        "skins": "皮肤",
+        "addons": "插件",
+        "logs": "启动器日志"
+      }
+    },
+    "game": {
+      "resolution": "分辨率",
+      "resolutionDesc": "游戏窗口大小（像素）。留空则由游戏决定。",
+      "argsHint": "传给 Java 的额外参数，用空格分隔。",
+      "gameArgs": "游戏参数",
+      "gameArgsDesc": "传给 Minecraft 的额外参数，用空格分隔。",
+      "keepPoints": "保留的还原点数量",
+      "keepPointsDesc": "每个实例的自动还原点。手动创建的永远不会删除。",
+      "custom": "自定义",
+      "presets": "内存预设",
+      "envKey": "变量名",
+      "envValue": "值",
+      "wrapperDesc": "用于启动游戏的程序。",
+      "autoPoints": "更新前创建还原点"
+    },
+    "developer": {
+      "debugLog": "详细启动器日志",
+      "debugLogDesc": "在启动器日志中写入更多内容，便于报告问题。重启后生效。",
+      "console": "游戏控制台",
+      "consoleDesc": "在单独窗口中打开运行中游戏的日志。",
+      "logs": "日志文件夹",
+      "logsDesc": "启动器写入日志的位置。"
+    },
+    "changelog": {
+      "current": "当前安装"
+    }
   },
   "activity": {
     "idle": "没有实例在运行",

@@ -85,6 +85,12 @@ export interface Settings {
   snapshot_keep: number
   addon_dev_mode: boolean
   open_console_on_launch: boolean
+  default_game_args: string[]
+  start_maximized: boolean
+  while_playing: 'keep' | 'minimize' | 'hide'
+  close_to_background: boolean
+  tray_icon: boolean
+  debug_log: boolean
 }
 
 export interface SavedSkin {

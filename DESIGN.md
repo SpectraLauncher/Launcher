@@ -228,7 +228,7 @@ The app is a fixed shell. At the top is a 40px titlebar in chrome black that is 
 
 Every page shares one gutter: content is centred at a max width of 1400px with 32px side padding and 28px top padding. Sections are separated by 32px. A section title sits 12px above its content. Cards sit in grids with a 12px gap, and page headers wrap their actions with a 16px gap so long German and Russian strings can reflow.
 
-The instance page puts its tab bar in a sticky strip directly under the header. Browse tabs sit on the left and manage tabs on the right. Once the header has scrolled away, a compact identity (24px icon and name) and a small Play slide into the strip. The active tab is kept in the URL, and so is the active Settings section. Settings uses a 220px section list beside the scrolling content.
+The instance page puts its tab bar in a sticky strip directly under the header. Browse tabs sit on the left and manage tabs on the right. Once the header has scrolled away, a compact identity (24px icon and name) and a small Play slide into the strip. The active tab is kept in the URL, and so is the active Settings section. Settings has its own 240px column with grouped sections (launcher, game, about) and the version at the bottom, beside content capped at 1060px with a search over every setting. A setting is one card-surface row: icon, name and description on the left, control and a reset button on the right.
 
 ## Elevation & Depth
 

@@ -201,6 +201,24 @@ pub struct Settings {
 
     #[serde(default)]
     pub open_console_on_launch: bool,
+
+    #[serde(default)]
+    pub default_game_args: Vec<String>,
+    #[serde(default)]
+    pub start_maximized: bool,
+    /// What the launcher window does once a game runs: keep, minimize or hide.
+    #[serde(default = "default_while_playing")]
+    pub while_playing: String,
+    #[serde(default)]
+    pub close_to_background: bool,
+    #[serde(default)]
+    pub tray_icon: bool,
+    #[serde(default)]
+    pub debug_log: bool,
+}
+
+fn default_while_playing() -> String {
+    "keep".to_string()
 }
 
 fn default_true() -> bool {
@@ -246,6 +264,12 @@ impl Default for Settings {
             cloud_sync_announce_seen: false,
             addon_dev_mode: false,
             open_console_on_launch: false,
+            default_game_args: Vec::new(),
+            start_maximized: false,
+            while_playing: default_while_playing(),
+            close_to_background: false,
+            tray_icon: false,
+            debug_log: false,
         }
     }
 }

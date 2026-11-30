@@ -59,19 +59,13 @@ fn handle_deep_link(app: &tauri::AppHandle, url: &str) {
         tauri::async_runtime::spawn(async move {
             commands::spectra::redeem_login(handle, token).await;
         });
-        if let Some(window) = app.get_webview_window("main") {
-            let _ = window.unminimize();
-            let _ = window.set_focus();
-        }
+        commands::window::show_main(app);
         return;
     }
 
     if let Some(slug) = commands::addons::slug_from_url(url) {
         commands::addons::open_from_link(app, slug);
-        if let Some(window) = app.get_webview_window("main") {
-            let _ = window.unminimize();
-            let _ = window.set_focus();
-        }
+        commands::window::show_main(app);
         return;
     }
 
@@ -82,10 +76,7 @@ fn handle_deep_link(app: &tauri::AppHandle, url: &str) {
             }
         }
         let _ = app.emit("launch://open", &id);
-        if let Some(window) = app.get_webview_window("main") {
-            let _ = window.unminimize();
-            let _ = window.set_focus();
-        }
+        commands::window::show_main(app);
         return;
     }
 
@@ -96,10 +87,7 @@ fn handle_deep_link(app: &tauri::AppHandle, url: &str) {
         }
     }
     let _ = app.emit("share://open", &code);
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.unminimize();
-        let _ = window.set_focus();
-    }
+    commands::window::show_main(app);
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -120,11 +108,7 @@ pub fn run() {
 
     #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-        use tauri::Manager;
-        if let Some(window) = app.get_webview_window("main") {
-            let _ = window.unminimize();
-            let _ = window.set_focus();
-        }
+        commands::window::show_main(app);
     }));
 
     builder
@@ -149,10 +133,13 @@ pub fn run() {
             }
 
             commands::launch::reconcile_running(app.handle());
+            commands::window::setup_main(app.handle());
 
             app.handle().plugin(
                 tauri_plugin_log::Builder::default()
-                    .level(if cfg!(debug_assertions) {
+                    .level(if commands::settings::load().is_ok_and(|s| s.debug_log) {
+                        log::LevelFilter::Debug
+                    } else if cfg!(debug_assertions) {
                         log::LevelFilter::Info
                     } else {
                         log::LevelFilter::Warn
@@ -363,6 +350,13 @@ pub fn run() {
             commands::snapshots::restore_snapshot,
             commands::snapshots::delete_snapshot,
             commands::share::take_pending_share,
+            commands::settings::get_default_settings,
+            commands::storage::storage_usage,
+            commands::storage::clean_storage,
+            commands::storage::open_storage_folder,
+            commands::storage::remove_java_runtime,
+            commands::storage::get_system_info,
+            commands::window::update_tray,
             commands::chat::chat_start,
             commands::chat::open_chat_window,
             commands::chat::take_chat_target,

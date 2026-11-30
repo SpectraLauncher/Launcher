@@ -351,7 +351,6 @@
   "settings": {
     "title": "Paramètres",
     "appearance": {
-      "title": "Apparence",
       "theme": "Thème",
       "themeDark": "Sombre",
       "themeOled": "OLED (noir pur)",
@@ -360,30 +359,36 @@
       "themeDesc": "Choisis l'obscurité de l'interface.",
       "accentDesc": "Couleur d'accent utilisée dans tout le launcher.",
       "sponsor": "Contenu sponsorisé",
-      "sponsorDesc": "Afficher les modpacks, serveurs et hébergements sponsorisés en haut de la page d'accueil.",
-      "sponsorEmpty": "Aucun contenu sponsorisé configuré (modifiez useSponsor.ts pour ajouter des entrées)."
+      "sponsorDesc": "Afficher les modpacks, serveurs et hébergements sponsorisés en haut de la page d'accueil."
     },
     "language": {
-      "title": "Langue",
       "label": "Langue de l'interface",
       "auto": "Détectée automatiquement au premier lancement, mémorisée ensuite.",
-      "search": "Rechercher une langue…",
-      "noMatch": "Aucune langue ne correspond"
+      "available": "Langues disponibles"
     },
     "accounts": {
-      "title": "Comptes",
       "active": "Actif",
       "microsoft": "Se connecter avec Microsoft",
       "offline": "Ajouter un compte hors ligne",
       "offlineUsername": "Nom d'utilisateur",
       "offlineHint": "Les comptes hors ligne ne fonctionnent que pour le solo et les serveurs en mode hors ligne.",
       "setActive": "Définir comme actif",
-      "noAccounts": "Aucun compte pour l'instant. Connecte-toi pour jouer."
+      "noAccounts": "Aucun compte pour l'instant. Connecte-toi pour jouer.",
+      "yours": "Vos comptes",
+      "addMicrosoft": "Ajouter Microsoft",
+      "add": "Ajouter le compte",
+      "skins": "Skins",
+      "skinOf": "Skin de {name}",
+      "drag": "Faites glisser pour tourner",
+      "activeLine": "Compte {kind}, utilisé pour jouer",
+      "kindMicrosoft": "Microsoft",
+      "kindOffline": "Hors ligne",
+      "remove": "Retirer le compte",
+      "removeConfirm": "Retirer ?",
+      "nameRule": "3 à 16 lettres, chiffres ou tirets bas."
     },
     "defaults": {
-      "title": "Options d'instance par défaut",
       "memory": "Mémoire par défaut",
-      "javaPath": "Chemin Java par défaut",
       "memoryDesc": "Mémoire par défaut pour les instances sans réglage propre.",
       "consoleOnLaunch": "Ouvrir la console au lancement du jeu",
       "consoleOnLaunchDesc": "Affiche le journal du jeu dans sa propre fenêtre à chaque lancement d’une instance."
@@ -391,12 +396,15 @@
     "sections": {
       "appearance": "Apparence",
       "language": "Langue",
-      "privacy": "Confidentialité",
-      "java": "Installations de Java",
-      "defaults": "Options d'instance par défaut",
+      "java": "Java",
       "accounts": "Comptes",
       "sync": "Synchronisation",
-      "addons": "Extensions"
+      "addons": "Extensions",
+      "launcher": "Launcher",
+      "storage": "Espace disque",
+      "minecraft": "Minecraft",
+      "developer": "Options développeur",
+      "changelog": "Nouveautés"
     },
     "privacy": {
       "track_playtime": "Suivre le temps de jeu",
@@ -411,18 +419,126 @@
       "anonymous_statsDesc": "Partagez des statistiques d'utilisation anonymes pour améliorer le launcher. Les données collectées sont : nom du système d'exploitation, version du launcher, version de Minecraft lancée, nom du mod loader, langue de l'interface et fonctionnalités du launcher utilisées. Aucune donnée personnelle n'est jamais envoyée — ces données servent uniquement à comprendre quelles fonctionnalités méritent d'être développées et lesquelles sont superflues."
     },
     "java": {
-      "title": "Installations de Java",
-      "detected": "Installations détectées",
       "autoDetect": "Détection automatique",
       "scanning": "Analyse…",
       "noJava": "Aucune installation de Java détectée.",
-      "setDefault": "Définir par défaut",
       "isDefault": "Par défaut",
       "defaultPath": "Chemin Java par défaut",
       "defaultPathHint": "Utilisé quand une instance n'en a pas (le moteur gère toujours Java lui-même).",
-      "detectedDesc": "Versions de Java trouvées sur ton système et dans le launcher."
+      "installed": "Versions de Java installées",
+      "autoHint": "Le launcher télécharge lui-même le Java dont un jeu a besoin. Voici les versions trouvées sur cet ordinateur.",
+      "launcherFolder": "Dossier du launcher",
+      "vendor": "Éditeur",
+      "version": "Version",
+      "path": "Chemin",
+      "actions": "Actions",
+      "system": "Système",
+      "remove": "Supprimer ce Java",
+      "removeConfirm": "Supprimer ?",
+      "notJava": "Ce fichier n’est pas un Java fonctionnel.",
+      "setDefault": "Définir par défaut"
     },
-    "madeBy": "Créé par"
+    "madeBy": "Créé par",
+    "groups": {
+      "launcher": "Paramètres du launcher",
+      "game": "Paramètres du jeu",
+      "about": "À propos"
+    },
+    "search": "Rechercher un paramètre…",
+    "results": "Résultats",
+    "noResults": "Aucun paramètre trouvé.",
+    "reset": "Rétablir par défaut",
+    "refresh": "Actualiser",
+    "open": "Ouvrir",
+    "browse": "Parcourir…",
+    "notYet": "Pas encore appliqué",
+    "heads": {
+      "general": "Général",
+      "system": "Système",
+      "folders": "Dossiers et fichiers",
+      "colours": "Couleurs",
+      "game": "Jeu",
+      "content": "Contenu",
+      "process": "Processus",
+      "devTools": "Outils de développement"
+    },
+    "launcher": {
+      "terms": "Conditions et confidentialité",
+      "termsDesc": "Ce que vous acceptez en utilisant Spectra et ce que deviennent vos données.",
+      "termsOpen": "Conditions",
+      "privacyOpen": "Confidentialité",
+      "maximized": "Démarrer agrandi",
+      "maximizedDesc": "Ouvre la fenêtre du launcher agrandie. S’applique au redémarrage.",
+      "whilePlaying": "Pendant le jeu",
+      "whilePlayingDesc": "Ce que fait la fenêtre du launcher quand un jeu tourne. Elle revient à la fin du jeu.",
+      "playing": {
+        "keep": "La garder visible",
+        "minimize": "La réduire",
+        "hide": "La masquer"
+      },
+      "whenClosed": "À la fermeture",
+      "whenClosedDesc": "Ce que fait la fermeture de la fenêtre. En arrière-plan, Spectra continue ; rouvrez-le depuis l’icône de la zone de notification ou en le relançant.",
+      "closed": {
+        "quit": "Quitter le launcher",
+        "background": "Rester en arrière-plan"
+      },
+      "tray": "Icône de notification",
+      "trayDesc": "Affiche Spectra dans la zone de notification ou la barre de menus.",
+      "trayOpen": "Ouvrir Spectra",
+      "trayQuit": "Quitter",
+      "folder": "Dossier du launcher"
+    },
+    "storage": {
+      "freeUp": "Libérer de l’espace",
+      "cache": "Cache d’images",
+      "cacheDesc": "Icônes et miniatures. Elles sont retéléchargées au besoin.",
+      "logs": "Journaux du launcher",
+      "logsDesc": "Anciens journaux du launcher. Ceux des jeux restent.",
+      "using": "Ce qui prend de la place",
+      "usingDesc": "La place prise par chaque partie du launcher et chaque instance.",
+      "instances": "Instances",
+      "clean": "Nettoyer",
+      "measuring": "Calcul…",
+      "canFree": "{size} peuvent être libérés",
+      "nothing": "Rien à libérer",
+      "freed": "{size} libérés",
+      "entry": {
+        "assets": "Ressources du jeu",
+        "libraries": "Bibliothèques",
+        "runtimes": "Environnements Java",
+        "cache": "Cache d’images",
+        "shared": "Fichiers synchronisés",
+        "skins": "Skins",
+        "addons": "Extensions",
+        "logs": "Journaux du launcher"
+      }
+    },
+    "game": {
+      "resolution": "Résolution",
+      "resolutionDesc": "Taille de la fenêtre du jeu en pixels. Vide : le jeu décide.",
+      "argsHint": "Arguments supplémentaires pour Java, séparés par des espaces.",
+      "gameArgs": "Arguments du jeu",
+      "gameArgsDesc": "Arguments supplémentaires pour Minecraft, séparés par des espaces.",
+      "keepPoints": "Points de restauration à garder",
+      "keepPointsDesc": "Automatiques, par instance. Ceux créés à la main ne sont jamais supprimés.",
+      "custom": "Personnalisé",
+      "presets": "Valeurs de mémoire",
+      "envKey": "Nom de la variable",
+      "envValue": "Valeur",
+      "wrapperDesc": "Programme par lequel le jeu est lancé.",
+      "autoPoints": "Points de restauration avant les mises à jour"
+    },
+    "developer": {
+      "debugLog": "Journal détaillé",
+      "debugLogDesc": "Écrit davantage dans le journal du launcher, utile pour signaler un bug. S’applique au redémarrage.",
+      "console": "Console du jeu",
+      "consoleDesc": "Ouvre le journal des jeux en cours dans une fenêtre.",
+      "logs": "Dossier des journaux",
+      "logsDesc": "Là où le launcher écrit ses journaux."
+    },
+    "changelog": {
+      "current": "installée"
+    }
   },
   "activity": {
     "idle": "Aucune instance en cours",

@@ -151,6 +151,7 @@ const blockedModal = useBlockedModsModal()
 const spectra = useSpectraAccount()
 const spectraNotifications = useSpectraNotifications()
 const cloud = useCloudSync()
+const updateTray = useTray()
 const addons = useAddonsStore()
 const addonInstall = useAddonInstall()
 
@@ -194,6 +195,9 @@ watch(
   },
   { immediate: true },
 )
+
+// The tray menu speaks the launcher's language.
+watch(locale, () => { if (!isContentWindow.value) updateTray() })
 
 async function openAccountSettings() {
   const url = await invoke<string>('spectra_account_settings_url')
@@ -336,6 +340,7 @@ onMounted(async () => {
   instances.ensureLoaded()
   telemetry.init()
   if (!isContentWindow.value) {
+    updateTray()
     accountRefreshTimer = setInterval(() => {
       if (spectra.user.value?.emailVerified === false) refreshAccount()
     }, 60_000)

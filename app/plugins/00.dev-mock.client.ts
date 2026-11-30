@@ -19,7 +19,9 @@ export default defineNuxtPlugin(() => {
     default_memory_mb: 6144, theme: 'dark', default_fullscreen: false, default_java_args: [], default_env_vars: [],
     track_playtime: true, share_activity: false, discord_rpc: true, crash_reports: true, anonymous_stats: false,
     snapshot_before_updates: true, snapshot_keep: 5, addon_dev_mode: false, open_console_on_launch: false,
+    default_game_args: [], start_maximized: false, while_playing: 'keep', close_to_background: false, tray_icon: false, debug_log: false,
   }
+  const initialSettings = { ...structuredClone(settings), default_memory_mb: 4096 }
 
   const day = 86_400_000
   const ago = (d: number) => new Date(Date.now() - d * day).toISOString()
@@ -89,6 +91,7 @@ export default defineNuxtPlugin(() => {
   })) ?? []
 
   let presence = 'visible'
+  const cleaned: Record<string, boolean> = {}
   const face = (id: string, username: string) => ({ id, name: username, username, image: null })
   const ME = face('me', 'makotopd')
   const OLA = face('u1', 'ola_mc')
@@ -180,7 +183,7 @@ export default defineNuxtPlugin(() => {
   mockIPC((cmd, args: any) => {
     switch (cmd) {
       case 'list_instances': return instances
-      case 'list_accounts': return { accounts: [{ kind: 'microsoft', uuid: 'u1', username: 'makotopd', xuid: '', access_token: '', refresh_token: '', exp: 0, client_id: '' }], active_uuid: 'u1' }
+      case 'list_accounts': return { accounts: [{ kind: 'microsoft', uuid: 'u1', username: 'makotopd', xuid: '', access_token: '', refresh_token: '', exp: 0, client_id: '' }, { kind: 'offline', uuid: '37304a44-f099-416a-a758-c14c062c8122', username: 'TestPlayer', xuid: '', access_token: '', refresh_token: '', exp: 0, client_id: '' }], active_uuid: 'u1' }
       case 'list_content': return args?.kind === 'mod' ? loadMods() : []
       case 'list_mods': return loadMods()
       case 'get_instance_icon_path': return ICONS[args?.id] ?? null
@@ -199,7 +202,24 @@ export default defineNuxtPlugin(() => {
       case 'plugin:store|load': return 1
       case 'plugin:store|get': return [null, false]
       case 'plugin:app|version': return '1.1.0'
-      case 'get_settings': return settings
+      case 'get_settings': return structuredClone(settings)
+      case 'get_default_settings': return structuredClone(initialSettings)
+      case 'save_settings': Object.assign(settings, args?.settings); return null
+      case 'get_launcher_paths': return { data_root: 'C:\\Users\\makoto\\AppData\\Roaming\\SpectraLauncher', runtimes: 'C:\\Users\\makoto\\AppData\\Roaming\\SpectraLauncher\\runtimes' }
+      case 'sync_get_state': return { global: { game_options: false, multiplayer_servers: false, command_history: false, creative_hotbars: false, resource_packs: false }, excluded: {}, seeded_from: {} }
+      case 'get_system_info': return { os: 'Windows 11 Pro 26300', cpu: 'AMD Ryzen 9 5950X 16-Core Processor', memory_mb: 65436 }
+      case 'get_system_memory_mb': return 65436
+      case 'detect_java_installations': return [
+        { path: 'C:\\Users\\makoto\\AppData\\Roaming\\SpectraLauncher\\runtimes\\java-runtime-delta\\bin\\java.exe', version: '21.0.7', major: 21, vendor: 'Microsoft', is_valid: true },
+        { path: 'C:\\Program Files\\Zulu\\zulu-25\\bin\\java.exe', version: '25.0.3', major: 25, vendor: 'Zulu', is_valid: true },
+        { path: 'C:\\Program Files\\Zulu\\zulu-17\\bin\\java.exe', version: '17.0.18', major: 17, vendor: 'Zulu', is_valid: true },
+      ]
+      case 'storage_usage': return new Promise(done => setTimeout(() => done({
+        total: 9_400_000_000,
+        entries: [['assets', 485e6], ['libraries', 342e6], ['runtimes', 263e6], ['cache', cleaned.cache ? 0 : 28e6], ['shared', 1.2e6], ['skins', 64e3], ['addons', 2.1e6], ['logs', cleaned.logs ? 0 : 158e3]].map(([key, bytes]) => ({ key, bytes })),
+        instances: instances.map((i, n) => ({ id: i.id, name: i.name, bytes: 2.4e9 / (n + 1) })),
+      }), 500))
+      case 'clean_storage': cleaned[args?.key] = true; return args?.key === 'cache' ? 28e6 : 158e3
       case 'spectra_session': if (new URLSearchParams(location.search).has('signedout')) return null; return { id: 'me', name: 'Makoto', username: 'makotopd', email: 'makoto@example.com', image: null, emailVerified: true, mcUsername: 'makotopd' }
       case 'spectra_api':
         if (args?.path === '/api/friends' && new URLSearchParams(location.search).has('nofriendsload')) throw { code: 'network', message: 'network error' }

@@ -12,6 +12,11 @@ pub async fn get_settings() -> AppResult<Settings> {
 }
 
 #[tauri::command]
+pub fn get_default_settings() -> Settings {
+    Settings::default()
+}
+
+#[tauri::command]
 pub async fn save_settings(settings: Settings) -> AppResult<()> {
     crate::blocking(move || store::write_json(&paths::launcher_config_file(), &settings)).await
 }
