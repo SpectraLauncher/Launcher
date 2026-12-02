@@ -83,6 +83,7 @@ pub fn allowed(method: &str, path: &str) -> bool {
             | ("POST", ["api", "share", _, "extend"])
             | ("POST" | "PATCH" | "DELETE", ["api", "share", _, "invite"])
             | ("GET", ["api", "users"])
+            | ("GET", ["api", "cosmetics", "looks"])
             | ("POST", ["api", "me", "activity" | "minecraft"])
             | ("GET", ["api", "auth", "get-session"])
             | ("POST", ["api", "auth", "sign-out"])
@@ -342,6 +343,7 @@ mod tests {
             ("DELETE", "/api/share/ABC123/invite"),
             ("GET", "/api/share/ABC123?meta"),
             ("GET", "/api/users?q=mako"),
+            ("GET", "/api/cosmetics/looks"),
             ("POST", "/api/me/activity"),
             ("POST", "/api/me/minecraft"),
             ("GET", "/api/auth/get-session"),
@@ -368,6 +370,8 @@ mod tests {
             // right shape, wrong method
             ("DELETE", "/api/presence"),
             ("GET", "/api/me/activity"),
+            ("POST", "/api/cosmetics/looks"),
+            ("GET", "/api/cosmetics/session"),
             // traversal and near misses
             ("GET", "/api/friends/../admin/users"),
             ("GET", "/api/friendsx"),
