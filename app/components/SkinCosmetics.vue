@@ -3,7 +3,7 @@
     <div class="rounded-xl bg-muted px-4 py-3">
       <p class="flex items-center gap-2 text-sm font-medium text-highlighted">
         {{ $t('skins.cosmetics.title') }}
-        <UBadge color="neutral" variant="subtle" size="sm" :label="$t('skins.cosmetics.beta')" />
+        <UBadge color="neutral" variant="subtle" size="sm" :label="`${$t('skins.cosmetics.beta')} · ${COSMETICS_VERSION}`" />
       </p>
       <p class="mt-0.5 max-w-[75ch] text-[13px] text-muted">{{ $t('skins.cosmetics.desc') }}</p>
       <p class="mt-2 flex items-start gap-2 text-[13px]" :class="instances.length ? 'text-toned' : 'text-muted'">

@@ -566,6 +566,12 @@ fn clone_instance(id: &str) -> AppResult<Instance> {
             copy_dir_all(&from, &dst_game.join(entry)).map_err(|e| e.to_string())?;
         }
     }
+    let cosmetic_marker = paths::instance_dir(id).join("cosmetics-mod.json");
+    if cosmetic_marker.exists() {
+        let copied_marker = paths::instance_dir(&new_id).join("cosmetics-mod.json");
+        std::fs::copy(&cosmetic_marker, &copied_marker)?;
+        super::cosmetics_managed::update(&dst_game, &copied_marker, None)?;
+    }
     let options = src_game.join("options.txt");
     if options.is_file() {
         let _ = std::fs::copy(&options, dst_game.join("options.txt"));

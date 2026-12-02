@@ -4,7 +4,7 @@ use lyceris::minecraft::emitter::{Emitter, Event};
 use lyceris::minecraft::install::install;
 use lyceris::minecraft::launch::launch;
 use lyceris::minecraft::loader::{
-    fabric::Fabric, forge::Forge, neoforge::NeoForge, quilt::Quilt, Loader as LyLoader,
+    fabric::Fabric, quilt::Quilt, Loader as LyLoader,
 };
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter as _, Manager, State, WebviewUrl, WebviewWindowBuilder};
@@ -280,10 +280,11 @@ fn migrate_shared_dirs_blocking() {
 fn to_lyceris_loader(loader: &Loader, mc: &str) -> Option<Box<dyn LyLoader>> {
     match loader {
         Loader::Vanilla => None,
+        Loader::Fabric(v) if super::legacy_fabric::GAMES.contains(&mc) => Some(Box::new(super::legacy_fabric::LegacyFabric(v.clone()))),
         Loader::Fabric(v) => Some(Fabric(v.clone()).into()),
         Loader::Quilt(v) => Some(Quilt(v.clone()).into()),
-        Loader::Forge(v) => Some(Forge(v.strip_prefix(&format!("{mc}-")).unwrap_or(v).to_string()).into()),
-        Loader::NeoForge(v) => Some(NeoForge(v.clone()).into()),
+        Loader::Forge(v) => Some(Box::new(super::forge_compat::CompatibleForge(v.strip_prefix(&format!("{mc}-")).unwrap_or(v).to_string()))),
+        Loader::NeoForge(v) => Some(Box::new(super::neo_compat::CompatibleNeoForge(v.clone()))),
     }
 }
 
@@ -371,6 +372,7 @@ async fn launch_inner(app: &AppHandle, id: &str, quick_play: Option<QuickPlay>) 
     let _ = instances::touch_last_played(id);
     let settings = load_settings()?;
     let account = refresh_active_account().await?;
+    let cosmetics_account = account.clone();
 
     let auth = match account.kind {
         AccountKind::Offline => AuthMethod::Offline {
@@ -393,9 +395,13 @@ async fn launch_inner(app: &AppHandle, id: &str, quick_play: Option<QuickPlay>) 
     } else {
         settings.default_java_args.clone()
     };
-    if let Err(e) = crate::commands::cosmetics::prepare_launch(&instance, &mut java_args) {
-        log::warn!("starting {id} without cosmetics: {}", e.message);
-    }
+    let launch_loader = match crate::commands::cosmetics::prepare_launch(&instance, &mut java_args) {
+        Ok(loader) => loader,
+        Err(e) => {
+            log::warn!("starting {id} without cosmetics: {}", e.message);
+            instance.loader.clone()
+        }
+    };
     let (fullscreen, width, height) = if instance.override_window {
         (instance.fullscreen, instance.width, instance.height)
     } else {
@@ -454,7 +460,7 @@ async fn launch_inner(app: &AppHandle, id: &str, quick_play: Option<QuickPlay>) 
     let emitter = build_emitter(app, id).await;
     let app_state = app.state::<AppState>();
 
-    let mut child = match to_lyceris_loader(&instance.loader, &instance.mc_version) {
+    let mut child = match to_lyceris_loader(&launch_loader, &instance.mc_version) {
         None => {
             let config = builder.build();
             {
@@ -463,6 +469,7 @@ async fn launch_inner(app: &AppHandle, id: &str, quick_play: Option<QuickPlay>) 
                     .await
                     .map_err(|e| format!("install failed: {e}"))?;
             }
+            crate::commands::cosmetics::connect(&instance, &cosmetics_account).await;
             launch(&config, Some(&emitter))
                 .await
                 .map_err(|e| format!("launch failed: {e}"))?
@@ -475,6 +482,7 @@ async fn launch_inner(app: &AppHandle, id: &str, quick_play: Option<QuickPlay>) 
                     .await
                     .map_err(|e| format!("install failed: {e}"))?;
             }
+            crate::commands::cosmetics::connect(&instance, &cosmetics_account).await;
             launch(&config, Some(&emitter))
                 .await
                 .map_err(|e| format!("launch failed: {e}"))?

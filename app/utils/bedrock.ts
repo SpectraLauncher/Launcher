@@ -47,10 +47,10 @@ function turn([x, y, z]: Vec3, [rx, ry, rz]: Vec3): Vec3 {
   return [x2 * cz - y1 * sz, x2 * sz + y1 * cz, z2]
 }
 
-function addCube(bone: BedrockBone, o: any, boneMirror: boolean, tw: number, th: number) {
+function addCube(bone: BedrockBone, o: any, boneMirror: boolean, tw: number, th: number, grow = 0) {
   const origin = vec(o, 'origin')
   const size = vec(o, 'size')
-  const inflate = o.inflate ?? 0
+  const inflate = (o.inflate ?? 0) + grow
   const mirror = o.mirror ?? boneMirror
 
   let x0 = origin[0] - inflate
@@ -93,17 +93,20 @@ function addCube(bone: BedrockBone, o: any, boneMirror: boolean, tw: number, th:
     uv.south = [u + t + w + t, v + t, u + t + w + t + w, v + t + l, 0]
   }
 
-  const quad = (face: Face | null | undefined, corners: Vec3[], normal: Vec3) => {
-    if (!face) return
+  const quad = (uvFace: Face | null | undefined, corners: Vec3[], normal: Vec3) => {
+    // A hull must stay closed, so it keeps the faces the texture leaves out.
+    if (!uvFace && !grow) return
+    const face = uvFace ?? [0, 0, 0, 0, 0]
     const [u0, v0, u1, v1] = [face[0] / tw, face[1] / th, face[2] / tw, face[3] / th]
     const at: [number, number][] = [[u1, v0], [u0, v0], [u0, v1], [u1, v1]]
     let n: Vec3 = mirror ? [-normal[0], normal[1], normal[2]] : normal
     if (rotation) n = turn(n, rotation)
-    corners.forEach((corner, i) => {
-      bone.positions.push(...place(corner))
+    // Mirroring swaps x0 and x1, which turns every face inside out; walk the corners backwards to keep them facing out.
+    for (const i of mirror ? [3, 2, 1, 0] : [0, 1, 2, 3]) {
+      bone.positions.push(...place(corners[i]!))
       bone.uvs.push(...at[(i + face[4]) % 4]!)
       bone.normals.push(...n)
-    })
+    }
   }
   quad(uv.up, [f!, e!, a!, b!], [0, -1, 0])
   quad(uv.down, [c!, d!, h!, g!], [0, 1, 0])
@@ -113,7 +116,8 @@ function addCube(bone: BedrockBone, o: any, boneMirror: boolean, tw: number, th:
   quad(uv.south, [e!, f!, g!, h!], [0, 0, 1])
 }
 
-export function parseGeometry(file: any): BedrockBone[] {
+/** `grow` inflates every cube by that many pixels on each side, as a closed hull for an outline. */
+export function parseGeometry(file: any, grow = 0): BedrockBone[] {
   const geometry = file['minecraft:geometry'][0]
   const { texture_width: tw, texture_height: th } = geometry.description
   return (geometry.bones as any[])
@@ -129,7 +133,7 @@ export function parseGeometry(file: any): BedrockBone[] {
         rotation: vec(o, 'rotation').map(rad) as Vec3,
         positions: [], uvs: [], normals: [],
       }
-      for (const cube of o.cubes ?? []) addCube(bone, cube, !!o.mirror, tw, th)
+      for (const cube of o.cubes ?? []) addCube(bone, cube, !!o.mirror, tw, th, grow)
       return bone
     })
 }

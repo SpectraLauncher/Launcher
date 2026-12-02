@@ -224,6 +224,7 @@ impl ExportFilter {
     }
 
     pub fn includes(&self, rel: &str) -> bool {
+        if super::cosmetics_managed::is_private_path(rel) { return false; }
         let parts: Vec<&str> = rel.split('/').collect();
         for i in (1..=parts.len()).rev() {
             let p = parts[..i].join("/");

@@ -1,0 +1,206 @@
+[
+  {
+    "minecraft": "1.8.9",
+    "java": 8,
+    "renderer": "opengl",
+    "loader": "0.18.4",
+    "minimumLoader": "0.16.0",
+    "plugin": "net.fabricmc.fabric-loom-remap",
+    "legacy": true,
+    "yarnBuild": 604,
+    "file": "spectra-cosmetics-fabric-1.8.9.jar",
+    "sha256": "1d5a9c21a26eee472dba45bc16daeeba227f29ec1b9a7df450134fec98c4058d"
+  },
+  {
+    "minecraft": "1.12.2",
+    "java": 8,
+    "renderer": "opengl",
+    "loader": "0.18.4",
+    "minimumLoader": "0.16.0",
+    "plugin": "net.fabricmc.fabric-loom-remap",
+    "legacy": true,
+    "yarnBuild": 604,
+    "file": "spectra-cosmetics-fabric-1.12.2.jar",
+    "sha256": "ec576271b29f7b2a46d352d007540fa3bf635695ce48507bc4479c2bb108b54b"
+  },
+  {
+    "minecraft": "1.16.5",
+    "java": 8,
+    "renderer": "matrix116",
+    "loader": "0.18.4",
+    "minimumLoader": "0.16.0",
+    "plugin": "net.fabricmc.fabric-loom-remap",
+    "file": "spectra-cosmetics-fabric-1.16.5.jar",
+    "sha256": "20544c73371728ae230a5e6db80ad8975cd8aad416c441205d8fc7212df2ba73"
+  },
+  {
+    "minecraft": "1.17",
+    "java": 16,
+    "renderer": "legacy",
+    "loader": "0.18.4",
+    "minimumLoader": "0.16.0",
+    "plugin": "net.fabricmc.fabric-loom-remap",
+    "file": "spectra-cosmetics-fabric-1.17.jar",
+    "sha256": "1420e0e5eeec3c419c37c5ae7c021a307ae58c322a54ddf5d8c3bfb34fd69a2a"
+  },
+  {
+    "minecraft": "1.17.1",
+    "java": 16,
+    "renderer": "legacy",
+    "loader": "0.18.4",
+    "minimumLoader": "0.16.0",
+    "plugin": "net.fabricmc.fabric-loom-remap",
+    "file": "spectra-cosmetics-fabric-1.17.1.jar",
+    "sha256": "aa08b13f636d0065d3133e61c897c4dbc44c41c556fee430091d5e455f7ad176"
+  },
+  {
+    "minecraft": "1.18.2",
+    "java": 17,
+    "renderer": "legacy",
+    "loader": "0.18.4",
+    "minimumLoader": "0.16.0",
+    "plugin": "net.fabricmc.fabric-loom-remap",
+    "file": "spectra-cosmetics-fabric-1.18.2.jar",
+    "sha256": "0b409e6d8da2cecbc2fffaece8394811cec026e635574c9cc5d9bc73695eafc1"
+  },
+  {
+    "minecraft": "1.19.2",
+    "java": 17,
+    "renderer": "legacy",
+    "loader": "0.18.4",
+    "minimumLoader": "0.16.0",
+    "plugin": "net.fabricmc.fabric-loom-remap",
+    "file": "spectra-cosmetics-fabric-1.19.2.jar",
+    "sha256": "7cc166158413483bbe34c8953cbed4e4c9e930b39022c8c34178277857d7a6e4"
+  },
+  {
+    "minecraft": "1.20.1",
+    "java": 17,
+    "renderer": "buffer",
+    "loader": "0.18.4",
+    "minimumLoader": "0.16.0",
+    "plugin": "net.fabricmc.fabric-loom-remap",
+    "file": "spectra-cosmetics-fabric-1.20.1.jar",
+    "sha256": "7b0369957c57e70d2c68564dd4e181feec33cff2a87ddb4a31bccb871dbd794c"
+  },
+  {
+    "minecraft": "1.20.4",
+    "java": 17,
+    "renderer": "buffer",
+    "loader": "0.18.4",
+    "minimumLoader": "0.16.0",
+    "plugin": "net.fabricmc.fabric-loom-remap",
+    "file": "spectra-cosmetics-fabric-1.20.4.jar",
+    "sha256": "1ca77a0f22bbb9381e71457df9520b62d544d4ee8bdc84aec9265f8aef2e04fc"
+  },
+  {
+    "minecraft": "1.20.6",
+    "java": 21,
+    "renderer": "buffer",
+    "loader": "0.18.4",
+    "minimumLoader": "0.16.0",
+    "plugin": "net.fabricmc.fabric-loom-remap",
+    "file": "spectra-cosmetics-fabric-1.20.6.jar",
+    "sha256": "c3966f0f5e9e4645feef405291beba692af3e792df8546b6b699eb80f217270a"
+  },
+  {
+    "minecraft": "1.21",
+    "java": 21,
+    "renderer": "direct",
+    "loader": "0.18.4",
+    "minimumLoader": "0.16.0",
+    "plugin": "net.fabricmc.fabric-loom-remap",
+    "file": "spectra-cosmetics-fabric-1.21.jar",
+    "sha256": "f9fda564270f183df1e0a1a72de61f99f3d8c9a30975da35846c64af2643090b"
+  },
+  {
+    "minecraft": "1.21.1",
+    "java": 21,
+    "renderer": "direct",
+    "loader": "0.18.4",
+    "minimumLoader": "0.16.0",
+    "plugin": "net.fabricmc.fabric-loom-remap",
+    "file": "spectra-cosmetics-fabric-1.21.1.jar",
+    "sha256": "659aa86f6a7165b759ccf76f2318fdca65b806ebbd8685c0ad46cddf88d0bd0e"
+  },
+  {
+    "minecraft": "1.21.4",
+    "java": 21,
+    "renderer": "state",
+    "loader": "0.18.4",
+    "minimumLoader": "0.16.9",
+    "plugin": "net.fabricmc.fabric-loom-remap",
+    "file": "spectra-cosmetics-fabric-1.21.4.jar",
+    "sha256": "757b71a3ed67eadcdfe0915bb11b3f76c0e21c453df2369351a7026634608c67"
+  },
+  {
+    "minecraft": "1.21.5",
+    "java": 21,
+    "renderer": "state",
+    "loader": "0.18.4",
+    "minimumLoader": "0.16.10",
+    "plugin": "net.fabricmc.fabric-loom-remap",
+    "file": "spectra-cosmetics-fabric-1.21.5.jar",
+    "sha256": "4bd5b189e097712f620130564f2cc7bc5d51c1b92294e20008689de870278dd2"
+  },
+  {
+    "minecraft": "1.21.8",
+    "java": 21,
+    "renderer": "state",
+    "loader": "0.18.4",
+    "minimumLoader": "0.16.13",
+    "plugin": "net.fabricmc.fabric-loom-remap",
+    "file": "spectra-cosmetics-fabric-1.21.8.jar",
+    "sha256": "051cc0d3d66e4e4bda25166d7b01a01facbb1830e7ecbb87e91242ca0a6f40de"
+  },
+  {
+    "minecraft": "1.21.9",
+    "java": 21,
+    "renderer": "queue",
+    "loader": "0.18.4",
+    "minimumLoader": "0.17.0",
+    "plugin": "net.fabricmc.fabric-loom-remap",
+    "file": "spectra-cosmetics-fabric-1.21.9.jar",
+    "sha256": "197f3628dae0ef10d954842262e7f134116fa1d9deea567a36acc1d62274b31f"
+  },
+  {
+    "minecraft": "1.21.10",
+    "java": 21,
+    "renderer": "queue",
+    "loader": "0.18.4",
+    "minimumLoader": "0.17.0",
+    "plugin": "net.fabricmc.fabric-loom-remap",
+    "file": "spectra-cosmetics-fabric-1.21.10.jar",
+    "sha256": "df0fd7ce9816eb281cb980bdc65fce67675ba1cf73ca56f125500d1cbf768b63"
+  },
+  {
+    "minecraft": "1.21.11",
+    "java": 21,
+    "renderer": "avatar",
+    "loader": "0.18.4",
+    "minimumLoader": "0.17.3",
+    "plugin": "net.fabricmc.fabric-loom-remap",
+    "file": "spectra-cosmetics-fabric-1.21.11.jar",
+    "sha256": "10a519b4a01c60ae0f5860f92f92ca4f8727ead3caad72728c1258d3eea974a6"
+  },
+  {
+    "minecraft": "26.1",
+    "java": 25,
+    "renderer": "avatar",
+    "loader": "0.19.3",
+    "minimumLoader": "0.19.0",
+    "plugin": "net.fabricmc.fabric-loom",
+    "file": "spectra-cosmetics-fabric-26.1.jar",
+    "sha256": "a17b9b8217db5754ce7f41a571cc0324bf90e77eaa91f73a653dc4d92bd9adff"
+  },
+  {
+    "minecraft": "26.2",
+    "java": 25,
+    "renderer": "avatar",
+    "loader": "0.19.3",
+    "minimumLoader": "0.19.0",
+    "plugin": "net.fabricmc.fabric-loom",
+    "file": "spectra-cosmetics-fabric-26.2.jar",
+    "sha256": "fbebc13cfbaf138c18fb39938e47724d61387893160f0e0aee2e110508572e3b"
+  }
+]

@@ -8,6 +8,7 @@ const VIEW: Record<CosmeticSlot, { turn: number, y: number, z: number }> = {
   back: { turn: Math.PI + 0.35, y: 3, z: 46 },
   tail: { turn: Math.PI + 0.7, y: -3, z: 38 },
   companion: { turn: -0.35, y: 9, z: 38 },
+  particles: { turn: -0.35, y: -7, z: 58 },
 }
 
 async function getViewer() {
@@ -24,7 +25,7 @@ export function useCosmeticThumb() {
       await v.loadSkin(skin, { model: model === 'slim' ? 'slim' : 'default' })
       const item = await wearCosmetic(id, v.playerObject.skin)
       try {
-        item.update(0.6)
+        item.update(1.6)
         const view = VIEW[COSMETICS.find(c => c.id === id)!.slot]
         v.playerObject.rotation.y = view.turn
         v.camera.fov = 45

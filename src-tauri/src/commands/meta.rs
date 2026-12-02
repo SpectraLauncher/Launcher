@@ -130,7 +130,7 @@ pub async fn get_loader_versions(
 #[tauri::command]
 pub async fn get_loader_support() -> AppResult<HashMap<String, HashMap<String, bool>>> {
     let (fabric, quilt, neoforge, forge) = tokio::join!(
-        game_versions("https://meta.fabricmc.net/v2/versions/game"),
+        fabric_support(),
         game_versions("https://meta.quiltmc.org/v3/versions/game"),
         neoforge_support(),
         forge_support(),
@@ -159,12 +159,30 @@ async fn game_versions(url: &str) -> AppResult<HashMap<String, bool>> {
     Ok(list.into_iter().map(|v| (v.version, true)).collect())
 }
 
+async fn fabric_support() -> AppResult<HashMap<String, bool>> {
+    let mut games = game_versions("https://meta.fabricmc.net/v2/versions/game").await?;
+    let legacy = match game_versions(&format!("{}/versions/game", super::legacy_fabric::META)).await {
+        Ok(games) => games,
+        Err(error) => {
+            log::warn!("could not list Legacy Fabric versions: {error}");
+            return Ok(games);
+        }
+    };
+    for game in super::legacy_fabric::GAMES {
+        if legacy.contains_key(*game) { games.insert((*game).to_string(), true); }
+    }
+    Ok(games)
+}
+
 async fn neoforge_support() -> AppResult<HashMap<String, bool>> {
     let mut out = HashMap::new();
     for v in neoforge_versions().await? {
         if let Some(mc) = neoforge_game_version(&v) {
             *out.entry(mc).or_insert(false) |= neoforge_stable(&v);
         }
+    }
+    if legacy_neoforge_versions().await.is_ok_and(|versions| !versions.is_empty()) {
+        out.insert("1.20.1".into(), true);
     }
     Ok(out)
 }
@@ -189,7 +207,8 @@ struct FabricLoader {
 }
 
 async fn fetch_fabric(mc: &str) -> AppResult<Vec<LoaderVersion>> {
-    let url = format!("https://meta.fabricmc.net/v2/versions/loader/{mc}");
+    let base = if super::legacy_fabric::GAMES.contains(&mc) { super::legacy_fabric::META } else { "https://meta.fabricmc.net/v2" };
+    let url = format!("{base}/versions/loader/{mc}");
     let entries: Vec<FabricEntry> =
         serde_json::from_slice(&get_bytes(&url).await?).map_err(|e| e.to_string())?;
     Ok(entries
@@ -263,6 +282,7 @@ async fn neoforge_versions() -> AppResult<Vec<String>> {
 }
 
 async fn fetch_neoforge(mc: &str) -> AppResult<Vec<LoaderVersion>> {
+    if mc == "1.20.1" { return legacy_neoforge_versions().await; }
     let mut list: Vec<LoaderVersion> = neoforge_versions()
         .await?
         .into_iter()
@@ -274,6 +294,16 @@ async fn fetch_neoforge(mc: &str) -> AppResult<Vec<LoaderVersion>> {
         .collect();
     list.reverse();
     Ok(list)
+}
+
+async fn legacy_neoforge_versions() -> AppResult<Vec<LoaderVersion>> {
+    let response: NeoForgeResponse = serde_json::from_slice(&get_bytes("https://maven.neoforged.net/api/maven/versions/releases/net/neoforged/forge").await?)
+        .map_err(|error| error.to_string())?;
+    let mut versions: Vec<_> = response.versions.into_iter().filter_map(|version| {
+        version.strip_prefix("1.20.1-").map(|build| LoaderVersion { version: build.into(), stable: neoforge_stable(build) })
+    }).collect();
+    versions.reverse();
+    Ok(versions)
 }
 
 async fn forge_versions() -> AppResult<Vec<String>> {
@@ -323,13 +353,13 @@ mod tests {
     #[ignore = "asks the loader APIs"]
     async fn support_matches_the_version_lists() {
         assert!(!fetch_neoforge("26.1.2").await.unwrap().is_empty());
-        for loader in ["fabric", "quilt", "neoforge"] {
+        for loader in ["quilt", "neoforge"] {
             assert!(get_loader_versions(loader.into(), "1.8.9".into()).await.unwrap().is_empty(), "{loader}");
         }
         let support = get_loader_support().await.unwrap();
         assert_eq!(support.len(), 4);
         for (loader, games) in &support {
-            assert!(!games.contains_key("1.8.9") || loader == "forge", "{loader}");
+            assert!(!games.contains_key("1.8.9") || loader == "forge" || loader == "fabric", "{loader}");
             for mc in ["26.1.2", "1.21.1"] {
                 let listed = !get_loader_versions(loader.clone(), mc.into()).await.unwrap().is_empty();
                 assert_eq!(games.contains_key(mc), listed, "{loader} {mc}");

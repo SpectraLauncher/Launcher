@@ -66,7 +66,9 @@ const spinning = ref(!window.matchMedia('(prefers-reduced-motion: reduce)').matc
 /* eslint-disable @typescript-eslint/no-explicit-any */
 let viewer: any = null
 let lib: any = null
-const on = new Map<CosmeticId, WornCosmetic>()
+const on = new Map<CosmeticId, { item: WornCosmetic, look: string }>()
+const { looks, refresh: refreshLooks } = useCosmeticLooks()
+const { isSignedIn } = useSpectraAccount()
 
 function showPose() {
   if (!viewer) return
@@ -104,18 +106,20 @@ async function showCape() {
 
 async function dress() {
   if (!viewer) return
-  for (const [id, item] of on) {
-    if (props.worn.includes(id)) continue
-    item.remove()
+  // Taken off, or its look changed on the website since it was put on.
+  for (const [id, worn] of on) {
+    if (props.worn.includes(id) && worn.look === cosmeticLookKey(looks.value[id])) continue
+    worn.item.remove()
     on.delete(id)
   }
   for (const id of props.worn) {
     if (on.has(id)) continue
-    const item = await wearCosmetic(id, viewer.playerObject.skin).catch(() => null)
-    // Taken off again, or the page closed, while its files were loading.
+    const look = looks.value[id]
+    const item = await wearCosmetic(id, viewer.playerObject.skin, look).catch(() => null)
+    // Taken off again, restyled, or the page closed, while its files were loading.
     if (!item) continue
-    if (!viewer || !props.worn.includes(id) || on.has(id)) item.remove()
-    else on.set(id, item)
+    if (!viewer || !props.worn.includes(id) || on.has(id) || cosmeticLookKey(looks.value[id]) !== cosmeticLookKey(look)) item.remove()
+    else on.set(id, { item, look: cosmeticLookKey(look) })
   }
 }
 
@@ -138,7 +142,7 @@ onMounted(async () => {
 
   const started = performance.now()
   const move = () => {
-    for (const item of on.values()) item.update((performance.now() - started) / 1000)
+    for (const worn of on.values()) worn.item.update((performance.now() - started) / 1000)
     frame = requestAnimationFrame(move)
   }
   frame = requestAnimationFrame(move)
@@ -147,11 +151,12 @@ onMounted(async () => {
   showSkin()
   showCape()
   dress()
+  refreshLooks()
 })
 onBeforeUnmount(() => {
   cancelAnimationFrame(frame)
   observer?.disconnect()
-  for (const item of on.values()) item.remove()
+  for (const worn of on.values()) worn.item.remove()
   on.clear()
   viewer?.dispose?.()
   viewer = null
@@ -161,6 +166,8 @@ watch(() => props.skin, showSkin)
 watch(() => [props.name, props.worn], frameIt)
 watch(() => [props.cape, elytra.value, props.worn], showCape)
 watch(() => props.worn, dress)
+watch(looks, dress, { deep: true })
+watch(isSignedIn, refreshLooks)
 watch(pose, showPose)
 watch(spinning, (now) => { if (viewer) viewer.autoRotate = now })
 watch(back, (now) => {

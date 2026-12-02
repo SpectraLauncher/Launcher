@@ -5,6 +5,7 @@ export interface MolangContext {
   lifeTime: number
   distanceMoved: number
   moveSpeed: number
+  variables?: Record<string, number>
 }
 export type MolangExpr = (c: MolangContext) => number
 
@@ -27,7 +28,7 @@ const FUNCTIONS: Record<string, (...a: number[]) => number> = {
   lerp: (a, b, t) => a! + (b! - a!) * t!,
 }
 
-const QUERIES: Record<string, keyof MolangContext> = {
+const QUERIES: Record<string, keyof Omit<MolangContext, 'variables'>> = {
   anim_time: 'animTime',
   life_time: 'lifeTime',
   modified_distance_moved: 'distanceMoved',
@@ -95,6 +96,7 @@ export function compileMolang(source: string): MolangExpr {
     const [space, name = ''] = token.split('.')
     const query = QUERIES[name]
     if ((space === 'query' || space === 'q') && query) return c => c[query]
+    if (space === 'variable' || space === 'v') return c => c.variables?.[name] ?? 0
     const f = space === 'math' ? FUNCTIONS[name] : undefined
     if (!f) return fail()
     expect('(')

@@ -1,15 +1,21 @@
 import type { Group, Object3D, Texture } from 'three'
+import { loadParticlePreview, wearParticlePreview } from './particlePreview'
+import { cosmeticShift, type CosmeticLook } from './cosmeticLook'
+
+export const COSMETICS_VERSION = '0.6.0'
 
 export const COSMETICS = [
   { id: 'crystal_crown', slot: 'head' },
   { id: 'moth_wings', slot: 'back' },
   { id: 'fox_tail', slot: 'tail' },
   { id: 'wisp', slot: 'companion' },
+  { id: 'stardust_aura', slot: 'particles' },
+  { id: 'stardust_trail', slot: 'particles' },
 ] as const
 
 export type CosmeticId = typeof COSMETICS[number]['id']
 export type CosmeticSlot = typeof COSMETICS[number]['slot']
-export const COSMETIC_SLOTS: CosmeticSlot[] = ['head', 'back', 'tail', 'companion']
+export const COSMETIC_SLOTS: CosmeticSlot[] = ['particles', 'head', 'back', 'tail', 'companion']
 
 /** The skin of a skinview3d player: a part per limb, y up. */
 export type SkinParts = Object3D & Record<'head' | 'body' | 'rightArm' | 'leftArm' | 'rightLeg' | 'leftLeg', Object3D>
@@ -20,7 +26,10 @@ export interface WornCosmetic {
   remove: () => void
 }
 
-interface Files { bones: BedrockBone[], idle: BedrockAnimation | null, texture: Texture, emissive: Texture | null }
+/** Pixels each cube grows by to make its outline, as in the game. */
+const OUTLINE_WIDTH = 0.2
+
+interface Files { geometry: unknown, idle: BedrockAnimation | null, texture: Texture | null, emissive: Texture | null, particles: Awaited<ReturnType<typeof loadParticlePreview>> | null }
 const files = new Map<CosmeticId, Promise<Files>>()
 
 function load(id: CosmeticId): Promise<Files> {
@@ -39,12 +48,18 @@ function load(id: CosmeticId): Promise<Files> {
       texture.flipY = false
       return texture
     }
-    const [geometry, animations] = await Promise.all([json('geometry.json'), json('animations.json')])
+    const particleOnly = COSMETICS.find(c => c.id === id)?.slot === 'particles'
+    const [geometry, animations, particles] = await Promise.all([
+      particleOnly ? null : json('geometry.json'),
+      particleOnly ? null : json('animations.json'),
+      loadParticlePreview(id),
+    ])
     return {
-      bones: parseGeometry(geometry),
+      geometry,
       idle: animations ? parseAnimation(animations, 'idle') : null,
-      texture: await picture('texture.png'),
-      emissive: await picture('emissive.png').catch(() => null),
+      texture: geometry ? await picture('texture.png') : null,
+      emissive: geometry ? await picture('emissive.png').catch(() => null) : null,
+      particles,
     }
   })()
   files.set(id, loading)
@@ -53,39 +68,99 @@ function load(id: CosmeticId): Promise<Files> {
   return loading
 }
 
-/** Puts a cosmetic on a skinview3d player, hung on the parts the game hangs it on. */
-export async function wearCosmetic(id: CosmeticId, skin: SkinParts): Promise<WornCosmetic> {
-  const three = await import('three')
-  const { bones, idle, texture, emissive } = await load(id)
+type Shift = ReturnType<typeof cosmeticShift>
 
-  const solid = new three.MeshStandardMaterial({ map: texture, side: three.DoubleSide, alphaTest: 0.1 })
-  const glow = emissive && new three.MeshBasicMaterial({
-    map: emissive, side: three.DoubleSide, transparent: true, depthWrite: false, blending: three.AdditiveBlending,
+function pixels(image: unknown) {
+  const source = image as (CanvasImageSource & { width: number, height: number }) | undefined
+  if (!source?.width || typeof document === 'undefined') return null
+  const canvas = document.createElement('canvas')
+  canvas.width = source.width
+  canvas.height = source.height
+  const context = canvas.getContext('2d', { willReadFrequently: true })
+  if (!context) return null
+  context.drawImage(source, 0, 0)
+  return { canvas, context, data: context.getImageData(0, 0, canvas.width, canvas.height) }
+}
+
+/** Copies of the textures with the base and glow layers moved; the emissive mask decides which is which. */
+async function recolor(texture: Texture | null, emissive: Texture | null, base: Shift, glow: Shift) {
+  if (!texture || (!base && !glow)) return null
+  const color = pixels(texture.image)
+  if (!color) return null
+  const three = await import('three')
+  const light = emissive ? pixels(emissive.image) : null
+  const mask = light && light.canvas.width === color.canvas.width && light.canvas.height === color.canvas.height ? light.data.data : null
+  const apply = (data: Uint8ClampedArray, pick: (index: number) => Shift) => {
+    for (let i = 0; i < data.length; i += 4) {
+      const move = pick(i)
+      if (!move || data[i + 3] === 0) continue
+      const [r, g, b] = move([data[i]! / 255, data[i + 1]! / 255, data[i + 2]! / 255])
+      data[i] = Math.round(r * 255)
+      data[i + 1] = Math.round(g * 255)
+      data[i + 2] = Math.round(b * 255)
+    }
+  }
+  apply(color.data.data, i => mask && mask[i + 3]! >= 128 ? glow : base)
+  color.context.putImageData(color.data, 0, 0)
+  if (light && glow) {
+    apply(light.data.data, () => glow)
+    light.context.putImageData(light.data, 0, 0)
+  }
+  const wrap = (canvas: HTMLCanvasElement) => {
+    const result = new three.CanvasTexture(canvas)
+    result.magFilter = result.minFilter = three.NearestFilter
+    result.generateMipmaps = false
+    result.flipY = false
+    return result
+  }
+  return { texture: wrap(color.canvas), emissive: light && glow ? wrap(light.canvas) : null }
+}
+
+/** Puts a cosmetic on a skinview3d player, hung on the parts the game hangs it on, in the look the website wardrobe chose. */
+export async function wearCosmetic(id: CosmeticId, skin: SkinParts, look?: CosmeticLook): Promise<WornCosmetic> {
+  const three = await import('three')
+  const { geometry, idle, texture, emissive, particles } = await load(id)
+  const bones = geometry ? parseGeometry(geometry) : []
+  const hulls = geometry && look?.outline ? parseGeometry(geometry, OUTLINE_WIDTH) : []
+  const effect = particles ? await wearParticlePreview(particles, skin, cosmeticShift(look, 'particles')) : null
+  const painted = await recolor(texture, emissive, cosmeticShift(look, 'base'), cosmeticShift(look, 'glow'))
+  const hidden = new Set(look?.hide ?? [])
+
+  const solid = new three.MeshStandardMaterial({ map: painted?.texture ?? texture, side: three.DoubleSide, alphaTest: 0.1 })
+  const ink = new three.MeshBasicMaterial({ color: look?.outline ?? 0x080a0c, side: three.BackSide })
+  const glow = emissive && look?.glow !== false && new three.MeshBasicMaterial({
+    map: painted?.emissive ?? emissive, side: three.DoubleSide, transparent: true, depthWrite: false, blending: three.AdditiveBlending,
   })
   const geometries: { dispose: () => void }[] = []
   const roots: Group[] = []
   const groups = new Map<string, { outer: Group, inner: Group, bone: BedrockBone }>()
+  const mesh = (source: BedrockBone) => {
+    const buffer = new three.BufferGeometry()
+    buffer.setAttribute('position', new three.Float32BufferAttribute(source.positions, 3))
+    buffer.setAttribute('uv', new three.Float32BufferAttribute(source.uvs, 2))
+    buffer.setAttribute('normal', new three.Float32BufferAttribute(source.normals, 3))
+    const faces = source.positions.length / 12
+    buffer.setIndex(Array.from({ length: faces }, (_, i) => [0, 1, 2, 0, 2, 3].map(k => i * 4 + k)).flat())
+    geometries.push(buffer)
+    return buffer
+  }
 
-  for (const bone of bones) {
+  bones.forEach((bone, index) => {
     const pivot = bone.part ? PART_PIVOT[bone.part] : bone.pivot
     const outer = new three.Group()
     const inner = new three.Group()
     outer.rotation.order = 'ZYX'
     inner.position.set(-pivot[0], -pivot[1], -pivot[2])
     outer.add(inner)
+    // Whole cubes grown on every side, drawn from the inside, so the outline's edges meet at the corners.
+    if (hulls[index]?.positions.length) inner.add(new three.Mesh(mesh(hulls[index]!), ink))
     if (bone.positions.length) {
-      const geometry = new three.BufferGeometry()
-      geometry.setAttribute('position', new three.Float32BufferAttribute(bone.positions, 3))
-      geometry.setAttribute('uv', new three.Float32BufferAttribute(bone.uvs, 2))
-      geometry.setAttribute('normal', new three.Float32BufferAttribute(bone.normals, 3))
-      const faces = bone.positions.length / 12
-      geometry.setIndex(Array.from({ length: faces }, (_, i) => [0, 1, 2, 0, 2, 3].map(k => i * 4 + k)).flat())
-      geometries.push(geometry)
-      inner.add(new three.Mesh(geometry, solid))
-      if (glow) inner.add(new three.Mesh(geometry, glow))
+      const buffer = mesh(bone)
+      inner.add(new three.Mesh(buffer, solid))
+      if (glow) inner.add(new three.Mesh(buffer, glow))
     }
     groups.set(bone.name, { outer, inner, bone })
-  }
+  })
 
   for (const { outer, bone } of groups.values()) {
     const parent = bone.parent ? groups.get(bone.parent) : undefined
@@ -106,14 +181,17 @@ export async function wearCosmetic(id: CosmeticId, skin: SkinParts): Promise<Wor
   }
 
   function update(seconds: number) {
+    effect?.update(seconds)
     for (const { outer, bone } of groups.values()) {
       const at = bone.part ? [0, 0, 0] : bone.pivot
       const rest = bone.part ? [0, 0, 0] : bone.rotation
       const p = idle && poseBone(idle, bone.name, seconds)
-      outer.position.set(at[0]! + (p?.position[0] ?? 0), at[1]! - (p?.position[1] ?? 0), at[2]! + (p?.position[2] ?? 0))
-      outer.rotation.set(rest[0]! + (p?.rotation[0] ?? 0), rest[1]! + (p?.rotation[1] ?? 0), rest[2]! + (p?.rotation[2] ?? 0))
+      // The other shoulder: free-hanging bones are reflected across the player's middle, as the game does.
+      const flip = look?.mirror && !bone.parent && !bone.part ? -1 : 1
+      outer.position.set(flip * (at[0]! + (p?.position[0] ?? 0)), at[1]! - (p?.position[1] ?? 0), at[2]! + (p?.position[2] ?? 0))
+      outer.rotation.set(rest[0]! + (p?.rotation[0] ?? 0), flip * (rest[1]! + (p?.rotation[1] ?? 0)), flip * (rest[2]! + (p?.rotation[2] ?? 0)))
       const scale = p?.scale ?? [1, 1, 1]
-      outer.visible = scale.some(s => s !== 0)
+      outer.visible = !hidden.has(bone.name) && scale.some(s => s !== 0)
       outer.scale.set(scale[0]!, scale[1]!, scale[2]!)
     }
   }
@@ -122,10 +200,14 @@ export async function wearCosmetic(id: CosmeticId, skin: SkinParts): Promise<Wor
   return {
     update,
     remove() {
+      effect?.remove()
       for (const root of roots) root.removeFromParent()
       for (const geometry of geometries) geometry.dispose()
       solid.dispose()
-      glow?.dispose()
+      ink.dispose()
+      if (glow) glow.dispose()
+      painted?.texture.dispose()
+      painted?.emissive?.dispose()
     },
   }
 }

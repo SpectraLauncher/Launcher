@@ -188,6 +188,7 @@ fn content(instance_id: &str, kind: &str) -> AppResult<Vec<ModEntry>> {
             continue;
         }
         let raw = entry.file_name().to_string_lossy().into_owned();
+        if ext == ".jar" && super::cosmetics_managed::is_mod(&raw) { continue; }
         let (filename, enabled) = match raw.strip_suffix(".disabled") {
             Some(base) => (base.to_string(), false),
             None => (raw.clone(), true),

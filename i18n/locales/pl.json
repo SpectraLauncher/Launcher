@@ -742,21 +742,24 @@
     "cosmetics": {
       "title": "Kosmetyki Spectra",
       "beta": "Beta",
-      "desc": "Pojawiają się w Fabric 1.21 i 1.21.1, gdzie launcher sam dołącza swój mod, gdy coś nosisz. Na razie widzisz je tylko Ty.",
+      "desc": "Kosmetyki działają w obsługiwanych instancjach Fabric, Quilt, Forge, NeoForge i Vanilla. Strój oraz logo Spectra mogą widzieć inni gracze Spectra po połączeniu z usługą kosmetyków. Synchronizacja korzysta z konta Microsoft/Minecraft.",
       "worksIn": "Działa w: {names}",
-      "noInstances": "Nie masz instancji Fabric 1.21 ani 1.21.1, więc na razie widać je tylko tutaj.",
+      "noInstances": "Nie masz jeszcze instancji obsługującej kosmetyki, więc na razie widać je tylko tutaj.",
       "none": "Nic",
       "slots": {
         "head": "Głowa",
         "back": "Plecy",
         "tail": "Ogon",
-        "companion": "Towarzysz"
+        "companion": "Towarzysz",
+        "particles": "Particles"
       },
       "items": {
         "crystal_crown": "Kryształowa korona",
         "moth_wings": "Skrzydła ćmy",
         "fox_tail": "Lisi ogon",
-        "wisp": "Ognik"
+        "wisp": "Ognik",
+        "stardust_aura": "Gwiezdna aura",
+        "stardust_trail": "Gwiezdny ślad"
       }
     },
     "capePreview": "Podgląd: {name}. Jeszcze nie zapisano.",

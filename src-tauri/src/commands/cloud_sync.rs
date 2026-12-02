@@ -116,7 +116,8 @@ fn add_file(entries: &mut Vec<Entry>, name: String, path: PathBuf) {
 fn is_zip(name: &str) -> bool { name.to_ascii_lowercase().ends_with(".zip") }
 
 fn is_mod_file(name: &str) -> bool {
-    name.len() <= 140 && safe_name(name) && (name.ends_with(".jar") || name.ends_with(".jar.disabled"))
+    name.len() <= 140 && safe_name(name) && !super::cosmetics_managed::is_mod(name)
+        && (name.ends_with(".jar") || name.ends_with(".jar.disabled"))
 }
 
 fn cloud_mods_file(id: &str) -> PathBuf { paths::instance_dir(id).join("cloud-mods.json") }
@@ -921,6 +922,7 @@ mod tests {
         assert!(archive_name_allowed(&format!("instances/{id}/servers.dat"), &ids));
         assert!(archive_name_allowed(&format!("instances/{id}/content.json"), &ids));
         assert!(archive_name_allowed(&format!("instances/{id}/mods/sodium.jar"), &ids));
+        assert!(!archive_name_allowed(&format!("instances/{id}/mods/spectra-launcher-cosmetics.jar"), &ids));
         assert!(!archive_name_allowed(&format!("instances/{id}/mods/../../accounts.json"), &ids));
         assert!(!archive_name_allowed(&format!("instances/{id}/mods/notes.txt"), &ids));
         assert!(!archive_name_allowed(&format!("instances/{id}/../../accounts.json"), &ids));

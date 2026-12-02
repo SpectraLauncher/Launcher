@@ -112,6 +112,7 @@ pub(crate) fn scan_unresolved(id: &str, items: &[InstalledItem]) -> (Vec<Unresol
                 continue;
             }
             let raw = e.file_name().to_string_lossy().into_owned();
+            if super::cosmetics_managed::is_private_path(&format!("{sub}/{raw}")) { continue; }
             let base = raw.strip_suffix(".disabled").unwrap_or(&raw);
             if known.contains(base) {
                 continue;
@@ -247,6 +248,7 @@ fn overrides_bytes(game_dir: &std::path::Path, handled: &HashSet<String>) -> u64
         for e in entries.flatten() {
             let name = e.file_name().to_string_lossy().into_owned();
             let child = if rel.is_empty() { name.clone() } else { format!("{rel}/{name}") };
+            if super::cosmetics_managed::is_private_path(&child) { continue; }
             match e.file_type() {
                 Ok(t) if t.is_dir() => walk(&e.path(), &child, handled, total),
                 Ok(_) if !handled.contains(&child) => {
@@ -473,6 +475,7 @@ pub async fn import_share(app: AppHandle, code: String) -> AppResult<ShareImport
             continue;
         }
         let Some(rel) = entry.name().strip_prefix("overrides/").map(str::to_string) else { continue };
+        if super::cosmetics_managed::is_private_path(&rel) { continue; }
         let dest = import::join_safe(&game_dir, &rel)?;
         if let Some(parent) = dest.parent() {
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
@@ -722,6 +725,7 @@ pub async fn sync_share(app: AppHandle, id: String, code: String) -> AppResult<S
             continue;
         }
         let Some(rel) = entry.name().strip_prefix("overrides/").map(str::to_string) else { continue };
+        if super::cosmetics_managed::is_private_path(&rel) { continue; }
         if KEEP_ON_SYNC.iter().any(|k| rel.eq_ignore_ascii_case(k)) {
             continue;
         }

@@ -742,21 +742,24 @@
     "cosmetics": {
       "title": "Spectra cosmetics",
       "beta": "Beta",
-      "desc": "They appear in Fabric 1.21 and 1.21.1, where the launcher adds its mod by itself when you wear something. For now only you can see them.",
+      "desc": "Cosmetics work in supported Fabric, Quilt, Forge, NeoForge and Vanilla instances. Other Spectra players can see your outfit and Spectra badge when connected to the cosmetics service. Synchronization uses your Microsoft/Minecraft account.",
       "worksIn": "Works in: {names}",
-      "noInstances": "You have no Fabric 1.21 or 1.21.1 instance, so for now they only show here.",
+      "noInstances": "You have no instance that supports cosmetics yet, so for now they only show here.",
       "none": "None",
       "slots": {
         "head": "Head",
         "back": "Back",
         "tail": "Tail",
-        "companion": "Companion"
+        "companion": "Companion",
+        "particles": "Particles"
       },
       "items": {
         "crystal_crown": "Crystal crown",
         "moth_wings": "Moth wings",
         "fox_tail": "Fox tail",
-        "wisp": "Wisp"
+        "wisp": "Wisp",
+        "stardust_aura": "Stardust aura",
+        "stardust_trail": "Stardust trail"
       }
     },
     "capePreview": "Previewing: {name}. Not saved yet.",

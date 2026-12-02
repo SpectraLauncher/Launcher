@@ -1548,7 +1548,7 @@ pub async fn match_local_mods(instance_id: String) -> AppResult<usize> {
         }
         let raw = entry.file_name().to_string_lossy().into_owned();
         let base = raw.strip_suffix(".disabled").unwrap_or(&raw).to_string();
-        if !base.ends_with(".jar") || known.contains(&base) {
+        if !base.ends_with(".jar") || known.contains(&base) || super::cosmetics_managed::is_mod(&base) {
             continue;
         }
         if let Ok(bytes) = std::fs::read(&path) {
@@ -1655,6 +1655,7 @@ fn extract_overrides(
             .strip_prefix("overrides/")
             .or_else(|| name.strip_prefix("client-overrides/"));
         let Some(rel) = rel else { continue };
+        if super::cosmetics_managed::is_private_path(rel) { continue; }
 
         let dest = join_safe(game_dir, rel)?;
         if let Some(parent) = dest.parent() {

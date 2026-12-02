@@ -741,21 +741,24 @@
     "cosmetics": {
       "title": "Spectra 装饰",
       "beta": "测试版",
-      "desc": "在 Fabric 1.21 和 1.21.1 中显示。佩戴后启动器会自动加入其模组。目前只有你能看到。",
+      "desc": "装饰支持兼容的 Fabric、Quilt、Forge、NeoForge 和原版实例。连接装饰服务后，其他 Spectra 玩家可以看到你的装扮和 Spectra 标志。同步使用 Microsoft/Minecraft 账户。",
       "worksIn": "可用于：{names}",
-      "noInstances": "你没有 Fabric 1.21 或 1.21.1 实例，目前只能在这里看到。",
+      "noInstances": "你还没有支持装饰的实例，目前只能在这里看到。",
       "none": "无",
       "slots": {
         "head": "头部",
         "back": "背部",
         "tail": "尾巴",
-        "companion": "伙伴"
+        "companion": "伙伴",
+        "particles": "粒子"
       },
       "items": {
         "crystal_crown": "水晶王冠",
         "moth_wings": "飞蛾之翼",
         "fox_tail": "狐狸尾巴",
-        "wisp": "鬼火"
+        "wisp": "鬼火",
+        "stardust_aura": "星尘光环",
+        "stardust_trail": "星尘轨迹"
       }
     },
     "capePreview": "预览：{name}，尚未保存。",
