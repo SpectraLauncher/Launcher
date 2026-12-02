@@ -19,11 +19,11 @@ try {
     const source = readFileSync(new URL(`../app/utils/${name}.ts`, import.meta.url), 'utf8')
     const javascript = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText
       .replaceAll("'three'", JSON.stringify(threeUrl))
-      .replaceAll(/'\.\/(molang|particlePreview|cosmeticLook)'/g,(_, dependency) => `'./${dependency}.mjs'`)
+      .replaceAll(/'\.\/(molang|particlePreview|cosmeticLook|bedrock)'/g, (_, dependency) => `'./${dependency}.mjs'`)
     writeFileSync(join(temporary, `${name}.mjs`), javascript)
   }
   globalThis.fetch = async path => {
-    assert.match(path, /^\/cosmetics\/(wisp|stardust_aura|stardust_trail)\/(geometry|animations|particle).json$/)
+    assert.match(path, /^\/cosmetics\/(wisp|stardust_aura|stardust_trail)\/(geometry|animations|particle|channels).json$/)
     try { return new Response(readFileSync(new URL(`../public${path}`, import.meta.url), 'utf8')) }
     catch (error) { if (error.code === 'ENOENT') return new Response('', { status: 404 }); throw error }
   }

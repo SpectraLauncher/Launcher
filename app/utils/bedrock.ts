@@ -27,11 +27,16 @@ export interface BedrockBone {
   parent: string | null
   pivot: Vec3
   rotation: Vec3
+  /** The color channel that tints it (from the nearest `color_<n>` bone), or null. */
+  channel: number | null
   /** Four corners per face. */
   positions: number[]
   uvs: number[]
   normals: number[]
 }
+
+/** `color_0`, `color_1_wing` … name a tint channel; everything inside it takes that color. */
+export const channelOf = (name: string) => { const match = /^color_(\d)(?:_|$)/.exec(name); return match ? Number(match[1]) : null }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const rad = (d: number) => d * Math.PI / 180
@@ -120,6 +125,16 @@ function addCube(bone: BedrockBone, o: any, boneMirror: boolean, tw: number, th:
 export function parseGeometry(file: any, grow = 0): BedrockBone[] {
   const geometry = file['minecraft:geometry'][0]
   const { texture_width: tw, texture_height: th } = geometry.description
+  const parents = new Map<string, string>((geometry.bones as any[]).filter(o => o.parent).map(o => [o.name, o.parent]))
+  const channel = (name: string) => {
+    const seen = new Set<string>()
+    for (let at: string | undefined = name; at && !seen.has(at); at = parents.get(at)) {
+      seen.add(at)
+      const found = channelOf(at)
+      if (found !== null) return found
+    }
+    return null
+  }
   return (geometry.bones as any[])
     // Something to model around, not part of the cosmetic.
     .filter(o => !o.name.startsWith('ref_'))
@@ -131,11 +146,48 @@ export function parseGeometry(file: any, grow = 0): BedrockBone[] {
         parent: o.parent ?? null,
         pivot: [pivot[0], 24 - pivot[1], pivot[2]],
         rotation: vec(o, 'rotation').map(rad) as Vec3,
+        channel: channel(o.name),
         positions: [], uvs: [], normals: [],
       }
       for (const cube of o.cubes ?? []) addCube(bone, cube, !!o.mirror, tw, th, grow)
       return bone
     })
+}
+
+/** Marks a texel used by an untinted face. */
+export const UNTINTED = -2
+/**
+ * Which channel each texel belongs to: -1 unused, UNTINTED, or a channel number.
+ * A texel claimed by two different owners is reported in `shared`, because baking
+ * a tint into it would also color the other part.
+ */
+export function channelMap(bones: BedrockBone[], width: number, height: number) {
+  const map = new Int8Array(width * height).fill(-1)
+  let shared = 0
+  for (const bone of bones) {
+    const owner = bone.channel ?? UNTINTED
+    for (let q = 0; q < bone.uvs.length; q += 8) {
+      const us = [0, 2, 4, 6].map(k => bone.uvs[q + k]! * width), vs = [1, 3, 5, 7].map(k => bone.uvs[q + k]! * height)
+      const x0 = Math.max(0, Math.floor(Math.min(...us) + 1e-6)), x1 = Math.min(width, Math.ceil(Math.max(...us) - 1e-6))
+      const y0 = Math.max(0, Math.floor(Math.min(...vs) + 1e-6)), y1 = Math.min(height, Math.ceil(Math.max(...vs) - 1e-6))
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+        const i = y * width + x, before = map[i]!
+        if (before !== -1 && before !== owner && (before >= 0 || owner >= 0)) shared++
+        if (before === -1 || owner >= 0) map[i] = owner
+      }
+    }
+  }
+  return { map, shared }
+}
+
+/** Multiplies the texels of each channel by its color (RGBA bytes, in place); white takes the color exactly. */
+export function bakeTints(data: Uint8ClampedArray | Uint8Array, map: Int8Array, tints: (string | undefined)[]) {
+  const rgb = tints.map(hex => hex ? [1, 3, 5].map(i => Number.parseInt(hex.slice(i, i + 2), 16)) : null)
+  for (let i = 0; i < map.length; i++) {
+    const color = map[i]! >= 0 ? rgb[map[i]!] : null
+    if (!color) continue
+    for (let c = 0; c < 3; c++) data[i * 4 + c] = Math.round(data[i * 4 + c]! * color[c]! / 255)
+  }
 }
 
 interface Frame { time: number, pre: MolangExpr[], post: MolangExpr[], smooth: boolean }

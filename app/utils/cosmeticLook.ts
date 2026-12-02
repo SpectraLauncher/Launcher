@@ -5,6 +5,8 @@
  */
 export interface CosmeticLook {
   colors?: { layer: 'base' | 'glow' | 'particles', from: string, to: string }[]
+  /** Colors of the color_<n> channels, in channel order. */
+  tints?: string[]
   hide?: string[]
   glow?: false
   outline?: string

@@ -1,8 +1,9 @@
 import type { Group, Object3D, Texture } from 'three'
 import { loadParticlePreview, wearParticlePreview } from './particlePreview'
 import { cosmeticShift, type CosmeticLook } from './cosmeticLook'
+import { bakeTints, channelMap } from './bedrock'
 
-export const COSMETICS_VERSION = '0.6.0'
+export const COSMETICS_VERSION = '0.6.1'
 
 export const COSMETICS = [
   { id: 'crystal_crown', slot: 'head' },
@@ -29,7 +30,7 @@ export interface WornCosmetic {
 /** Pixels each cube grows by to make its outline, as in the game. */
 const OUTLINE_WIDTH = 0.2
 
-interface Files { geometry: unknown, idle: BedrockAnimation | null, texture: Texture | null, emissive: Texture | null, particles: Awaited<ReturnType<typeof loadParticlePreview>> | null }
+interface Files { geometry: unknown, channels: string[] | null, idle: BedrockAnimation | null, texture: Texture | null, emissive: Texture | null, particles: Awaited<ReturnType<typeof loadParticlePreview>> | null }
 const files = new Map<CosmeticId, Promise<Files>>()
 
 function load(id: CosmeticId): Promise<Files> {
@@ -49,13 +50,16 @@ function load(id: CosmeticId): Promise<Files> {
       return texture
     }
     const particleOnly = COSMETICS.find(c => c.id === id)?.slot === 'particles'
-    const [geometry, animations, particles] = await Promise.all([
+    const [geometry, animations, particles, channels] = await Promise.all([
       particleOnly ? null : json('geometry.json'),
       particleOnly ? null : json('animations.json'),
       loadParticlePreview(id),
+      particleOnly ? null : json('channels.json').catch(() => null),
     ])
     return {
       geometry,
+      // Defaults of the color_<n> channels; the bundled six have none.
+      channels: Array.isArray(channels) ? channels.map((channel: { default?: string }) => channel.default ?? '#ffffff') : null,
       idle: animations ? parseAnimation(animations, 'idle') : null,
       texture: geometry ? await picture('texture.png') : null,
       emissive: geometry ? await picture('emissive.png').catch(() => null) : null,
@@ -82,9 +86,12 @@ function pixels(image: unknown) {
   return { canvas, context, data: context.getImageData(0, 0, canvas.width, canvas.height) }
 }
 
-/** Copies of the textures with the base and glow layers moved; the emissive mask decides which is which. */
-async function recolor(texture: Texture | null, emissive: Texture | null, base: Shift, glow: Shift) {
-  if (!texture || (!base && !glow)) return null
+/**
+ * Copies of the textures with the base and glow layers moved (the emissive mask decides
+ * which is which) and every color_<n> channel's texels multiplied by its color.
+ */
+async function recolor(texture: Texture | null, emissive: Texture | null, base: Shift, glow: Shift, tints: { bones: BedrockBone[], colors: string[] } | null) {
+  if (!texture || (!base && !glow && !tints)) return null
   const color = pixels(texture.image)
   if (!color) return null
   const three = await import('three')
@@ -101,11 +108,11 @@ async function recolor(texture: Texture | null, emissive: Texture | null, base: 
     }
   }
   apply(color.data.data, i => mask && mask[i + 3]! >= 128 ? glow : base)
+  if (tints) bakeTints(color.data.data, channelMap(tints.bones, color.canvas.width, color.canvas.height).map, tints.colors)
   color.context.putImageData(color.data, 0, 0)
-  if (light && glow) {
-    apply(light.data.data, () => glow)
-    light.context.putImageData(light.data, 0, 0)
-  }
+  if (light && glow) apply(light.data.data, () => glow)
+  if (light && tints) bakeTints(light.data.data, channelMap(tints.bones, light.canvas.width, light.canvas.height).map, tints.colors)
+  if (light && (glow || tints)) light.context.putImageData(light.data, 0, 0)
   const wrap = (canvas: HTMLCanvasElement) => {
     const result = new three.CanvasTexture(canvas)
     result.magFilter = result.minFilter = three.NearestFilter
@@ -113,17 +120,18 @@ async function recolor(texture: Texture | null, emissive: Texture | null, base: 
     result.flipY = false
     return result
   }
-  return { texture: wrap(color.canvas), emissive: light && glow ? wrap(light.canvas) : null }
+  return { texture: wrap(color.canvas), emissive: light && (glow || tints) ? wrap(light.canvas) : null }
 }
 
 /** Puts a cosmetic on a skinview3d player, hung on the parts the game hangs it on, in the look the website wardrobe chose. */
 export async function wearCosmetic(id: CosmeticId, skin: SkinParts, look?: CosmeticLook): Promise<WornCosmetic> {
   const three = await import('three')
-  const { geometry, idle, texture, emissive, particles } = await load(id)
+  const { geometry, channels, idle, texture, emissive, particles } = await load(id)
   const bones = geometry ? parseGeometry(geometry) : []
   const hulls = geometry && look?.outline ? parseGeometry(geometry, OUTLINE_WIDTH) : []
   const effect = particles ? await wearParticlePreview(particles, skin, cosmeticShift(look, 'particles')) : null
-  const painted = await recolor(texture, emissive, cosmeticShift(look, 'base'), cosmeticShift(look, 'glow'))
+  const tints = channels?.length ? { bones, colors: channels.map((fallback, i) => look?.tints?.[i] ?? fallback) } : null
+  const painted = await recolor(texture, emissive, cosmeticShift(look, 'base'), cosmeticShift(look, 'glow'), tints)
   const hidden = new Set(look?.hide ?? [])
 
   const solid = new three.MeshStandardMaterial({ map: painted?.texture ?? texture, side: three.DoubleSide, alphaTest: 0.1 })
