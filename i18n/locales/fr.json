@@ -814,6 +814,7 @@
         "stardust_aura": "Aura étoilée",
         "stardust_trail": "Traînée étoilée"
       },
+      "buy": "Acheter sur le site Spectra pour {price}",
       "signedOut": "Connecte-toi à Spectra pour choisir des décorations. Ta tenue est enregistrée sur ton compte et apparaît dans chaque jeu.",
       "signIn": "Se connecter",
       "unavailable": "Les décorations ne sont pas encore disponibles pour ton compte.",

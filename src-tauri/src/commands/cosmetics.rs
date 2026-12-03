@@ -45,6 +45,18 @@ struct Cache {
     revision: u64,
     #[serde(default)]
     looks: Value,
+    /// Paid decorations the account bought; the website sells them.
+    #[serde(default)]
+    owned: Vec<String>,
+}
+
+impl Cache {
+    /// Free decorations, or paid ones the account owns. One the catalog no longer
+    /// lists is left to the game, which wears only what the website serves.
+    fn wearable(&self, id: &str) -> bool {
+        let price = self.items.iter().find(|item| item["id"] == json!(id)).and_then(|item| item["priceMinor"].as_u64()).unwrap_or(0);
+        price == 0 || self.owned.iter().any(|owned| owned == id)
+    }
 }
 
 fn cache_file() -> PathBuf {
@@ -80,12 +92,19 @@ fn valid_hash(hash: &str) -> bool {
     hash.len() == 128 && hash.bytes().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// Ids only, never paths, each once, at most as many as the mod takes.
-fn clean(ids: &Value) -> Vec<String> {
+/// Ids only, never paths, each once.
+fn clean_list(ids: &Value) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for id in ids.as_array().into_iter().flatten().filter_map(Value::as_str) {
-        if valid_id(id) && !out.iter().any(|known| known == id) && out.len() < 16 { out.push(id.to_string()); }
+        if valid_id(id) && !out.iter().any(|known| known == id) { out.push(id.to_string()); }
     }
+    out
+}
+
+/// A wear list: at most as many as the mod takes.
+fn clean(ids: &Value) -> Vec<String> {
+    let mut out = clean_list(ids);
+    out.truncate(16);
     out
 }
 
@@ -158,13 +177,14 @@ fn config_with(existing: Option<&str>, cache: &Cache, own: impl Fn(&str) -> bool
         if let Some(look) = config["looks"].get(id) { looks.insert(id.clone(), look.clone()); }
     }
     let mut models = serde_json::Map::new();
-    for id in &cache.wear {
+    let wear: Vec<&String> = cache.wear.iter().filter(|id| cache.wearable(id)).collect();
+    for id in wear.iter().copied() {
         if let Some(look) = cache.looks.get(id).filter(|look| look.is_object()) { looks.insert(id.clone(), look.clone()); }
         if let Some(hash) = cache.items.iter().find(|item| item["id"] == json!(id)).and_then(hash_of) {
             models.insert(id.clone(), json!(hash));
         }
     }
-    config["wear"] = json!(cache.wear.iter().chain(&kept).collect::<Vec<_>>());
+    config["wear"] = json!(wear.into_iter().chain(&kept).collect::<Vec<_>>());
     config["models"] = Value::Object(models);
     config["looks"] = Value::Object(looks);
     serde_json::to_string_pretty(&config).unwrap_or_default()
@@ -333,6 +353,7 @@ pub struct CosmeticsState {
     pub wear: Vec<String>,
     pub revision: u64,
     pub looks: Value,
+    pub owned: Vec<String>,
     /// The instances that show them.
     pub instances: Vec<WorksIn>,
 }
@@ -345,6 +366,7 @@ async fn state(cache: Cache, signed_in: bool, available: bool, offline: bool) ->
         signed_in, available, offline,
         items: cache.items, wear: cache.wear, revision: cache.revision,
         looks: if cache.looks.is_object() { cache.looks } else { json!({}) },
+        owned: cache.owned,
         instances: instances.into_iter().map(|i| WorksIn { id: i.id, name: i.name }).collect(),
     })
 }
@@ -381,6 +403,7 @@ async fn sync() -> AppResult<Cache> {
         wear: clean(&wardrobe["wear"]),
         revision: wardrobe["revision"].as_u64().unwrap_or(0),
         looks,
+        owned: clean_list(&wardrobe["owned"]),
     };
     let kept = cache.clone();
     crate::blocking(move || keep(&kept)).await?;
@@ -591,7 +614,23 @@ mod tests {
             wear: ids(wear),
             revision: 4,
             looks: json!({"Hx7Lk2Qa": {"height": 1}, "wisp": {"mirror": true}, "fox_tail": {"hue": 10}}),
+            owned: vec![],
         }
+    }
+
+    #[test]
+    fn a_paid_decoration_reaches_the_game_only_once_bought() {
+        let mut cache = outfit(&["wisp", "Hx7Lk2Qa"]);
+        cache.items[1]["priceMinor"] = json!(299);
+        let config: Value = serde_json::from_str(&config_with(None, &cache, |_| false)).unwrap();
+        assert_eq!(config["wear"], json!(["wisp"]));
+        assert!(config["models"].get("Hx7Lk2Qa").is_none());
+        assert!(config["looks"].get("Hx7Lk2Qa").is_none());
+        cache.owned = ids(&["Hx7Lk2Qa"]);
+        let config: Value = serde_json::from_str(&config_with(None, &cache, |_| false)).unwrap();
+        assert_eq!(config["wear"], json!(["wisp", "Hx7Lk2Qa"]));
+        assert_eq!(config["models"]["Hx7Lk2Qa"], json!(hash('b')));
+        assert_eq!(clean_list(&json!((0..40).map(|i| format!("id{i}")).collect::<Vec<_>>())).len(), 40);
     }
 
     #[test]

@@ -814,6 +814,7 @@
         "stardust_aura": "Aura estelar",
         "stardust_trail": "Rastro estelar"
       },
+      "buy": "Comprar en el sitio de Spectra por {price}",
       "signedOut": "Inicia sesión en Spectra para elegir decoraciones. Tu atuendo se guarda en tu cuenta y aparece en todos los juegos.",
       "signIn": "Iniciar sesión",
       "unavailable": "Las decoraciones aún no están disponibles para tu cuenta.",

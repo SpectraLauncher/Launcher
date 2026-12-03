@@ -814,6 +814,7 @@
         "stardust_aura": "Gwiezdna aura",
         "stardust_trail": "Gwiezdny ślad"
       },
+      "buy": "Kup na stronie Spectra za {price}",
       "signedOut": "Zaloguj się do Spectra, aby wybierać dekoracje. Strój zapisuje się na koncie i działa w każdej grze.",
       "signIn": "Zaloguj się",
       "unavailable": "Dekoracje nie są jeszcze dostępne dla Twojego konta.",

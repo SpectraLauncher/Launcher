@@ -813,6 +813,7 @@
         "stardust_aura": "星尘光环",
         "stardust_trail": "星尘轨迹"
       },
+      "buy": "在 Spectra 网站上以 {price} 购买",
       "signedOut": "登录 Spectra 以选择装饰。你的装扮保存在账户中，并在每个游戏中显示。",
       "signIn": "登录",
       "unavailable": "你的账户暂时还不能使用装饰。",

@@ -814,6 +814,7 @@
         "stardust_aura": "Sternenstaub-Aura",
         "stardust_trail": "Sternenstaub-Spur"
       },
+      "buy": "Auf der Spectra-Website für {price} kaufen",
       "signedOut": "Melde dich bei Spectra an, um Dekorationen auszuwählen. Dein Outfit wird in deinem Konto gespeichert und erscheint in jedem Spiel.",
       "signIn": "Anmelden",
       "unavailable": "Dekorationen sind für dein Konto noch nicht verfügbar.",

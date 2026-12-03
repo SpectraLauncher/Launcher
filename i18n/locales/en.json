@@ -814,6 +814,7 @@
         "stardust_aura": "Stardust aura",
         "stardust_trail": "Stardust trail"
       },
+      "buy": "Buy on the Spectra website for {price}",
       "signedOut": "Sign in to Spectra to choose decorations. Your outfit is saved in your account and shows in every game.",
       "signIn": "Sign in",
       "unavailable": "Decorations are not available for your account yet.",

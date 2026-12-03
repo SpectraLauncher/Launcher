@@ -48,14 +48,18 @@
             type="button"
             role="radio"
             :aria-checked="worn.includes(c.id)"
-            :disabled="locked"
+            :aria-description="forSale(c) ? $t('skins.cosmetics.buy', { price: price(c) }) : undefined"
+            :disabled="locked && !forSale(c)"
             :class="[CARD, worn.includes(c.id) ? CARD_ON : CARD_OFF]"
-            @click="wear(slot, c.id)"
+            @click="forSale(c) ? emit('buy', c) : wear(slot, c.id)"
           >
             <img v-if="pictures[c.id]" :src="pictures[c.id]" alt="" class="aspect-square w-full object-contain" draggable="false">
             <span v-else class="aspect-square w-full rounded-lg" :class="{ 'animate-pulse bg-elevated': pictures[c.id] === undefined }" />
             <span class="w-full truncate text-[13px] font-medium text-highlighted" :title="c.title">{{ c.title }}</span>
-            <UIcon v-if="worn.includes(c.id)" name="i-lucide-circle-check" class="absolute top-2 right-2 size-4.5 text-primary" />
+            <UIcon v-if="worn.includes(c.id) && !forSale(c)" name="i-lucide-circle-check" class="absolute top-2 right-2 size-4.5 text-primary" />
+            <span v-if="forSale(c)" class="absolute top-2 right-2 flex items-center gap-1 rounded-md bg-elevated px-1.5 py-0.5 text-[11px] font-medium text-toned" :title="$t('skins.cosmetics.buy', { price: price(c) })">
+              <UIcon name="i-lucide-lock" class="size-3" />{{ price(c) }}
+            </span>
           </button>
         </div>
       </section>
@@ -67,6 +71,7 @@
 const props = defineProps<{
   items: WardrobeItem[]
   worn: string[]
+  owned: string[]
   instances: { id: string, name: string }[]
   skin: { skin: string, model: 'classic' | 'slim' } | null
   error: string
@@ -76,11 +81,15 @@ const props = defineProps<{
   offline: boolean
   saving: boolean
 }>()
-const emit = defineEmits<{ wear: [worn: string[], slot: CosmeticSlot], retry: [], signIn: [] }>()
+const emit = defineEmits<{ wear: [worn: string[], slot: CosmeticSlot], retry: [], signIn: [], buy: [item: WardrobeItem] }>()
 
 const CARD = 'relative flex flex-col items-center gap-2 rounded-xl border p-3 text-center transition-colors disabled:cursor-not-allowed'
 const CARD_ON = 'border-primary bg-primary/10'
 const CARD_OFF = 'border-default bg-muted enabled:hover:border-(--ui-border-accented) enabled:hover:bg-elevated'
+
+/** Paid and not bought: the card opens the website to buy it instead of wearing it. */
+const forSale = (item: WardrobeItem) => Boolean(item.priceMinor) && !props.owned.includes(item.id)
+const price = (item: WardrobeItem) => new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format((item.priceMinor ?? 0) / 100)
 
 /** Saving needs the website; offline the wardrobe only shows the last copy. */
 const locked = computed(() => props.offline || props.saving)

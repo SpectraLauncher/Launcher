@@ -27,6 +27,9 @@ export interface WardrobeItem {
   id: string
   title: string
   slot: CosmeticSlot
+  slug?: string
+  /** US cents; paid decorations are bought on the website. */
+  priceMinor?: number
   builtinId?: string
   assetUrl?: string
   cape?: { presets?: { id: string, label: string }[] }

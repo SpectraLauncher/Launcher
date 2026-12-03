@@ -195,6 +195,7 @@
               v-else
               :items="wardrobe.items"
               :worn="worn"
+              :owned="wardrobe.owned"
               :instances="cosmeticInstances"
               :loading="cosmeticsLoading"
               :signed-in="wardrobe.signedIn"
@@ -206,6 +207,7 @@
               @wear="wear"
               @retry="loadCosmetics"
               @sign-in="spectra.login()"
+              @buy="buyCosmetic"
             />
           </div>
         </div>
@@ -316,9 +318,10 @@ interface Wardrobe {
   wear: string[]
   revision: number
   looks: Record<string, CosmeticLook>
+  owned: string[]
   instances: { id: string, name: string }[]
 }
-const wardrobe = ref<Wardrobe>({ signedIn: false, available: false, offline: false, items: [], wear: [], revision: 0, looks: {}, instances: [] })
+const wardrobe = ref<Wardrobe>({ signedIn: false, available: false, offline: false, items: [], wear: [], revision: 0, looks: {}, owned: [], instances: [] })
 const worn = ref<string[]>([])
 const cosmeticInstances = computed(() => wardrobe.value.instances)
 const cosmeticsError = ref('')
@@ -351,6 +354,20 @@ async function loadCosmetics() {
   }
 }
 
+/** Bought in the browser: read the wardrobe again when the launcher gets focus back. */
+let buying = false
+function buyCosmetic(item: WardrobeItem) {
+  buying = true
+  void openExternal(`${SPECTRA_SITE}/decorations/${encodeURIComponent(item.slug ?? item.id)}`).catch(() => {})
+}
+function boughtMaybe() {
+  if (!buying) return
+  buying = false
+  loadCosmetics()
+}
+onMounted(() => window.addEventListener('focus', boughtMaybe))
+onBeforeUnmount(() => window.removeEventListener('focus', boughtMaybe))
+
 async function wear(next: string[], slot: CosmeticSlot) {
   const before = worn.value
   worn.value = next
@@ -374,7 +391,7 @@ async function wear(next: string[], slot: CosmeticSlot) {
 // Signed in, out, or into another account: never the previous account's wardrobe.
 watch(() => spectra.user.value?.id, (now, before) => {
   if (now === before) return
-  showWardrobe({ ...wardrobe.value, signedIn: false, items: [], wear: [], revision: 0, looks: {} })
+  showWardrobe({ ...wardrobe.value, signedIn: false, items: [], wear: [], revision: 0, looks: {}, owned: [] })
   loadCosmetics()
 })
 
