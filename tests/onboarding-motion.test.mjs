@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { Euler, Vector3 } from 'three'
 import { onboardingPose, WAVE_DURATION } from '../app/utils/onboardingMotion.ts'
 
 const channels = pose => [...pose.head, ...pose.body, ...pose.leftArm, ...pose.rightArm, pose.breath, pose.shift]
@@ -18,8 +19,18 @@ test('a finished wave rejoins the current idle, without restarting its clock or 
   before.forEach((value,i) => assert.ok(Math.abs(value-after[i]) < 0.001))
   assert.deepEqual(channels(onboardingPose(start,start)),channels(onboardingPose(start)))
 })
-test('the greeting moves the hand while idle stays restrained over a full minute', () => {
-  assert.ok(onboardingPose(0.7,0).rightArm[0] > 2)
+test('the hand rises and lowers in front of the player for slim and classic arms', () => {
+  // The actual skinview3d wrist centres relative to the shoulder. +Z is the face side.
+  for (const wristX of [-0.5, -1]) {
+    for (const time of [0.1, 0.2, 0.3, 1.5, 1.6]) {
+      const hand = new Vector3(wristX, -10, 0).applyEuler(new Euler(...onboardingPose(time, 0).rightArm))
+      assert.ok(hand.z > 1, `hand went behind the shoulder at ${time}s (wristX=${wristX}, z=${hand.z})`)
+    }
+    const raised = new Vector3(wristX, -10, 0).applyEuler(new Euler(...onboardingPose(0.7, 0).rightArm))
+    assert.ok(raised.y > 0, 'the raised hand should be above its shoulder')
+  }
+})
+test('idle stays restrained over a full minute', () => {
   for(let t=0;t<60;t+=0.1) {
     const pose=onboardingPose(t)
     assert.ok(channels(pose).every(Number.isFinite))

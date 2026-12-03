@@ -20,7 +20,8 @@ export function onboardingPose(seconds: number, waveAt: number | null = null) {
   const breath = loop([-0.25, 0, -0.3, -0.45], time)
   return {
     head: [radians(loop([0, -1.6, -2.2, 1.8], time)), radians(loop([0, -2.5, 0, 2.5], time) - lift * 4), -lift * 0.035] as Vec3,
-    rightArm: [radians(loop([-2, 0, 2, 0], time)) + lift * 2.95 + sway * 0.08, lift * 0.22, -radians(loop([3, 1.5, 4, 2], time)) - lift * 0.3 - sway * 0.22] as Vec3,
+    // skinview3d faces +Z: negative X raises the arm forward, positive X swings it behind the back.
+    rightArm: [radians(loop([-2, 0, 2, 0], time)) - lift * 2.95 - sway * 0.08, lift * 0.22, -radians(loop([3, 1.5, 4, 2], time)) - lift * 0.3 - sway * 0.22] as Vec3,
     leftArm: [radians(loop([1, -2, 0, 2], time)), 0, radians(loop([2, 4, 2.5, 1.5], time))] as Vec3,
     body: [0, 0, lift * 0.025] as Vec3,
     breath,
