@@ -98,6 +98,10 @@ mod tests {
         assert!(endpoint.starts_with("http://127.0.0.1:"));
         let mc = std::env::var("SPECTRA_WARDROBE_MC").unwrap_or_else(|_| "1.21.1".into());
         let flavor = std::env::var("SPECTRA_WARDROBE_LOADER").unwrap_or_else(|_| "neoforge".into());
+        // Host and guest outfits of each phase, as the wardrobe API fixture changes them.
+        let expect = std::env::var("SPECTRA_WARDROBE_EXPECT").unwrap_or_else(|_| "crystal_crown|moth_wings|wisp|fox_tail|wisp|".into());
+        let outfits: Vec<Value> = expect.split('|').map(|id| if id.is_empty() { json!([]) } else { json!([id]) }).collect();
+        assert_eq!(outfits.len(), 6, "SPECTRA_WARDROBE_EXPECT names host|guest for three phases");
         let repository = PathBuf::from(env!("CARGO_MANIFEST_DIR")).parent().unwrap().parent().unwrap().join("Spectra-Cosmetics");
         let module = repository.join(format!("{flavor}-{mc}/build"));
         let (artifact, jar) = if flavor == "fabric" {
@@ -143,7 +147,7 @@ mod tests {
                 .loader(loader)
                 .custom_java_args(vec!["-Dspectra.cosmetics.selftest=true".into(), "-Dspectra.cosmetics.selftest.multiplayer=true".into(), "-Dspectra.cosmetics.launcher=true".into(),
                     format!("-Dspectra.cosmetics.selftest.role={role}"), format!("-Dspectra.cosmetics.selftest.port={port}"),
-                    format!("-Dspectra.cosmetics.selftest.nonce={nonce}")]).build();
+                    format!("-Dspectra.cosmetics.selftest.nonce={nonce}"), format!("-Dspectra.cosmetics.selftest.expect={expect}")]).build();
             install(&config, Some(&emitter)).await.unwrap();
             proofs.push((game.clone(), nonce, username, role));
             configurations.push((role, game, config, emitter));
@@ -184,11 +188,10 @@ mod tests {
             assert_eq!(proof["firstPerson"], true);
             assert!(proof["nameBadges"].as_u64().unwrap() > 0);
             let players = proof["observed"].as_array().unwrap();
-            let host_wear = if phase == 0 { json!(["crystal_crown"]) } else { json!(["wisp"]) };
-            let guest_wear = if phase == 0 { json!(["moth_wings"]) } else if phase == 1 { json!(["fox_tail"]) } else { json!([]) };
+            let (host_wear, guest_wear) = (&outfits[phase * 2], &outfits[phase * 2 + 1]);
             assert!(players.iter().all(|p| p["badge"] == true));
-            assert!(players.iter().any(|p| p["name"] == "SpectraHost" && p["visibleCosmetics"] == host_wear));
-            assert!(players.iter().any(|p| p["name"] == "SpectraGuest" && p["visibleCosmetics"] == guest_wear));
+            assert!(players.iter().any(|p| p["name"] == "SpectraHost" && p["visibleCosmetics"] == *host_wear));
+            assert!(players.iter().any(|p| p["name"] == "SpectraGuest" && p["visibleCosmetics"] == *guest_wear));
             println!("MULTIPLAYER_SYNCHRONIZED {role} {proof}");
           }
         }
