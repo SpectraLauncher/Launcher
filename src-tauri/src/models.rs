@@ -56,6 +56,8 @@ pub struct Instance {
     pub mc_version: String,
     #[serde(default)]
     pub loader: Loader,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cosmetics_enabled: Option<bool>,
     #[serde(default)]
     pub memory_mb: Option<u32>,
     #[serde(default)]
@@ -145,6 +147,8 @@ pub struct AccountsFile {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Settings {
+    #[serde(default = "default_true")]
+    pub cosmetics_enabled: bool,
     #[serde(default = "default_memory")]
     pub default_memory_mb: u32,
     #[serde(default)]
@@ -240,6 +244,7 @@ fn default_theme() -> String {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            cosmetics_enabled: true,
             default_memory_mb: default_memory(),
             last_instance_id: None,
             theme: default_theme(),

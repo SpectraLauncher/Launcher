@@ -279,12 +279,58 @@
     "javaFound": "{n} instalación(es) de Java encontrada(s)",
     "ram": "Memoria predeterminada",
     "privacyTitle": "Privacidad y datos",
-    "privacyText": "Elige qué datos puede recopilar Spectra. Puedes cambiarlo en cualquier momento en Ajustes → Privacidad.",
+    "privacyText": "Elige las funciones de actividad y diagnóstico. Podrás cambiarlas después en Ajustes.",
     "doneTitle": "¡Todo listo!",
     "doneText": "Crea o importa una instancia y empieza a jugar.",
     "skip": "Omitir",
     "next": "Siguiente",
-    "start": "Empezar"
+    "start": "Empezar",
+    "progress": "Pasos de configuración",
+    "stepCount": "Paso {current} de {total}",
+    "imageAlt": "Luz del sol en un bosque de secuoyas de Minecraft",
+    "accountLater": "Puedes continuar sin una cuenta y añadirla después en Ajustes.",
+    "accountLaterShort": "Añadir cuenta después",
+    "javaAuto": "La versión adecuada de Java se descargará automáticamente cuando sea necesaria.",
+    "enabled": "Activadas",
+    "disabled": "Desactivadas",
+    "retry": "Reintentar",
+    "openLauncher": "Abrir launcher",
+    "steps": {
+      "welcome": "Bienvenida",
+      "account": "Cuenta",
+      "appearance": "Apariencia",
+      "minecraft": "Minecraft",
+      "privacy": "Privacidad",
+      "ready": "Listo",
+      "decorations": "Decoraciones"
+    },
+    "highlights": {
+      "instancesTitle": "Un lugar para cada mundo",
+      "instancesText": "Separa partidas vanilla, mundos con mods y modpacks en distintas instancias.",
+      "choiceTitle": "Tu configuración, tu elección",
+      "choiceText": "Elige tu cuenta, apariencia y funciones opcionales. Puedes cambiarlas cuando quieras."
+    },
+    "decorationsTitle": "Un poco más tú",
+    "decorationsText": "Los últimos detalles: alas de dragón, un brazo encantado y la capa Spectra con un efecto de fuego.",
+    "decorationsChoice": "Activar decoraciones en las instancias compatibles. Después podrás desactivarlas para cada instancia.",
+    "greeting": "¡Hola, {name}!",
+    "characterLoading": "Cargando tu personaje…",
+    "characterUnavailable": "No se pudo cargar el personaje.",
+    "defaultCharacter": "Se muestra una skin predeterminada. Tu skin no está disponible ahora.",
+    "decorationUnavailable": "No se pudo cargar esta decoración. Prueba otra.",
+    "decorationPreview": "Vista previa de decoraciones",
+    "previousDecoration": "Decoración anterior",
+    "nextDecoration": "Decoración siguiente",
+    "pausePreview": "Pausar vista previa",
+    "playPreview": "Reproducir vista previa",
+    "previewOnly": "Solo es una vista previa: tu conjunto no cambia. Elige tus decoraciones en Skins.",
+    "accountReadyTitle": "Ya estás dentro",
+    "waveAgain": "Saludar otra vez",
+    "accountReadyText": "Tu cuenta está lista. Un último paso: dale tu estilo al personaje con decoraciones de Spectra.",
+    "accountReadyDescription": "Sesión iniciada. Tu próximo mundo te espera.",
+    "useDecorations": "Usar decoraciones",
+    "dragCharacter": "Arrastra para girar",
+    "rotateHint": "Arrastra para girar. Con el foco, usa también las flechas izquierda y derecha."
   },
   "conflicts": {
     "title": "{n} posible(s) conflicto(s)",
@@ -526,7 +572,9 @@
       "envKey": "Nombre de la variable",
       "envValue": "Valor",
       "wrapperDesc": "Programa con el que se inicia el juego.",
-      "autoPoints": "Puntos de restauración antes de actualizar"
+      "autoPoints": "Puntos de restauración antes de actualizar",
+      "cosmeticsTitle": "Decoraciones de Spectra",
+      "cosmeticsDesc": "Usar decoraciones de Spectra en las instancias compatibles. Desactiva esta opción para quitarlas de todas; se conservan las preferencias de cada instancia. Se aplica al iniciar el juego de nuevo."
     },
     "developer": {
       "debugLog": "Registro detallado",
@@ -818,7 +866,10 @@
     "requiredJava": "Minecraft {version} requiere Java {major}. El launcher lo selecciona automáticamente.",
     "javaDetected": "Detectado en tu sistema: {label}",
     "javaWillDownload": "No se detectó un Java compatible; el launcher lo descargará.",
-    "icon": "Icono"
+    "icon": "Icono",
+    "cosmeticsTitle": "Decoraciones de Spectra",
+    "cosmeticsDesc": "Usar decoraciones cuando esta versión de Minecraft y su cargador sean compatibles. El cambio se aplica la próxima vez que inicies esta instancia.",
+    "cosmeticsGlobalOff": "Las decoraciones están desactivadas en Ajustes → Minecraft. Se conserva la elección de esta instancia para cuando vuelvan a activarse."
   },
   "iconEditor": {
     "title": "Editor de iconos",

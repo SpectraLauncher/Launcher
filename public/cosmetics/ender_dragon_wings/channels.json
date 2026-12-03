@@ -1,0 +1,14 @@
+[
+  {
+    "label": "Bones",
+    "default": "#282234"
+  },
+  {
+    "label": "Membranes",
+    "default": "#9b48e5"
+  },
+  {
+    "label": "Claws",
+    "default": "#eee1ff"
+  }
+]

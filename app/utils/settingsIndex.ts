@@ -69,6 +69,7 @@ export const SETTINGS = {
   addon_list: { section: 'addons', icon: 'i-lucide-puzzle', title: 'addons.installed' },
 
   default_fullscreen: { section: 'minecraft', icon: 'i-lucide-expand', title: 'instSettings.fullscreen', desc: 'instSettings.fullscreenDesc' },
+  cosmetics_enabled: { section: 'minecraft', icon: 'i-lucide-sparkles', title: 'settings.game.cosmeticsTitle', desc: 'settings.game.cosmeticsDesc' },
   resolution: { section: 'minecraft', icon: 'i-lucide-app-window', title: 'settings.game.resolution', desc: 'settings.game.resolutionDesc' },
   default_memory_mb: { section: 'minecraft', icon: 'i-lucide-memory-stick', title: 'settings.defaults.memory', desc: 'settings.defaults.memoryDesc' },
   default_java_args: { section: 'minecraft', icon: 'i-lucide-terminal', title: 'instSettings.customJavaArgs', desc: 'settings.game.argsHint' },

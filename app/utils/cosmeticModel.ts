@@ -15,6 +15,9 @@ export const COSMETICS = [
 ] as const
 
 export type CosmeticId = typeof COSMETICS[number]['id']
+// Bundled onboarding samples; these do not add items to the player's wardrobe.
+export const ONBOARDING_COSMETICS = ['ender_dragon_wings', 'enchanted_arm', 'fire_cloak_overlay'] as const
+export type PreviewCosmeticId = CosmeticId | typeof ONBOARDING_COSMETICS[number]
 export type CosmeticSlot = typeof COSMETICS[number]['slot']
 export const COSMETIC_SLOTS: CosmeticSlot[] = ['particles', 'head', 'back', 'tail', 'companion']
 
@@ -31,10 +34,11 @@ export interface WornCosmetic {
 const OUTLINE_WIDTH = 0.2
 
 interface Files { geometry: unknown, channels: string[] | null, idle: BedrockAnimation | null, texture: Texture | null, emissive: Texture | null, particles: Awaited<ReturnType<typeof loadParticlePreview>> | null }
-const files = new Map<CosmeticId, Promise<Files>>()
+const files = new Map<string, Promise<Files>>()
 
-function load(id: CosmeticId): Promise<Files> {
-  const known = files.get(id)
+function load(id: PreviewCosmeticId, classic = false): Promise<Files> {
+  const key = `${id}:${classic ? 'classic' : 'slim'}`
+  const known = files.get(key)
   if (known) return known
   const loading = (async () => {
     const three = await import('three')
@@ -51,9 +55,9 @@ function load(id: CosmeticId): Promise<Files> {
     }
     const particleOnly = COSMETICS.find(c => c.id === id)?.slot === 'particles'
     const [geometry, animations, particles, channels] = await Promise.all([
-      particleOnly ? null : json('geometry.json'),
+      particleOnly ? null : json(classic ? 'classic.geometry.json' : 'geometry.json'),
       particleOnly ? null : json('animations.json'),
-      loadParticlePreview(id),
+      ONBOARDING_COSMETICS.some(sample => sample === id) ? null : loadParticlePreview(id as CosmeticId),
       particleOnly ? null : json('channels.json').catch(() => null),
     ])
     return {
@@ -66,9 +70,9 @@ function load(id: CosmeticId): Promise<Files> {
       particles,
     }
   })()
-  files.set(id, loading)
+  files.set(key, loading)
   // Tried again the next time it is put on.
-  loading.catch(() => files.delete(id))
+  loading.catch(() => files.delete(key))
   return loading
 }
 
@@ -124,9 +128,10 @@ async function recolor(texture: Texture | null, emissive: Texture | null, base: 
 }
 
 /** Puts a cosmetic on a skinview3d player, hung on the parts the game hangs it on, in the look the website wardrobe chose. */
-export async function wearCosmetic(id: CosmeticId, skin: SkinParts, look?: CosmeticLook): Promise<WornCosmetic> {
+export async function wearCosmetic(id: PreviewCosmeticId, skin: SkinParts, look?: CosmeticLook, cape?: Object3D): Promise<WornCosmetic> {
   const three = await import('three')
-  const { geometry, channels, idle, texture, emissive, particles } = await load(id)
+  const classic = id === 'enchanted_arm' && (skin as SkinParts & { modelType?: string }).modelType !== 'slim'
+  const { geometry, channels, idle, texture, emissive, particles } = await load(id, classic)
   const bones = geometry ? parseGeometry(geometry) : []
   const hulls = geometry && look?.outline ? parseGeometry(geometry, OUTLINE_WIDTH) : []
   const effect = particles ? await wearParticlePreview(particles, skin, cosmeticShift(look, 'particles')) : null
@@ -154,7 +159,7 @@ export async function wearCosmetic(id: CosmeticId, skin: SkinParts, look?: Cosme
   }
 
   bones.forEach((bone, index) => {
-    const pivot = bone.part ? PART_PIVOT[bone.part] : bone.pivot
+    const pivot = bone.name === 'cape' && cape ? [0, 0, 2] : bone.part ? PART_PIVOT[bone.part] : bone.pivot
     const outer = new three.Group()
     const inner = new three.Group()
     outer.rotation.order = 'ZYX'
@@ -180,19 +185,21 @@ export async function wearCosmetic(id: CosmeticId, skin: SkinParts, look?: Cosme
     const root = new three.Group()
     // The game's model space has y down and the front at -z.
     root.rotation.x = Math.PI
+    if (bone.name === 'cape' && cape) root.rotation.y = Math.PI
     // skinview3d turns the body around its middle, the game around the neck.
     if (bone.part === 'body') root.position.y = 6
     root.add(outer)
     roots.push(root)
-    const part = bone.part && bone.part !== 'root' ? skin[bone.part] : skin
+    const part = bone.name === 'cape' && cape ? cape : bone.part && bone.part !== 'root' ? skin[bone.part] : skin
     part.add(root)
   }
 
   function update(seconds: number) {
     effect?.update(seconds)
     for (const { outer, bone } of groups.values()) {
-      const at = bone.part ? [0, 0, 0] : bone.pivot
-      const rest = bone.part ? [0, 0, 0] : bone.rotation
+      const attached = bone.part || (bone.name === 'cape' && cape)
+      const at = attached ? [0, 0, 0] : bone.pivot
+      const rest = attached ? [0, 0, 0] : bone.rotation
       const p = idle && poseBone(idle, bone.name, seconds)
       // The other shoulder: free-hanging bones are reflected across the player's middle, as the game does.
       const flip = look?.mirror && !bone.parent && !bone.part ? -1 : 1

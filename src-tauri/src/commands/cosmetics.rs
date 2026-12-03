@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 use crate::error::AppResult;
-use crate::models::{Account, AccountKind, Instance, Loader};
+use crate::models::{Account, AccountKind, Instance, Loader, Settings};
 use crate::{paths, store};
 
 struct BundledMod {
@@ -116,6 +116,10 @@ pub fn supported(instance: &Instance) -> bool {
     bundled_mod(instance).is_some()
 }
 
+pub fn is_enabled(instance: &Instance, settings: &Settings) -> bool {
+    settings.cosmetics_enabled && instance.cosmetics_enabled.unwrap_or(true)
+}
+
 /// The mod's settings with this choice in them. Cosmetics of the player's own
 /// making, and anything else in the file, stay.
 fn config_with(existing: Option<&str>, worn: &[String]) -> String {
@@ -170,14 +174,27 @@ fn mod_jar(artifact: &BundledMod) -> AppResult<PathBuf> {
 }
 
 /// A player wearing nothing still needs the renderer for everyone else's outfit.
-pub fn prepare_launch(instance: &Instance, java_args: &mut Vec<String>) -> AppResult<Loader> {
-    let worn = worn();
-    let artifact = bundled_mod(instance);
+pub fn prepare_launch(instance: &Instance, java_args: &mut Vec<String>, enabled: bool) -> AppResult<Loader> {
+    prepare_launch_in(instance, java_args, enabled, &paths::instance_game_dir(&instance.id),
+        &paths::instance_dir(&instance.id).join("cosmetics-mod.json"))
+}
+
+fn prepare_launch_in(instance: &Instance, java_args: &mut Vec<String>, enabled: bool,
+    game: &std::path::Path, marker: &std::path::Path) -> AppResult<Loader> {
+    let artifact = if enabled { bundled_mod(instance) } else { None };
     let forge = matches!(&instance.loader, Loader::Forge(_) | Loader::NeoForge(_));
     let bytes = if forge { artifact.map(|m| m.bytes) } else { None };
-    super::cosmetics_managed::update(&paths::instance_game_dir(&instance.id),
-        &paths::instance_dir(&instance.id).join("cosmetics-mod.json"), bytes)?;
+    super::cosmetics_managed::update(game, marker, bytes)?;
+    if !enabled {
+        let config = game.join("config").join(CONFIG);
+        if config.exists() {
+            if let Err(error) = update_connection(&config, None) {
+                log::warn!("could not clear the disabled cosmetics connection: {}", error.message);
+            }
+        }
+    }
     let Some(artifact) = artifact else { return Ok(instance.loader.clone()) };
+    let worn = worn();
     write_config(&instance.id, &worn)?;
     java_args.push("-Dspectra.cosmetics.launcher=true".into());
     if forge { return Ok(instance.loader.clone()); }
@@ -187,8 +204,8 @@ pub fn prepare_launch(instance: &Instance, java_args: &mut Vec<String>) -> AppRe
     Ok(effective_loader(&instance.loader, artifact))
 }
 
-pub async fn connect(instance: &Instance, account: &Account) {
-    if !supported(instance) { return; }
+pub async fn connect(instance: &Instance, account: &Account, enabled: bool) {
+    if !enabled || !supported(instance) { return; }
     let file = paths::instance_game_dir(&instance.id).join("config").join(CONFIG);
     // Drop the previous account's scoped session before trying a new account.
     let clear = file.clone();
@@ -294,10 +311,12 @@ pub async fn get_cosmetics() -> AppResult<CosmeticsState> {
 #[tauri::command]
 pub async fn set_cosmetics(worn: Vec<String>) -> AppResult<Vec<String>> {
     crate::blocking(move || {
+        let settings = super::settings::load()?;
         let worn = clean(&worn);
         store::write_json(&wardrobe_file(), &Wardrobe { worn: worn.clone() })?;
         // A running game reads the file again by itself.
         for instance in supported_instances() {
+            if !is_enabled(&instance, &settings) { continue; }
             if paths::instance_game_dir(&instance.id).join("config").join(CONFIG).exists() {
                 if let Err(e) = write_config(&instance.id, &worn) {
                     log::warn!("could not update the cosmetics of {}: {}", instance.id, e.message);
@@ -312,6 +331,77 @@ pub async fn set_cosmetics(worn: Vec<String>) -> AppResult<Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn existing_and_new_settings_enable_cosmetics_by_default() {
+        let defaults = Settings::default();
+        let saved: Settings = serde_json::from_value(json!({})).unwrap();
+        let old_instance = instance(Loader::Vanilla, "1.21.1");
+        assert!(defaults.cosmetics_enabled && saved.cosmetics_enabled);
+        assert!(is_enabled(&old_instance, &saved));
+        assert!(is_enabled(&Instance::default(), &defaults));
+        for global in [true, false] {
+            for individual in [None, Some(true), Some(false)] {
+                let mut settings = Settings::default();
+                settings.cosmetics_enabled = global;
+                let mut current = old_instance.clone();
+                current.cosmetics_enabled = individual;
+                assert_eq!(is_enabled(&current, &settings), global && individual.unwrap_or(true));
+                let restored: Instance = serde_json::from_value(serde_json::to_value(&current).unwrap()).unwrap();
+                assert_eq!(restored.cosmetics_enabled, individual);
+            }
+        }
+    }
+
+    #[test]
+    fn opting_out_keeps_the_saved_loader_args_outfit_and_user_mods() {
+        for loader in [Loader::Vanilla, Loader::Fabric("0.19.3".into()), Loader::Quilt("0.29.2".into()),
+            Loader::Forge("52.1.0".into()), Loader::NeoForge("21.1.268".into())] {
+            let root = std::env::temp_dir().join(format!("spectra-cosmetics-opt-out-{}", uuid::Uuid::new_v4()));
+            let game = root.join("game");
+            let marker = root.join("owned.json");
+            super::super::cosmetics_managed::update(&game, &marker, Some(b"previous launcher mod")).unwrap();
+            std::fs::write(game.join("mods/user.jar"), b"user mod").unwrap();
+            std::fs::create_dir_all(game.join("config")).unwrap();
+            let config = game.join("config").join(CONFIG);
+            std::fs::write(&config, r#"{"wear":["fox_tail"],"everyone":false,"network":{"token":"old"}}"#).unwrap();
+            let current = instance(loader.clone(), "1.21.1");
+            let mut args = vec!["-Xmx4G".into(), "-Dfabric.addMods=user-mod.jar".into()];
+            let before = args.clone();
+            assert_eq!(prepare_launch_in(&current, &mut args, false, &game, &marker).unwrap(), loader);
+            assert_eq!(args, before);
+            assert!(!game.join("mods").join(super::super::cosmetics_managed::FILE).exists());
+            assert!(!marker.exists());
+            assert_eq!(std::fs::read(game.join("mods/user.jar")).unwrap(), b"user mod");
+            let value: Value = serde_json::from_slice(&std::fs::read(&config).unwrap()).unwrap();
+            assert!(value.get("network").is_none());
+            assert_eq!(value["wear"], json!(["fox_tail"]));
+            std::fs::remove_file(game.join("mods/user.jar")).unwrap();
+            std::fs::remove_file(config).unwrap();
+            std::fs::remove_dir(game.join("mods")).unwrap();
+            std::fs::remove_dir(game.join("config")).unwrap();
+            std::fs::remove_dir(game).unwrap();
+            std::fs::remove_dir(root).unwrap();
+        }
+    }
+
+    #[test]
+    fn opting_out_never_removes_an_unowned_mod_or_ignores_a_cleanup_failure() {
+        let root = std::env::temp_dir().join(format!("spectra-cosmetics-unowned-{}", uuid::Uuid::new_v4()));
+        let game = root.join("game");
+        std::fs::create_dir_all(game.join("mods")).unwrap();
+        let file = game.join("mods").join(super::super::cosmetics_managed::FILE);
+        std::fs::write(&file, b"user replacement").unwrap();
+        let mut args = Vec::new();
+        assert!(prepare_launch_in(&instance(Loader::Forge("52.1.0".into()), "1.21.1"), &mut args,
+            false, &game, &root.join("owned.json")).is_err());
+        assert_eq!(std::fs::read(&file).unwrap(), b"user replacement");
+        assert!(args.is_empty());
+        std::fs::remove_file(file).unwrap();
+        std::fs::remove_dir(game.join("mods")).unwrap();
+        std::fs::remove_dir(game).unwrap();
+        std::fs::remove_dir(root).unwrap();
+    }
 
     fn assert_cosmetic_assets<R: std::io::Read + std::io::Seek>(jar: &mut zip::ZipArchive<R>) {
         assert!(jar.by_name("cosmetics/wisp/particle.json").is_err(), "Wisp must not add an implicit particle effect");

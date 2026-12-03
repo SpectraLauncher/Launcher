@@ -1,0 +1,188 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.spectra.ender_dragon_wings.idle": {
+      "loop": true,
+      "animation_length": 5,
+      "bones": {
+        "innerwingrotate": {
+          "rotation": {
+            "0.0": {
+              "post": [
+                -22.5,
+                -22.5,
+                22.5
+              ],
+              "lerp_mode": "catmullrom"
+            },
+            "1.5": {
+              "post": [
+                10,
+                -45,
+                -22.5
+              ],
+              "lerp_mode": "catmullrom"
+            },
+            "5.0": {
+              "post": [
+                -22.5,
+                -22.5,
+                22.5
+              ],
+              "lerp_mode": "catmullrom"
+            }
+          }
+        },
+        "middlewingrotate": {
+          "rotation": {
+            "0.0": {
+              "post": [
+                0,
+                15,
+                0
+              ],
+              "lerp_mode": "catmullrom"
+            },
+            "2.5": {
+              "post": [
+                0,
+                -52.5,
+                0
+              ],
+              "lerp_mode": "catmullrom"
+            },
+            "5.0": {
+              "post": [
+                0,
+                15,
+                0
+              ],
+              "lerp_mode": "catmullrom"
+            }
+          }
+        },
+        "outerwingrotate": {
+          "rotation": {
+            "0.0": {
+              "post": [
+                0,
+                15,
+                0
+              ],
+              "lerp_mode": "catmullrom"
+            },
+            "3.5": {
+              "post": [
+                0,
+                -52.5,
+                0
+              ],
+              "lerp_mode": "catmullrom"
+            },
+            "5.0": {
+              "post": [
+                0,
+                15,
+                0
+              ],
+              "lerp_mode": "catmullrom"
+            }
+          }
+        },
+        "innerwingrotate2": {
+          "rotation": {
+            "0.0": {
+              "post": [
+                -22.5,
+                22.5,
+                -22.5
+              ],
+              "lerp_mode": "catmullrom"
+            },
+            "1.5": {
+              "post": [
+                10,
+                45,
+                22.5
+              ],
+              "lerp_mode": "catmullrom"
+            },
+            "5.0": {
+              "post": [
+                -22.5,
+                22.5,
+                -22.5
+              ],
+              "lerp_mode": "catmullrom"
+            }
+          }
+        },
+        "middlewingrotate2": {
+          "rotation": {
+            "0.0": {
+              "post": [
+                0,
+                -15,
+                0
+              ],
+              "lerp_mode": "catmullrom"
+            },
+            "2.5": {
+              "post": [
+                0,
+                52.5,
+                0
+              ],
+              "lerp_mode": "catmullrom"
+            },
+            "5.0": {
+              "post": [
+                0,
+                -15,
+                0
+              ],
+              "lerp_mode": "catmullrom"
+            }
+          }
+        },
+        "outerwingrotate2": {
+          "rotation": {
+            "0.0": {
+              "post": [
+                0,
+                -15,
+                0
+              ],
+              "lerp_mode": "catmullrom"
+            },
+            "3.5": {
+              "post": [
+                0,
+                52.5,
+                0
+              ],
+              "lerp_mode": "catmullrom"
+            },
+            "5.0": {
+              "post": [
+                0,
+                -15,
+                0
+              ],
+              "lerp_mode": "catmullrom"
+            }
+          }
+        },
+        "dragon_mount": {
+          "scale": {
+            "0": [
+              0.9,
+              0.9,
+              0.9
+            ]
+          }
+        }
+      }
+    }
+  }
+}

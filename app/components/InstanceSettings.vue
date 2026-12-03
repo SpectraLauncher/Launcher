@@ -59,6 +59,17 @@
           <p class="mt-1.5 text-xs text-muted">{{ $t('changeLoader.settingsHint') }}</p>
         </div>
 
+        <div class="rounded-xl border border-default bg-muted p-4">
+          <div class="flex items-start justify-between gap-4">
+            <div class="min-w-0">
+              <p class="flex items-center gap-2 text-sm font-medium"><UIcon name="i-lucide-sparkles" class="size-4 shrink-0 text-muted" aria-hidden="true" />{{ $t('instSettings.cosmeticsTitle') }}</p>
+              <p class="mt-1 text-xs leading-relaxed text-muted">{{ $t('instSettings.cosmeticsDesc') }}</p>
+            </div>
+            <USwitch :model-value="form.cosmetics_enabled !== false" :aria-label="$t('instSettings.cosmeticsTitle')" class="mt-0.5 shrink-0" @update:model-value="form.cosmetics_enabled = $event" />
+          </div>
+          <p v-if="globalSettings?.cosmetics_enabled === false" class="mt-3 text-xs leading-relaxed text-muted">{{ $t('instSettings.cosmeticsGlobalOff') }}</p>
+        </div>
+
         <div>
           <p class="mb-1.5 text-sm font-medium">{{ $t('instSettings.duplicate') }}</p>
           <UButton icon="i-lucide-copy" color="neutral" variant="soft" :loading="busy" :label="$t('instSettings.duplicate')" @click="duplicate" />
@@ -246,6 +257,8 @@ const props = defineProps<{ instanceId: string }>()
 const emit = defineEmits<{ (e: 'icon-changed'): void }>()
 const instances = useInstancesStore()
 const instance = computed(() => instances.instances.find(i => i.id === props.instanceId))
+const { settings: globalSettings, load: loadGlobalSettings } = useSettings()
+onMounted(loadGlobalSettings)
 
 const iconKey = ref(0)
 const pickingIcon = ref(false)

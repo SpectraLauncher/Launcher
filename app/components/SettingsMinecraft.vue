@@ -1,6 +1,9 @@
 <template>
   <template v-if="s">
     <SettingsGroup :title="$t('settings.heads.game')">
+      <SettingsRow id="cosmetics_enabled" :keys="['cosmetics_enabled']">
+        <USwitch v-model="s.cosmetics_enabled" :aria-label="$t(SETTINGS.cosmetics_enabled.title)" />
+      </SettingsRow>
       <SettingsRow id="default_fullscreen" :keys="['default_fullscreen']">
         <USwitch v-model="s.default_fullscreen" :aria-label="$t(SETTINGS.default_fullscreen.title)" />
       </SettingsRow>

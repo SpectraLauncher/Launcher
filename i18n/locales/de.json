@@ -279,12 +279,58 @@
     "javaFound": "{n} Java-Installation(en) gefunden",
     "ram": "Standardspeicher",
     "privacyTitle": "Datenschutz & Daten",
-    "privacyText": "Wähle, welche Daten Spectra sammeln darf. Du kannst das jederzeit unter Einstellungen → Datenschutz ändern.",
+    "privacyText": "Wähle die Funktionen für Aktivität und Diagnose. Du kannst sie später in den Einstellungen ändern.",
     "doneTitle": "Alles bereit!",
     "doneText": "Erstelle oder importiere eine Instanz und leg los.",
     "skip": "Überspringen",
     "next": "Weiter",
-    "start": "Starten"
+    "start": "Starten",
+    "progress": "Einrichtungsschritte",
+    "stepCount": "Schritt {current} von {total}",
+    "imageAlt": "Sonnenlicht in einem Minecraft-Mammutbaumwald",
+    "accountLater": "Du kannst ohne Konto fortfahren und es später in den Einstellungen hinzufügen.",
+    "accountLaterShort": "Konto später hinzufügen",
+    "javaAuto": "Die passende Java-Version wird bei Bedarf automatisch heruntergeladen.",
+    "enabled": "Aktiviert",
+    "disabled": "Deaktiviert",
+    "retry": "Erneut versuchen",
+    "openLauncher": "Launcher öffnen",
+    "steps": {
+      "welcome": "Willkommen",
+      "account": "Konto",
+      "appearance": "Darstellung",
+      "minecraft": "Minecraft",
+      "privacy": "Datenschutz",
+      "ready": "Bereit",
+      "decorations": "Dekorationen"
+    },
+    "highlights": {
+      "instancesTitle": "Ein Platz für jede Welt",
+      "instancesText": "Vanilla, modifizierte Welten und Modpacks in getrennten Instanzen verwalten.",
+      "choiceTitle": "Dein Setup, deine Wahl",
+      "choiceText": "Wähle Konto, Darstellung und optionale Funktionen. Du kannst alles später ändern."
+    },
+    "decorationsTitle": "Ein bisschen mehr du",
+    "decorationsText": "Der letzte Schliff: Drachenflügel, ein verzauberter Arm und das Spectra-Cape mit Feuer-Overlay.",
+    "decorationsChoice": "Dekorationen in unterstützten Instanzen aktivieren. Später kannst du sie auch für einzelne Instanzen ausschalten.",
+    "greeting": "Hallo, {name}!",
+    "characterLoading": "Figur wird geladen…",
+    "characterUnavailable": "Die Figur konnte nicht geladen werden.",
+    "defaultCharacter": "Standard-Skin wird angezeigt. Dein Skin ist derzeit nicht verfügbar.",
+    "decorationUnavailable": "Diese Dekoration konnte nicht geladen werden. Wähle eine andere.",
+    "decorationPreview": "Dekorationsvorschau",
+    "previousDecoration": "Vorherige Dekoration",
+    "nextDecoration": "Nächste Dekoration",
+    "pausePreview": "Vorschau pausieren",
+    "playPreview": "Vorschau abspielen",
+    "previewOnly": "Nur eine Vorschau — dein Outfit bleibt unverändert. Wähle deine Dekorationen unter Skins.",
+    "accountReadyTitle": "Du bist dabei",
+    "waveAgain": "Noch einmal winken",
+    "accountReadyText": "Dein Konto ist bereit. Noch ein Schritt: Gib deiner Figur mit Spectra-Dekorationen deinen Stil.",
+    "accountReadyDescription": "Angemeldet und bereit für deine nächste Welt.",
+    "useDecorations": "Dekorationen verwenden",
+    "dragCharacter": "Ziehen zum Drehen",
+    "rotateHint": "Zum Drehen ziehen. Mit Fokus funktionieren auch die Pfeiltasten links und rechts."
   },
   "conflicts": {
     "title": "{n} mögliche(r) Konflikt(e)",
@@ -526,7 +572,9 @@
       "envKey": "Variablenname",
       "envValue": "Wert",
       "wrapperDesc": "Programm, über das das Spiel gestartet wird.",
-      "autoPoints": "Wiederherstellungspunkte vor Updates"
+      "autoPoints": "Wiederherstellungspunkte vor Updates",
+      "cosmeticsTitle": "Spectra-Dekorationen",
+      "cosmeticsDesc": "Spectra-Dekorationen in unterstützten Instanzen verwenden. Ausschalten deaktiviert sie überall; die Auswahl einzelner Instanzen bleibt erhalten. Änderungen gelten beim nächsten Spielstart."
     },
     "developer": {
       "debugLog": "Ausführliches Launcher-Log",
@@ -818,7 +866,10 @@
     "requiredJava": "Minecraft {version} benötigt Java {major}. Der Launcher wählt es automatisch.",
     "javaDetected": "Auf deinem System erkannt: {label}",
     "javaWillDownload": "Kein passendes Java erkannt — der Launcher lädt es herunter.",
-    "icon": "Symbol"
+    "icon": "Symbol",
+    "cosmeticsTitle": "Spectra-Dekorationen",
+    "cosmeticsDesc": "Dekorationen verwenden, wenn diese Minecraft-Version und der Modloader unterstützt werden. Änderungen gelten beim nächsten Start dieser Instanz.",
+    "cosmeticsGlobalOff": "Dekorationen sind unter Einstellungen → Minecraft deaktiviert. Die Auswahl dieser Instanz bleibt für die erneute Aktivierung erhalten."
   },
   "iconEditor": {
     "title": "Symbol-Editor",

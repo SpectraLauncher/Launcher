@@ -279,12 +279,58 @@
     "javaFound": "Znaleziono {n} instalacji Javy",
     "ram": "Domyślna pamięć",
     "privacyTitle": "Prywatność i dane",
-    "privacyText": "Wybierz, jakie dane Spectra może zbierać. Możesz to zmienić w dowolnym momencie w Ustawieniach → Prywatność.",
+    "privacyText": "Wybierz funkcje związane z aktywnością i diagnostyką. Możesz to później zmienić w ustawieniach.",
     "doneTitle": "Wszystko gotowe!",
     "doneText": "Utwórz lub zaimportuj instancję i zacznij grać.",
     "skip": "Pomiń",
     "next": "Dalej",
-    "start": "Zaczynamy"
+    "start": "Zaczynamy",
+    "progress": "Kroki konfiguracji",
+    "stepCount": "Krok {current} z {total}",
+    "imageAlt": "Światło słoneczne w sekwojowym lesie w Minecrafcie",
+    "accountLater": "Możesz kontynuować bez konta i dodać je później w ustawieniach.",
+    "accountLaterShort": "Dodaj konto później",
+    "javaAuto": "Odpowiednia wersja Javy pobierze się automatycznie, gdy będzie potrzebna.",
+    "enabled": "Włączone",
+    "disabled": "Wyłączone",
+    "retry": "Spróbuj ponownie",
+    "openLauncher": "Otwórz launcher",
+    "steps": {
+      "welcome": "Witaj",
+      "account": "Konto",
+      "appearance": "Wygląd",
+      "minecraft": "Minecraft",
+      "privacy": "Prywatność",
+      "ready": "Gotowe",
+      "decorations": "Dekoracje"
+    },
+    "highlights": {
+      "instancesTitle": "Miejsce na każdy świat",
+      "instancesText": "Oddziel zwykłą grę, światy z modami i modpacki w osobnych instancjach.",
+      "choiceTitle": "Twój launcher, Twój wybór",
+      "choiceText": "Wybierz konto, wygląd i dodatkowe funkcje. Wszystko możesz później zmienić."
+    },
+    "decorationsTitle": "Trochę więcej Ciebie",
+    "decorationsText": "Ostatnie detale. Skrzydła smoka, enchantowana ręka i peleryna Spectra z ognistym overlayem.",
+    "decorationsChoice": "Włącz dekoracje we wspieranych instancjach. Później możesz je też wyłączyć osobno dla każdej instancji.",
+    "greeting": "Cześć, {name}!",
+    "characterLoading": "Wczytywanie postaci…",
+    "characterUnavailable": "Nie udało się wczytać podglądu postaci.",
+    "defaultCharacter": "Wyświetlamy domyślną skórkę. Twoja jest teraz niedostępna.",
+    "decorationUnavailable": "Nie udało się wczytać dekoracji. Wybierz inną.",
+    "decorationPreview": "Podgląd dekoracji",
+    "previousDecoration": "Poprzednia dekoracja",
+    "nextDecoration": "Następna dekoracja",
+    "pausePreview": "Zatrzymaj podgląd",
+    "playPreview": "Uruchom podgląd",
+    "previewOnly": "To tylko podgląd — Twój strój się nie zmienia. Dekoracje wybierzesz w zakładce Skórki.",
+    "accountReadyTitle": "Jesteś u siebie",
+    "waveAgain": "Pomachaj jeszcze raz",
+    "accountReadyText": "Twoje konto jest gotowe. Został ostatni krok: nadaj postaci swój styl dzięki dekoracjom Spectra.",
+    "accountReadyDescription": "Konto połączone. Czas na Twój kolejny świat.",
+    "useDecorations": "Używaj dekoracji",
+    "dragCharacter": "Przeciągnij, aby obrócić",
+    "rotateHint": "Przeciągnij, aby obrócić. Po zaznaczeniu możesz też użyć strzałek w lewo i w prawo."
   },
   "conflicts": {
     "title": "{n} potencjalnych konfliktów",
@@ -526,7 +572,9 @@
       "envKey": "Nazwa zmiennej",
       "envValue": "Wartość",
       "wrapperDesc": "Program, przez który uruchamiana jest gra.",
-      "autoPoints": "Punkty przywracania przed aktualizacją"
+      "autoPoints": "Punkty przywracania przed aktualizacją",
+      "cosmeticsTitle": "Dekoracje Spectra",
+      "cosmeticsDesc": "Używaj dekoracji Spectra we wspieranych instancjach. Wyłączenie zatrzymuje je wszędzie, zachowując indywidualne wybory. Zmiany obowiązują od następnego uruchomienia gry."
     },
     "developer": {
       "debugLog": "Szczegółowy log launchera",
@@ -818,7 +866,10 @@
     "requiredJava": "Minecraft {version} wymaga Javy {major}. Launcher dobiera ją automatycznie.",
     "javaDetected": "Wykryto u Ciebie: {label}",
     "javaWillDownload": "Nie wykryto pasującej Javy — launcher pobierze ją sam.",
-    "icon": "Ikona"
+    "icon": "Ikona",
+    "cosmeticsTitle": "Dekoracje Spectra",
+    "cosmeticsDesc": "Używaj dekoracji, gdy ta wersja Minecrafta i loader są wspierane. Zmiana obowiązuje od następnego uruchomienia tej instancji.",
+    "cosmeticsGlobalOff": "Dekoracje są obecnie wyłączone w Ustawienia → Minecraft. Wybór tej instancji zostanie zachowany do ich ponownego włączenia."
   },
   "iconEditor": {
     "title": "Edytor ikony",

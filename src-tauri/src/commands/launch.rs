@@ -373,6 +373,7 @@ async fn launch_inner(app: &AppHandle, id: &str, quick_play: Option<QuickPlay>) 
     let settings = load_settings()?;
     let account = refresh_active_account().await?;
     let cosmetics_account = account.clone();
+    let cosmetics_enabled = crate::commands::cosmetics::is_enabled(&instance, &settings);
 
     let auth = match account.kind {
         AccountKind::Offline => AuthMethod::Offline {
@@ -395,8 +396,9 @@ async fn launch_inner(app: &AppHandle, id: &str, quick_play: Option<QuickPlay>) 
     } else {
         settings.default_java_args.clone()
     };
-    let launch_loader = match crate::commands::cosmetics::prepare_launch(&instance, &mut java_args) {
+    let launch_loader = match crate::commands::cosmetics::prepare_launch(&instance, &mut java_args, cosmetics_enabled) {
         Ok(loader) => loader,
+        Err(e) if !cosmetics_enabled => return Err(e),
         Err(e) => {
             log::warn!("starting {id} without cosmetics: {}", e.message);
             instance.loader.clone()
@@ -469,7 +471,7 @@ async fn launch_inner(app: &AppHandle, id: &str, quick_play: Option<QuickPlay>) 
                     .await
                     .map_err(|e| format!("install failed: {e}"))?;
             }
-            crate::commands::cosmetics::connect(&instance, &cosmetics_account).await;
+            crate::commands::cosmetics::connect(&instance, &cosmetics_account, cosmetics_enabled).await;
             launch(&config, Some(&emitter))
                 .await
                 .map_err(|e| format!("launch failed: {e}"))?
@@ -482,7 +484,7 @@ async fn launch_inner(app: &AppHandle, id: &str, quick_play: Option<QuickPlay>) 
                     .await
                     .map_err(|e| format!("install failed: {e}"))?;
             }
-            crate::commands::cosmetics::connect(&instance, &cosmetics_account).await;
+            crate::commands::cosmetics::connect(&instance, &cosmetics_account, cosmetics_enabled).await;
             launch(&config, Some(&emitter))
                 .await
                 .map_err(|e| format!("launch failed: {e}"))?

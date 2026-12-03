@@ -8,7 +8,8 @@ export default defineNuxtPlugin(() => {
   ;(window as any).__TAURI_OS_PLUGIN_INTERNALS__ = { platform: 'windows', os_type: 'windows', family: 'windows', version: '10', arch: 'x86_64', eol: '\r\n', exe_extension: 'exe' }
   mockWindows('main')
   ;(window as any).__TAURI_INTERNALS__.convertFileSrc = (path: string) => path
-  localStorage.setItem('spectra-onboarded', '1')
+  if (new URLSearchParams(location.search).has('onboarding')) localStorage.removeItem('spectra-onboarded')
+  else localStorage.setItem('spectra-onboarded', '1')
   // `?shot` hides the Nuxt DevTools pill so screenshots show only the launcher.
   if (new URLSearchParams(location.search).has('shot')) {
     const style = document.createElement('style')
@@ -16,6 +17,7 @@ export default defineNuxtPlugin(() => {
     document.head.appendChild(style)
   }
   const settings = {
+    cosmetics_enabled: true,
     default_memory_mb: 6144, theme: 'dark', default_fullscreen: false, default_java_args: [], default_env_vars: [],
     track_playtime: true, share_activity: false, discord_rpc: true, crash_reports: true, anonymous_stats: false,
     snapshot_before_updates: true, snapshot_keep: 5, addon_dev_mode: false, open_console_on_launch: false,
@@ -196,12 +198,17 @@ export default defineNuxtPlugin(() => {
   mockIPC((cmd, args: any) => {
     switch (cmd) {
       case 'list_instances': return instances
+      case 'update_instance': {
+        const index = instances.findIndex(instance => instance.id === args?.instance?.id)
+        if (index >= 0) instances[index] = structuredClone(args.instance)
+        return null
+      }
       case 'list_accounts': return { accounts: [{ kind: 'microsoft', uuid: 'u1', username: 'makotopd', xuid: '', access_token: '', refresh_token: '', exp: 0, client_id: '' }, { kind: 'offline', uuid: '37304a44-f099-416a-a758-c14c062c8122', username: 'TestPlayer', xuid: '', access_token: '', refresh_token: '', exp: 0, client_id: '' }], active_uuid: 'u1' }
       case 'list_content': return args?.kind === 'mod' ? loadMods() : []
       case 'list_mods': return loadMods()
       case 'get_instance_icon_path': return ICONS[args?.id] ?? null
       case 'list_worlds': return worlds(args?.id)
-      case 'get_player_skin': return skinData(STEVE).then(skin => ({ skin, slim: false }))
+      case 'get_player_skin': return skinData(args?.uuid === 'u1' ? '/onboarding/makotopd.png' : STEVE).then(skin => ({ skin, slim: args?.uuid === 'u1' }))
       case 'list_default_skins': return [{ name: 'Steve', model: 'classic', path: null, url: STEVE }, { name: 'Alex', model: 'slim', path: null, url: ALEX }]
       case 'fetch_skin_data_url': return skinData(args?.url)
       case 'list_skins': return [

@@ -1,0 +1,570 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.spectra.enchanted_arm",
+        "texture_width": 128,
+        "texture_height": 128,
+        "visible_bounds_width": 6,
+        "visible_bounds_height": 5,
+        "visible_bounds_offset": [
+          0,
+          1.25,
+          0
+        ]
+      },
+      "bones": [
+        {
+          "name": "right_arm",
+          "pivot": [
+            -5,
+            22,
+            0
+          ],
+          "cubes": []
+        },
+        {
+          "name": "rune_01",
+          "parent": "right_arm",
+          "pivot": [
+            -6,
+            18,
+            0
+          ],
+          "cubes": []
+        },
+        {
+          "name": "color_0_rune_01",
+          "parent": "rune_01",
+          "pivot": [
+            -6,
+            18,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -7.2,
+                16.8,
+                0
+              ],
+              "size": [
+                2.4,
+                2.4,
+                0
+              ],
+              "uv": {
+                "south": {
+                  "uv": [
+                    64,
+                    64
+                  ],
+                  "uv_size": [
+                    8,
+                    8
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "rune_02",
+          "parent": "right_arm",
+          "pivot": [
+            -6,
+            18,
+            0
+          ],
+          "cubes": []
+        },
+        {
+          "name": "color_0_rune_02",
+          "parent": "rune_02",
+          "pivot": [
+            -6,
+            18,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -7.2,
+                16.8,
+                0
+              ],
+              "size": [
+                2.4,
+                2.4,
+                0
+              ],
+              "uv": {
+                "south": {
+                  "uv": [
+                    72,
+                    64
+                  ],
+                  "uv_size": [
+                    8,
+                    8
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "rune_03",
+          "parent": "right_arm",
+          "pivot": [
+            -6,
+            18,
+            0
+          ],
+          "cubes": []
+        },
+        {
+          "name": "color_0_rune_03",
+          "parent": "rune_03",
+          "pivot": [
+            -6,
+            18,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -7.2,
+                16.8,
+                0
+              ],
+              "size": [
+                2.4,
+                2.4,
+                0
+              ],
+              "uv": {
+                "south": {
+                  "uv": [
+                    80,
+                    64
+                  ],
+                  "uv_size": [
+                    8,
+                    8
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "rune_04",
+          "parent": "right_arm",
+          "pivot": [
+            -6,
+            18,
+            0
+          ],
+          "cubes": []
+        },
+        {
+          "name": "color_0_rune_04",
+          "parent": "rune_04",
+          "pivot": [
+            -6,
+            18,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -7.2,
+                16.8,
+                0
+              ],
+              "size": [
+                2.4,
+                2.4,
+                0
+              ],
+              "uv": {
+                "south": {
+                  "uv": [
+                    88,
+                    64
+                  ],
+                  "uv_size": [
+                    8,
+                    8
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "rune_05",
+          "parent": "right_arm",
+          "pivot": [
+            -6,
+            18,
+            0
+          ],
+          "cubes": []
+        },
+        {
+          "name": "color_0_rune_05",
+          "parent": "rune_05",
+          "pivot": [
+            -6,
+            18,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -7.2,
+                16.8,
+                0
+              ],
+              "size": [
+                2.4,
+                2.4,
+                0
+              ],
+              "uv": {
+                "south": {
+                  "uv": [
+                    96,
+                    64
+                  ],
+                  "uv_size": [
+                    8,
+                    8
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "rune_06",
+          "parent": "right_arm",
+          "pivot": [
+            -6,
+            18,
+            0
+          ],
+          "cubes": []
+        },
+        {
+          "name": "color_0_rune_06",
+          "parent": "rune_06",
+          "pivot": [
+            -6,
+            18,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -7.2,
+                16.8,
+                0
+              ],
+              "size": [
+                2.4,
+                2.4,
+                0
+              ],
+              "uv": {
+                "south": {
+                  "uv": [
+                    104,
+                    64
+                  ],
+                  "uv_size": [
+                    8,
+                    8
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "rune_07",
+          "parent": "right_arm",
+          "pivot": [
+            -6,
+            18,
+            0
+          ],
+          "cubes": []
+        },
+        {
+          "name": "color_0_rune_07",
+          "parent": "rune_07",
+          "pivot": [
+            -6,
+            18,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -7.2,
+                16.8,
+                0
+              ],
+              "size": [
+                2.4,
+                2.4,
+                0
+              ],
+              "uv": {
+                "south": {
+                  "uv": [
+                    112,
+                    64
+                  ],
+                  "uv_size": [
+                    8,
+                    8
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "rune_08",
+          "parent": "right_arm",
+          "pivot": [
+            -6,
+            18,
+            0
+          ],
+          "cubes": []
+        },
+        {
+          "name": "color_0_rune_08",
+          "parent": "rune_08",
+          "pivot": [
+            -6,
+            18,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -7.2,
+                16.8,
+                0
+              ],
+              "size": [
+                2.4,
+                2.4,
+                0
+              ],
+              "uv": {
+                "south": {
+                  "uv": [
+                    120,
+                    64
+                  ],
+                  "uv_size": [
+                    8,
+                    8
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "rune_09",
+          "parent": "right_arm",
+          "pivot": [
+            -6,
+            18,
+            0
+          ],
+          "cubes": []
+        },
+        {
+          "name": "color_0_rune_09",
+          "parent": "rune_09",
+          "pivot": [
+            -6,
+            18,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -7.2,
+                16.8,
+                0
+              ],
+              "size": [
+                2.4,
+                2.4,
+                0
+              ],
+              "uv": {
+                "south": {
+                  "uv": [
+                    64,
+                    72
+                  ],
+                  "uv_size": [
+                    8,
+                    8
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "rune_10",
+          "parent": "right_arm",
+          "pivot": [
+            -6,
+            18,
+            0
+          ],
+          "cubes": []
+        },
+        {
+          "name": "color_0_rune_10",
+          "parent": "rune_10",
+          "pivot": [
+            -6,
+            18,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -7.2,
+                16.8,
+                0
+              ],
+              "size": [
+                2.4,
+                2.4,
+                0
+              ],
+              "uv": {
+                "south": {
+                  "uv": [
+                    72,
+                    72
+                  ],
+                  "uv_size": [
+                    8,
+                    8
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "rune_11",
+          "parent": "right_arm",
+          "pivot": [
+            -6,
+            18,
+            0
+          ],
+          "cubes": []
+        },
+        {
+          "name": "color_0_rune_11",
+          "parent": "rune_11",
+          "pivot": [
+            -6,
+            18,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -7.2,
+                16.8,
+                0
+              ],
+              "size": [
+                2.4,
+                2.4,
+                0
+              ],
+              "uv": {
+                "south": {
+                  "uv": [
+                    80,
+                    72
+                  ],
+                  "uv_size": [
+                    8,
+                    8
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "rune_12",
+          "parent": "right_arm",
+          "pivot": [
+            -6,
+            18,
+            0
+          ],
+          "cubes": []
+        },
+        {
+          "name": "color_0_rune_12",
+          "parent": "rune_12",
+          "pivot": [
+            -6,
+            18,
+            0
+          ],
+          "cubes": [
+            {
+              "origin": [
+                -7.2,
+                16.8,
+                0
+              ],
+              "size": [
+                2.4,
+                2.4,
+                0
+              ],
+              "uv": {
+                "south": {
+                  "uv": [
+                    88,
+                    72
+                  ],
+                  "uv_size": [
+                    8,
+                    8
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

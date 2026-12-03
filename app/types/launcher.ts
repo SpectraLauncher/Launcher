@@ -12,6 +12,7 @@ export interface Instance {
   name: string
   mc_version: string
   loader: Loader
+  cosmetics_enabled?: boolean | null
   memory_mb?: number | null
   java_args: string[]
   icon?: string | null
@@ -64,6 +65,7 @@ export interface AccountsFile {
 }
 
 export interface Settings {
+  cosmetics_enabled: boolean
   default_memory_mb: number
   last_instance_id?: string | null
   theme: string

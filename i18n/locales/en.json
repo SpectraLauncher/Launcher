@@ -279,12 +279,58 @@
     "javaFound": "{n} Java installation(s) found",
     "ram": "Default memory",
     "privacyTitle": "Privacy & data",
-    "privacyText": "Choose what data Spectra may collect. You can change these at any time in Settings → Privacy.",
+    "privacyText": "Choose which activity and diagnostic features to use. You can change these choices later in Settings.",
     "doneTitle": "You're all set!",
     "doneText": "Create or import an instance and start playing.",
     "skip": "Skip",
     "next": "Next",
-    "start": "Start"
+    "start": "Start",
+    "progress": "Setup steps",
+    "stepCount": "Step {current} of {total}",
+    "imageAlt": "Sunlight through a Minecraft redwood forest",
+    "accountLater": "You can continue without an account and add one later in Settings.",
+    "accountLaterShort": "Add an account later",
+    "javaAuto": "The right Java version will be downloaded automatically when needed.",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "retry": "Try again",
+    "openLauncher": "Open launcher",
+    "steps": {
+      "welcome": "Welcome",
+      "account": "Account",
+      "appearance": "Appearance",
+      "minecraft": "Minecraft",
+      "privacy": "Privacy",
+      "ready": "Ready",
+      "decorations": "Decorations"
+    },
+    "highlights": {
+      "instancesTitle": "A home for every world",
+      "instancesText": "Keep vanilla games, modded worlds and modpacks in separate instances.",
+      "choiceTitle": "Your setup, your choice",
+      "choiceText": "Choose your account, appearance and optional features. Change them any time."
+    },
+    "decorationsTitle": "A little more you",
+    "decorationsText": "A few finishing touches. Dragon wings, an enchanted hand and the Spectra cape with a fire overlay.",
+    "decorationsChoice": "Enable decorations in supported instances. You can also turn them off for individual instances later.",
+    "greeting": "Hey, {name}!",
+    "characterLoading": "Loading your character…",
+    "characterUnavailable": "The character preview could not load.",
+    "defaultCharacter": "Showing a default skin. Your skin is currently unavailable.",
+    "decorationUnavailable": "This decoration could not load. Try another one.",
+    "decorationPreview": "Decoration preview",
+    "previousDecoration": "Previous decoration",
+    "nextDecoration": "Next decoration",
+    "pausePreview": "Pause preview",
+    "playPreview": "Play preview",
+    "previewOnly": "A preview only — your outfit stays as it is. Choose your decorations in Skins.",
+    "accountReadyTitle": "You’re in",
+    "waveAgain": "Wave again",
+    "accountReadyText": "Your account is ready. One last stop: make this character yours with Spectra decorations.",
+    "accountReadyDescription": "Signed in and ready for your next world.",
+    "useDecorations": "Use decorations",
+    "dragCharacter": "Drag to rotate",
+    "rotateHint": "Drag to rotate. When focused, use the left and right arrow keys."
   },
   "conflicts": {
     "title": "{n} potential conflict(s)",
@@ -526,7 +572,9 @@
       "envKey": "Variable name",
       "envValue": "Value",
       "wrapperDesc": "Program the game is started through.",
-      "autoPoints": "Restore points before updates"
+      "autoPoints": "Restore points before updates",
+      "cosmeticsTitle": "Spectra decorations",
+      "cosmeticsDesc": "Use Spectra decorations in supported instances. Turn this off to disable them everywhere; individual instance choices are kept. Changes apply at the next launch."
     },
     "developer": {
       "debugLog": "Detailed launcher log",
@@ -818,7 +866,10 @@
     "requiredJava": "Minecraft {version} requires Java {major}. The launcher selects it automatically.",
     "javaDetected": "Detected on your system: {label}",
     "javaWillDownload": "No matching Java detected — the launcher will download it.",
-    "icon": "Icon"
+    "icon": "Icon",
+    "cosmeticsTitle": "Spectra decorations",
+    "cosmeticsDesc": "Use decorations when this Minecraft version and loader are supported. Changes apply the next time you launch this instance.",
+    "cosmeticsGlobalOff": "Decorations are currently disabled in Settings → Minecraft. This instance’s choice is kept for when they are enabled again."
   },
   "iconEditor": {
     "title": "Icon editor",

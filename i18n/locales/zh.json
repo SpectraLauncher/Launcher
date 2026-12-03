@@ -279,12 +279,58 @@
     "javaFound": "找到 {n} 个 Java 安装",
     "ram": "默认内存",
     "privacyTitle": "隐私与数据",
-    "privacyText": "选择 Spectra 可以收集哪些数据。您随时可以在设置 → 隐私中更改.",
+    "privacyText": "选择要使用的活动和诊断功能，之后可随时在设置中更改。",
     "doneTitle": "一切就绪！",
     "doneText": "创建或导入一个实例，开始游戏吧。",
     "skip": "跳过",
     "next": "下一步",
-    "start": "开始"
+    "start": "开始",
+    "progress": "设置步骤",
+    "stepCount": "第 {current} 步，共 {total} 步",
+    "imageAlt": "阳光照进 Minecraft 红杉树林",
+    "accountLater": "你可以不添加账户直接继续，之后再到设置中添加。",
+    "accountLaterShort": "稍后添加账户",
+    "javaAuto": "需要时会自动下载合适的 Java 版本。",
+    "enabled": "已启用",
+    "disabled": "已禁用",
+    "retry": "重试",
+    "openLauncher": "打开启动器",
+    "steps": {
+      "welcome": "欢迎",
+      "account": "账户",
+      "appearance": "外观",
+      "minecraft": "Minecraft",
+      "privacy": "隐私",
+      "ready": "就绪",
+      "decorations": "装饰"
+    },
+    "highlights": {
+      "instancesTitle": "每个世界都有自己的位置",
+      "instancesText": "将原版游戏、模组世界和整合包保存在独立实例中。",
+      "choiceTitle": "你的配置，由你选择",
+      "choiceText": "选择账户、外观和可选功能，随时都能更改。"
+    },
+    "decorationsTitle": "多一点你的个性",
+    "decorationsText": "最后的点缀：龙翼、附魔手臂，以及带有火焰叠加效果的 Spectra 披风。",
+    "decorationsChoice": "在支持的实例中启用装饰，之后也可以为单个实例关闭。",
+    "greeting": "你好，{name}！",
+    "characterLoading": "正在加载角色…",
+    "characterUnavailable": "无法加载角色预览。",
+    "defaultCharacter": "正在显示默认皮肤，你的皮肤暂时不可用。",
+    "decorationUnavailable": "无法加载此装饰，请试试其他装饰。",
+    "decorationPreview": "装饰预览",
+    "previousDecoration": "上一个装饰",
+    "nextDecoration": "下一个装饰",
+    "pausePreview": "暂停预览",
+    "playPreview": "播放预览",
+    "previewOnly": "这只是预览，不会更改你的装扮。前往“皮肤”选择装饰。",
+    "accountReadyTitle": "欢迎加入",
+    "waveAgain": "再挥挥手",
+    "accountReadyText": "你的账户已准备就绪。最后一步：用 Spectra 装饰为角色打造你的风格。",
+    "accountReadyDescription": "已登录，下一个世界在等你。",
+    "useDecorations": "使用装饰",
+    "dragCharacter": "拖动以旋转",
+    "rotateHint": "拖动以旋转。获得焦点后，也可使用左右方向键。"
   },
   "conflicts": {
     "title": "{n} 个潜在冲突",
@@ -526,7 +572,9 @@
       "envKey": "变量名",
       "envValue": "值",
       "wrapperDesc": "用于启动游戏的程序。",
-      "autoPoints": "更新前创建还原点"
+      "autoPoints": "更新前创建还原点",
+      "cosmeticsTitle": "Spectra 装饰",
+      "cosmeticsDesc": "在支持的实例中使用 Spectra 装饰。关闭后将对所有实例禁用，但保留各实例的选择。更改将在下次启动游戏时生效。"
     },
     "developer": {
       "debugLog": "详细启动器日志",
@@ -817,7 +865,10 @@
     "requiredJava": "Minecraft {version} 需要 Java {major}。启动器会自动选择。",
     "javaDetected": "在你的系统中检测到：{label}",
     "javaWillDownload": "未检测到匹配的 Java — 启动器将下载它。",
-    "icon": "图标"
+    "icon": "图标",
+    "cosmeticsTitle": "Spectra 装饰",
+    "cosmeticsDesc": "如果此 Minecraft 版本和加载器受支持，则使用装饰。更改将在下次启动此实例时生效。",
+    "cosmeticsGlobalOff": "装饰已在“设置 → Minecraft”中关闭。重新开启后将恢复此实例的选择。"
   },
   "iconEditor": {
     "title": "图标编辑器",

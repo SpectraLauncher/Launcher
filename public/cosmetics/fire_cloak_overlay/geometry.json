@@ -1,0 +1,606 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.spectra.fire_cloak_overlay",
+        "texture_width": 128,
+        "texture_height": 128,
+        "visible_bounds_width": 6,
+        "visible_bounds_height": 5,
+        "visible_bounds_offset": [
+          0,
+          1.25,
+          0
+        ]
+      },
+      "bones": [
+        {
+          "name": "cape",
+          "pivot": [
+            0,
+            24,
+            2
+          ],
+          "cubes": []
+        },
+        {
+          "name": "color_0_flame_0",
+          "parent": "cape",
+          "pivot": [
+            0,
+            24,
+            2
+          ],
+          "cubes": [
+            {
+              "name": "color_0_flame_0",
+              "origin": [
+                -5,
+                8,
+                3.065
+              ],
+              "size": [
+                10,
+                12.5,
+                0
+              ],
+              "uv": {
+                "south": {
+                  "uv": [
+                    0,
+                    0
+                  ],
+                  "uv_size": [
+                    20,
+                    25
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "color_1_flame_0",
+          "parent": "cape",
+          "pivot": [
+            0,
+            24,
+            2
+          ],
+          "cubes": [
+            {
+              "name": "color_1_flame_0",
+              "origin": [
+                -5,
+                8,
+                3.069
+              ],
+              "size": [
+                10,
+                12.5,
+                0
+              ],
+              "uv": {
+                "south": {
+                  "uv": [
+                    20,
+                    0
+                  ],
+                  "uv_size": [
+                    20,
+                    25
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "color_0_flame_1",
+          "parent": "cape",
+          "pivot": [
+            0,
+            24,
+            2
+          ],
+          "cubes": [
+            {
+              "name": "color_0_flame_1",
+              "origin": [
+                -5,
+                8,
+                3.065
+              ],
+              "size": [
+                10,
+                12.5,
+                0
+              ],
+              "uv": {
+                "south": {
+                  "uv": [
+                    40,
+                    0
+                  ],
+                  "uv_size": [
+                    20,
+                    25
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "color_1_flame_1",
+          "parent": "cape",
+          "pivot": [
+            0,
+            24,
+            2
+          ],
+          "cubes": [
+            {
+              "name": "color_1_flame_1",
+              "origin": [
+                -5,
+                8,
+                3.069
+              ],
+              "size": [
+                10,
+                12.5,
+                0
+              ],
+              "uv": {
+                "south": {
+                  "uv": [
+                    0,
+                    25
+                  ],
+                  "uv_size": [
+                    20,
+                    25
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "color_0_flame_2",
+          "parent": "cape",
+          "pivot": [
+            0,
+            24,
+            2
+          ],
+          "cubes": [
+            {
+              "name": "color_0_flame_2",
+              "origin": [
+                -5,
+                8,
+                3.065
+              ],
+              "size": [
+                10,
+                12.5,
+                0
+              ],
+              "uv": {
+                "south": {
+                  "uv": [
+                    20,
+                    25
+                  ],
+                  "uv_size": [
+                    20,
+                    25
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "color_1_flame_2",
+          "parent": "cape",
+          "pivot": [
+            0,
+            24,
+            2
+          ],
+          "cubes": [
+            {
+              "name": "color_1_flame_2",
+              "origin": [
+                -5,
+                8,
+                3.069
+              ],
+              "size": [
+                10,
+                12.5,
+                0
+              ],
+              "uv": {
+                "south": {
+                  "uv": [
+                    40,
+                    25
+                  ],
+                  "uv_size": [
+                    20,
+                    25
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "color_0_flame_3",
+          "parent": "cape",
+          "pivot": [
+            0,
+            24,
+            2
+          ],
+          "cubes": [
+            {
+              "name": "color_0_flame_3",
+              "origin": [
+                -5,
+                8,
+                3.065
+              ],
+              "size": [
+                10,
+                12.5,
+                0
+              ],
+              "uv": {
+                "south": {
+                  "uv": [
+                    0,
+                    50
+                  ],
+                  "uv_size": [
+                    20,
+                    25
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "color_1_flame_3",
+          "parent": "cape",
+          "pivot": [
+            0,
+            24,
+            2
+          ],
+          "cubes": [
+            {
+              "name": "color_1_flame_3",
+              "origin": [
+                -5,
+                8,
+                3.069
+              ],
+              "size": [
+                10,
+                12.5,
+                0
+              ],
+              "uv": {
+                "south": {
+                  "uv": [
+                    20,
+                    50
+                  ],
+                  "uv_size": [
+                    20,
+                    25
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "color_0_flame_4",
+          "parent": "cape",
+          "pivot": [
+            0,
+            24,
+            2
+          ],
+          "cubes": [
+            {
+              "name": "color_0_flame_4",
+              "origin": [
+                -5,
+                8,
+                3.065
+              ],
+              "size": [
+                10,
+                12.5,
+                0
+              ],
+              "uv": {
+                "south": {
+                  "uv": [
+                    40,
+                    50
+                  ],
+                  "uv_size": [
+                    20,
+                    25
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "color_1_flame_4",
+          "parent": "cape",
+          "pivot": [
+            0,
+            24,
+            2
+          ],
+          "cubes": [
+            {
+              "name": "color_1_flame_4",
+              "origin": [
+                -5,
+                8,
+                3.069
+              ],
+              "size": [
+                10,
+                12.5,
+                0
+              ],
+              "uv": {
+                "south": {
+                  "uv": [
+                    0,
+                    75
+                  ],
+                  "uv_size": [
+                    20,
+                    25
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "color_0_flame_5",
+          "parent": "cape",
+          "pivot": [
+            0,
+            24,
+            2
+          ],
+          "cubes": [
+            {
+              "name": "color_0_flame_5",
+              "origin": [
+                -5,
+                8,
+                3.065
+              ],
+              "size": [
+                10,
+                12.5,
+                0
+              ],
+              "uv": {
+                "south": {
+                  "uv": [
+                    20,
+                    75
+                  ],
+                  "uv_size": [
+                    20,
+                    25
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "color_1_flame_5",
+          "parent": "cape",
+          "pivot": [
+            0,
+            24,
+            2
+          ],
+          "cubes": [
+            {
+              "name": "color_1_flame_5",
+              "origin": [
+                -5,
+                8,
+                3.069
+              ],
+              "size": [
+                10,
+                12.5,
+                0
+              ],
+              "uv": {
+                "south": {
+                  "uv": [
+                    40,
+                    75
+                  ],
+                  "uv_size": [
+                    20,
+                    25
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "color_0_flame_6",
+          "parent": "cape",
+          "pivot": [
+            0,
+            24,
+            2
+          ],
+          "cubes": [
+            {
+              "name": "color_0_flame_6",
+              "origin": [
+                -5,
+                8,
+                3.065
+              ],
+              "size": [
+                10,
+                12.5,
+                0
+              ],
+              "uv": {
+                "south": {
+                  "uv": [
+                    0,
+                    100
+                  ],
+                  "uv_size": [
+                    20,
+                    25
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "color_1_flame_6",
+          "parent": "cape",
+          "pivot": [
+            0,
+            24,
+            2
+          ],
+          "cubes": [
+            {
+              "name": "color_1_flame_6",
+              "origin": [
+                -5,
+                8,
+                3.069
+              ],
+              "size": [
+                10,
+                12.5,
+                0
+              ],
+              "uv": {
+                "south": {
+                  "uv": [
+                    20,
+                    100
+                  ],
+                  "uv_size": [
+                    20,
+                    25
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "color_0_flame_7",
+          "parent": "cape",
+          "pivot": [
+            0,
+            24,
+            2
+          ],
+          "cubes": [
+            {
+              "name": "color_0_flame_7",
+              "origin": [
+                -5,
+                8,
+                3.065
+              ],
+              "size": [
+                10,
+                12.5,
+                0
+              ],
+              "uv": {
+                "south": {
+                  "uv": [
+                    40,
+                    100
+                  ],
+                  "uv_size": [
+                    20,
+                    25
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "color_1_flame_7",
+          "parent": "cape",
+          "pivot": [
+            0,
+            24,
+            2
+          ],
+          "cubes": [
+            {
+              "name": "color_1_flame_7",
+              "origin": [
+                -5,
+                8,
+                3.069
+              ],
+              "size": [
+                10,
+                12.5,
+                0
+              ],
+              "uv": {
+                "south": {
+                  "uv": [
+                    64,
+                    64
+                  ],
+                  "uv_size": [
+                    20,
+                    25
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
