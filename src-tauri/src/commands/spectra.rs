@@ -84,6 +84,8 @@ pub fn allowed(method: &str, path: &str) -> bool {
             | ("POST" | "PATCH" | "DELETE", ["api", "share", _, "invite"])
             | ("GET", ["api", "users"])
             | ("GET", ["api", "cosmetics", "looks"])
+            | ("GET", ["api", "catalog", "decorations"])
+            | ("GET" | "PUT", ["api", "catalog", "decorations", "wardrobe"])
             | ("POST", ["api", "me", "activity" | "minecraft"])
             | ("GET", ["api", "auth", "get-session"])
             | ("POST", ["api", "auth", "sign-out"])
@@ -91,7 +93,7 @@ pub fn allowed(method: &str, path: &str) -> bool {
     )
 }
 
-async fn call(method: &str, path: &str, body: Option<Value>) -> AppResult<Value> {
+pub async fn call(method: &str, path: &str, body: Option<Value>) -> AppResult<Value> {
     call_with_agent(method, path, body, None).await
 }
 
@@ -103,6 +105,7 @@ async fn call_with_agent(method: &str, path: &str, body: Option<Value>, agent: O
         "GET" => client().get(format!("{SITE}{path}")),
         "POST" => client().post(format!("{SITE}{path}")),
         "PATCH" => client().patch(format!("{SITE}{path}")),
+        "PUT" => client().put(format!("{SITE}{path}")),
         "DELETE" => client().delete(format!("{SITE}{path}")),
         other => return Err(AppError::invalid(format!("unsupported method {other}"))),
     }
@@ -119,7 +122,7 @@ async fn call_with_agent(method: &str, path: &str, body: Option<Value>, agent: O
         req = req.json(&body);
     }
 
-    let resp = req.send().await.map_err(|e| format!("network error: {e}"))?;
+    let resp = req.send().await.map_err(|e| AppError::network(format!("network error: {e}")))?;
     let status = resp.status();
     let text = resp.text().await.unwrap_or_default();
 
@@ -127,7 +130,11 @@ async fn call_with_agent(method: &str, path: &str, body: Option<Value>, agent: O
         if status == reqwest::StatusCode::UNAUTHORIZED && judges_session(path) {
             let _ = save_token(None);
         }
-        return Err((message_of(&text).unwrap_or_else(|| format!("request failed ({status})"))).into());
+        let message = message_of(&text).unwrap_or_else(|| format!("request failed ({status})"));
+        // Saved elsewhere since it was read: the caller reloads instead of retrying.
+        if status == reqwest::StatusCode::CONFLICT { return Err(AppError::new("conflict", message)); }
+        if status == reqwest::StatusCode::NOT_FOUND { return Err(AppError::not_found(message)); }
+        return Err(message.into());
     }
     if text.is_empty() {
         return Ok(Value::Null);
@@ -344,6 +351,9 @@ mod tests {
             ("GET", "/api/share/ABC123?meta"),
             ("GET", "/api/users?q=mako"),
             ("GET", "/api/cosmetics/looks"),
+            ("GET", "/api/catalog/decorations"),
+            ("GET", "/api/catalog/decorations/wardrobe"),
+            ("PUT", "/api/catalog/decorations/wardrobe"),
             ("POST", "/api/me/activity"),
             ("POST", "/api/me/minecraft"),
             ("GET", "/api/auth/get-session"),
@@ -372,6 +382,9 @@ mod tests {
             ("GET", "/api/me/activity"),
             ("POST", "/api/cosmetics/looks"),
             ("GET", "/api/cosmetics/session"),
+            ("POST", "/api/catalog/decorations/publish"),
+            ("DELETE", "/api/catalog/decorations/wardrobe"),
+            ("GET", "/api/catalog/decorations/files/aa/bundle.spectra-cosmetic"),
             // traversal and near misses
             ("GET", "/api/friends/../admin/users"),
             ("GET", "/api/friendsx"),

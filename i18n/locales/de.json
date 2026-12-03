@@ -799,7 +799,12 @@
         "back": "Rücken",
         "tail": "Schweif",
         "companion": "Begleiter",
-        "particles": "Partikel"
+        "particles": "Partikel",
+        "aura": "Aura",
+        "cloak": "Umhang",
+        "cape": "Umhang-Overlay",
+        "arms": "Arme",
+        "pet": "Haustier"
       },
       "items": {
         "crystal_crown": "Kristallkrone",
@@ -808,7 +813,13 @@
         "wisp": "Irrlicht",
         "stardust_aura": "Sternenstaub-Aura",
         "stardust_trail": "Sternenstaub-Spur"
-      }
+      },
+      "signedOut": "Melde dich bei Spectra an, um Dekorationen auszuwählen. Dein Outfit wird in deinem Konto gespeichert und erscheint in jedem Spiel.",
+      "signIn": "Anmelden",
+      "unavailable": "Dekorationen sind für dein Konto noch nicht verfügbar.",
+      "offline": "Keine Verbindung. Das ist dein zuletzt gespeichertes Outfit; Änderungen sind wieder online möglich.",
+      "empty": "Es wurden noch keine Dekorationen veröffentlicht.",
+      "conflict": "Dein Outfit wurde woanders geändert, daher wurde das neueste geladen. Wähle erneut."
     },
     "capePreview": "Vorschau: {name}. Noch nicht gespeichert.",
     "saveCape": "Umhang speichern"

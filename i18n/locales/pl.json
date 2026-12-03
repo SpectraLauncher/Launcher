@@ -799,7 +799,12 @@
         "back": "Plecy",
         "tail": "Ogon",
         "companion": "Towarzysz",
-        "particles": "Particles"
+        "particles": "Cząsteczki",
+        "aura": "Aura",
+        "cloak": "Peleryna",
+        "cape": "Nakładka na pelerynę",
+        "arms": "Ręce",
+        "pet": "Zwierzak"
       },
       "items": {
         "crystal_crown": "Kryształowa korona",
@@ -808,7 +813,13 @@
         "wisp": "Ognik",
         "stardust_aura": "Gwiezdna aura",
         "stardust_trail": "Gwiezdny ślad"
-      }
+      },
+      "signedOut": "Zaloguj się do Spectra, aby wybierać dekoracje. Strój zapisuje się na koncie i działa w każdej grze.",
+      "signIn": "Zaloguj się",
+      "unavailable": "Dekoracje nie są jeszcze dostępne dla Twojego konta.",
+      "offline": "Brak połączenia. To Twój ostatnio zapisany strój; zmienisz go po powrocie do sieci.",
+      "empty": "Nie opublikowano jeszcze żadnych dekoracji.",
+      "conflict": "Strój został zmieniony gdzie indziej, więc wczytano najnowszy. Wybierz ponownie."
     },
     "capePreview": "Podgląd: {name}. Jeszcze nie zapisano.",
     "saveCape": "Zapisz pelerynę"

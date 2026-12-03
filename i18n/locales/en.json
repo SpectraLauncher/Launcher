@@ -799,7 +799,12 @@
         "back": "Back",
         "tail": "Tail",
         "companion": "Companion",
-        "particles": "Particles"
+        "particles": "Particles",
+        "aura": "Aura",
+        "cloak": "Cape",
+        "cape": "Cape overlay",
+        "arms": "Arms",
+        "pet": "Pet"
       },
       "items": {
         "crystal_crown": "Crystal crown",
@@ -808,7 +813,13 @@
         "wisp": "Wisp",
         "stardust_aura": "Stardust aura",
         "stardust_trail": "Stardust trail"
-      }
+      },
+      "signedOut": "Sign in to Spectra to choose decorations. Your outfit is saved in your account and shows in every game.",
+      "signIn": "Sign in",
+      "unavailable": "Decorations are not available for your account yet.",
+      "offline": "No connection. This is your last saved outfit; changes can be made once you are back online.",
+      "empty": "No decorations have been published yet.",
+      "conflict": "Your outfit was changed elsewhere, so the latest one has been loaded. Choose again."
     },
     "capePreview": "Previewing: {name}. Not saved yet.",
     "saveCape": "Save cape"

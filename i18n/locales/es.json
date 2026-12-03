@@ -799,7 +799,12 @@
         "back": "Espalda",
         "tail": "Cola",
         "companion": "Acompañante",
-        "particles": "Partículas"
+        "particles": "Partículas",
+        "aura": "Aura",
+        "cloak": "Capa",
+        "cape": "Superposición de capa",
+        "arms": "Brazos",
+        "pet": "Mascota"
       },
       "items": {
         "crystal_crown": "Corona de cristal",
@@ -808,7 +813,13 @@
         "wisp": "Fuego fatuo",
         "stardust_aura": "Aura estelar",
         "stardust_trail": "Rastro estelar"
-      }
+      },
+      "signedOut": "Inicia sesión en Spectra para elegir decoraciones. Tu atuendo se guarda en tu cuenta y aparece en todos los juegos.",
+      "signIn": "Iniciar sesión",
+      "unavailable": "Las decoraciones aún no están disponibles para tu cuenta.",
+      "offline": "Sin conexión. Este es tu último atuendo guardado; podrás cambiarlo cuando vuelvas a estar en línea.",
+      "empty": "Todavía no se ha publicado ninguna decoración.",
+      "conflict": "Tu atuendo se cambió en otro lugar, así que se cargó el más reciente. Vuelve a elegir."
     },
     "capePreview": "Vista previa: {name}. Aún sin guardar.",
     "saveCape": "Guardar capa"

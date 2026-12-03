@@ -799,7 +799,12 @@
         "back": "Dos",
         "tail": "Queue",
         "companion": "Compagnon",
-        "particles": "Particules"
+        "particles": "Particules",
+        "aura": "Aura",
+        "cloak": "Cape",
+        "cape": "Surcouche de cape",
+        "arms": "Bras",
+        "pet": "Animal"
       },
       "items": {
         "crystal_crown": "Couronne de cristal",
@@ -808,7 +813,13 @@
         "wisp": "Feu follet",
         "stardust_aura": "Aura étoilée",
         "stardust_trail": "Traînée étoilée"
-      }
+      },
+      "signedOut": "Connecte-toi à Spectra pour choisir des décorations. Ta tenue est enregistrée sur ton compte et apparaît dans chaque jeu.",
+      "signIn": "Se connecter",
+      "unavailable": "Les décorations ne sont pas encore disponibles pour ton compte.",
+      "offline": "Pas de connexion. Voici ta dernière tenue enregistrée ; tu pourras la modifier une fois de retour en ligne.",
+      "empty": "Aucune décoration n’a encore été publiée.",
+      "conflict": "Ta tenue a été modifiée ailleurs, la plus récente a donc été chargée. Choisis à nouveau."
     },
     "capePreview": "Aperçu : {name}. Pas encore enregistré.",
     "saveCape": "Enregistrer la cape"

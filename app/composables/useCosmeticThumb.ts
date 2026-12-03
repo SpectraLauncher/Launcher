@@ -9,6 +9,11 @@ const VIEW: Record<CosmeticSlot, { turn: number, y: number, z: number }> = {
   tail: { turn: Math.PI + 0.7, y: -3, z: 38 },
   companion: { turn: -0.35, y: 9, z: 38 },
   particles: { turn: -0.35, y: -7, z: 58 },
+  aura: { turn: -0.35, y: -7, z: 58 },
+  cloak: { turn: Math.PI + 0.35, y: 0, z: 46 },
+  cape: { turn: Math.PI + 0.35, y: 0, z: 46 },
+  arms: { turn: -0.6, y: 4, z: 34 },
+  pet: { turn: -0.35, y: 9, z: 38 },
 }
 
 async function getViewer() {
@@ -19,14 +24,16 @@ async function getViewer() {
 
 /** A still picture of one cosmetic on a skin. */
 export function useCosmeticThumb() {
-  function render(id: CosmeticId, skin: string, model: 'classic' | 'slim'): Promise<string> {
+  function render(id: string, skin: string, model: 'classic' | 'slim'): Promise<string> {
     const task = queue.then(async () => {
       const v = await getViewer()
       await v.loadSkin(skin, { model: model === 'slim' ? 'slim' : 'default' })
       const item = await wearCosmetic(id, v.playerObject.skin)
+      const cape = await capeTexture(id).catch(() => null)
+      if (cape) await v.loadCape(cape)
       try {
         item.update(1.6)
-        const view = VIEW[COSMETICS.find(c => c.id === id)!.slot]
+        const view = VIEW[cosmeticSlot(id) ?? 'head']
         v.playerObject.rotation.y = view.turn
         v.camera.fov = 45
         v.camera.position.set(0, view.y, view.z)
@@ -36,6 +43,7 @@ export function useCosmeticThumb() {
         return v.canvas.toDataURL('image/png') as string
       } finally {
         item.remove()
+        if (cape) v.resetCape()
       }
     })
     queue = task.catch(() => {})

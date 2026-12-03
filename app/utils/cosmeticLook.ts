@@ -11,6 +11,10 @@ export interface CosmeticLook {
   glow?: false
   outline?: string
   mirror?: true
+  /** Pixels the whole model is raised by. */
+  height?: number
+  /** The design of a cape decoration: a preset id, or `upload:<sha512>` of the player's own picture. */
+  cape?: string
 }
 
 type Rgb = [number, number, number]

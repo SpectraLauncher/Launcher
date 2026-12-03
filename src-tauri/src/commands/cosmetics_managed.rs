@@ -13,6 +13,8 @@ pub(crate) fn is_mod(name: &str) -> bool {
 pub(crate) fn is_private_path(relative: &str) -> bool {
     let relative = relative.replace('\\', "/").to_ascii_lowercase();
     relative.strip_prefix("mods/").is_some_and(is_mod) || relative == "config/spectra-cosmetics.json"
+        // Published cosmetics the mod fetched, a copy of what anyone can download again.
+        || relative.starts_with("spectra-cosmetics-cache/")
 }
 
 pub(crate) fn update(game: &Path, marker: &Path, bytes: Option<&[u8]>) -> AppResult<()> {
@@ -88,6 +90,8 @@ mod tests {
             ("config/spectra-cosmetics.json".into(), "personal wardrobe"), ("config/public.json".into(), "setting")] {
             std::fs::write(game.join(path), bytes).unwrap();
         }
+        std::fs::create_dir_all(game.join("spectra-cosmetics-cache")).unwrap();
+        std::fs::write(game.join("spectra-cosmetics-cache/a.spectra-cosmetic"), "cached").unwrap();
         let output = root.join("export.zip");
         let mut zip = zip::ZipWriter::new(std::fs::File::create(&output).unwrap());
         // Even explicitly including the internal paths cannot put them into a
@@ -105,6 +109,7 @@ mod tests {
             std::fs::remove_file(game.join(path)).unwrap();
         }
         std::fs::remove_file(output).unwrap();
+        std::fs::remove_dir_all(game.join("spectra-cosmetics-cache")).unwrap();
         std::fs::remove_dir(game.join("mods")).unwrap();
         std::fs::remove_dir(game.join("config")).unwrap();
         std::fs::remove_dir(game).unwrap();

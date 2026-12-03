@@ -188,17 +188,24 @@
                 </button>
               </div>
               <p v-if="isMicrosoft && !capesLoading && !capesError && !capes.length" class="mt-3 text-[13px] text-muted">{{ $t('skins.capesEmpty') }}</p>
-              <p v-if="previewCape && worn.includes('moth_wings')" class="mt-4 text-[13px] text-muted">{{ $t('skins.capeHidden') }}</p>
+              <p v-if="previewCape && worn.some(id => cosmeticSlot(id) === 'back')" class="mt-4 text-[13px] text-muted">{{ $t('skins.capeHidden') }}</p>
             </template>
 
             <SkinCosmetics
               v-else
+              :items="wardrobe.items"
               :worn="worn"
               :instances="cosmeticInstances"
+              :loading="cosmeticsLoading"
+              :signed-in="wardrobe.signedIn"
+              :available="wardrobe.available"
+              :offline="wardrobe.offline"
+              :saving="cosmeticsSaving"
               :skin="shown"
               :error="cosmeticsError"
               @wear="wear"
               @retry="loadCosmetics"
+              @sign-in="spectra.login()"
             />
           </div>
         </div>
@@ -295,40 +302,81 @@ function loadIntoViewer(skin: string, model: 'classic' | 'slim') {
 
 const shownName = computed(() => selected.value.kind === 'player' ? nickname.value : selected.value.name ?? nickname.value)
 const wearing = computed(() => {
-  const list = worn.value.map(id => t(`skins.cosmetics.items.${id}`))
+  const list = worn.value.map(id => wardrobe.value.items.find(item => item.id === id)?.title ?? id)
   if (previewCape.value) list.unshift(previewCape.value.alias)
   return list.length ? list.join(', ') : t('skins.nothingWorn')
 })
 
 // --- cosmetics -------------------------------------------------------------------
-const worn = ref<CosmeticId[]>([])
-const cosmeticInstances = ref<{ id: string, name: string }[]>([])
+interface Wardrobe {
+  signedIn: boolean
+  available: boolean
+  offline: boolean
+  items: WardrobeItem[]
+  wear: string[]
+  revision: number
+  looks: Record<string, CosmeticLook>
+  instances: { id: string, name: string }[]
+}
+const wardrobe = ref<Wardrobe>({ signedIn: false, available: false, offline: false, items: [], wear: [], revision: 0, looks: {}, instances: [] })
+const worn = ref<string[]>([])
+const cosmeticInstances = computed(() => wardrobe.value.instances)
 const cosmeticsError = ref('')
+const cosmeticsLoading = ref(false)
+const cosmeticsSaving = ref(false)
+const spectra = useSpectraAccount()
+const { looks: cosmeticLooks } = useCosmeticLooks()
 
+function showWardrobe(state: Wardrobe) {
+  registerCosmetics(state.items)
+  wardrobe.value = state
+  worn.value = state.wear
+  // The preview draws them as the website wardrobe styles them, offline too.
+  if (state.signedIn) cosmeticLooks.value = state.looks
+}
+
+let loads = 0
+/** Always the account signed in now: a reply for an earlier one is dropped. */
 async function loadCosmetics() {
+  const load = ++loads
   cosmeticsError.value = ''
+  cosmeticsLoading.value = true
   try {
-    const state = await invoke<{ worn: CosmeticId[], instances: { id: string, name: string }[] }>('get_cosmetics')
-    worn.value = state.worn
-    cosmeticInstances.value = state.instances
+    const state = await invoke<Wardrobe>('get_cosmetics')
+    if (load === loads) showWardrobe(state)
   } catch (e) {
-    cosmeticsError.value = errorText(e)
+    if (load === loads) cosmeticsError.value = errorText(e)
+  } finally {
+    if (load === loads) cosmeticsLoading.value = false
   }
 }
 
-async function wear(next: CosmeticId[], slot: CosmeticSlot) {
+async function wear(next: string[], slot: CosmeticSlot) {
   const before = worn.value
   worn.value = next
   cosmeticsError.value = ''
-  // Wings and tails are behind the player.
-  stage.value?.turn(next.length > before.length && (slot === 'back' || slot === 'tail'))
+  cosmeticsSaving.value = true
+  // Wings, tails and capes are behind the player.
+  stage.value?.turn(next.length > before.length && (slot === 'back' || slot === 'tail' || slot === 'cloak'))
   try {
-    worn.value = await invoke<CosmeticId[]>('set_cosmetics', { worn: next })
+    showWardrobe(await invoke<Wardrobe>('set_cosmetics', { wear: next, revision: wardrobe.value.revision }))
   } catch (e) {
     worn.value = before
-    cosmeticsError.value = errorText(e)
+    // Changed on the website or in another window since it was read: show that outfit instead.
+    const conflict = (e as { code?: string })?.code === 'conflict'
+    if (conflict) await loadCosmetics()
+    cosmeticsError.value = conflict ? t('skins.cosmetics.conflict') : errorText(e)
+  } finally {
+    cosmeticsSaving.value = false
   }
 }
+
+// Signed in, out, or into another account: never the previous account's wardrobe.
+watch(() => spectra.user.value?.id, (now, before) => {
+  if (now === before) return
+  showWardrobe({ ...wardrobe.value, signedIn: false, items: [], wear: [], revision: 0, looks: {} })
+  loadCosmetics()
+})
 
 const openingEditor = ref(false)
 

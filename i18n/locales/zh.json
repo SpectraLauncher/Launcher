@@ -798,7 +798,12 @@
         "back": "背部",
         "tail": "尾巴",
         "companion": "伙伴",
-        "particles": "粒子"
+        "particles": "粒子",
+        "aura": "光环",
+        "cloak": "披风",
+        "cape": "披风叠加层",
+        "arms": "手臂",
+        "pet": "宠物"
       },
       "items": {
         "crystal_crown": "水晶王冠",
@@ -807,7 +812,13 @@
         "wisp": "鬼火",
         "stardust_aura": "星尘光环",
         "stardust_trail": "星尘轨迹"
-      }
+      },
+      "signedOut": "登录 Spectra 以选择装饰。你的装扮保存在账户中，并在每个游戏中显示。",
+      "signIn": "登录",
+      "unavailable": "你的账户暂时还不能使用装饰。",
+      "offline": "没有网络连接。这是你上次保存的装扮；恢复联网后即可更改。",
+      "empty": "目前还没有发布任何装饰。",
+      "conflict": "你的装扮已在别处更改，已加载最新的装扮。请重新选择。"
     },
     "capePreview": "预览：{name}，尚未保存。",
     "saveCape": "保存披风"

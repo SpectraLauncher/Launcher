@@ -43,7 +43,7 @@ const props = defineProps<{
   skin: { skin: string, model: 'classic' | 'slim' } | null
   name: string
   cape: string | null
-  worn: CosmeticId[]
+  worn: string[]
 }>()
 
 const TOOL = 'flex size-7 items-center justify-center rounded-md text-muted transition-colors hover:text-highlighted'
@@ -66,7 +66,7 @@ const spinning = ref(!window.matchMedia('(prefers-reduced-motion: reduce)').matc
 /* eslint-disable @typescript-eslint/no-explicit-any */
 let viewer: any = null
 let lib: any = null
-const on = new Map<CosmeticId, { item: WornCosmetic, look: string }>()
+const on = new Map<string, { item: WornCosmetic, look: string }>()
 const { looks, refresh: refreshLooks } = useCosmeticLooks()
 const { isSignedIn } = useSpectraAccount()
 
@@ -86,7 +86,7 @@ function showPose() {
 function frameIt() {
   if (!viewer) return
   viewer.zoom = props.worn.length ? 0.6 : 0.75
-  const crowned = props.worn.some(id => COSMETICS.find(c => c.id === id)?.slot === 'head')
+  const crowned = props.worn.some(id => cosmeticSlot(id) === 'head')
   viewer.nameTag = crowned ? null : props.name
 }
 
@@ -98,10 +98,15 @@ async function showSkin() {
 
 async function showCape() {
   if (!viewer) return
+  // A cape decoration is worn over the Minecraft cape, in the design the website wardrobe chose.
+  const cloak = props.worn.find(id => cosmeticSlot(id) === 'cloak')
+  const design = cloak ? await capeTexture(cloak, looks.value[cloak]?.cape).catch(() => null) : null
+  if (!viewer) return
   // Wings sit where the cape hangs.
-  const hidden = props.worn.some(id => COSMETICS.find(c => c.id === id)?.slot === 'back')
-  if (!props.cape || hidden) return viewer.resetCape()
-  await viewer.loadCape(props.cape, { backEquipment: elytra.value ? 'elytra' : 'cape' }).catch(() => {})
+  const hidden = props.worn.some(id => cosmeticSlot(id) === 'back')
+  const cape = design ?? props.cape
+  if (!cape || hidden) return viewer.resetCape()
+  await viewer.loadCape(cape, { backEquipment: elytra.value ? 'elytra' : 'cape' }).catch(() => {})
 }
 
 async function dress() {
@@ -164,7 +169,7 @@ onBeforeUnmount(() => {
 
 watch(() => props.skin, showSkin)
 watch(() => [props.name, props.worn], frameIt)
-watch(() => [props.cape, elytra.value, props.worn], showCape)
+watch(() => [props.cape, elytra.value, props.worn, looks.value], showCape)
 watch(() => props.worn, dress)
 watch(looks, dress, { deep: true })
 watch(isSignedIn, refreshLooks)

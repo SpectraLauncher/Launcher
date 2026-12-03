@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
-use crate::error::AppResult;
+use crate::error::{AppError, AppResult};
 use crate::models::{Account, AccountKind, Instance, Loader, Settings};
 use crate::{paths, store};
 
@@ -22,56 +22,79 @@ include!("../../resources/cosmetics/bundled.rs");
 include!("../../resources/cosmetics/forge-bundled.rs");
 include!("../../resources/cosmetics/neoforge-bundled.rs");
 
-/// What the mod brings, and the place it takes. One can be worn per place.
-const KNOWN: &[(&str, &str)] = &[
-    ("crystal_crown", "head"),
-    ("moth_wings", "back"),
-    ("fox_tail", "tail"),
-    ("wisp", "companion"),
-    ("stardust_aura", "particles"),
-    ("stardust_trail", "particles"),
-];
-
 const CONFIG: &str = "spectra-cosmetics.json";
 const ADD_MODS: &str = "-Dfabric.addMods=";
 const QUILT_ADD_MODS: &str = "-Dloader.addMods=";
 static CONFIG_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+/// The website takes bundles of up to 2 MB; the mod refuses anything larger too.
+const MAX_BUNDLE: usize = 2_500_000;
+const BUNDLE_FILES: &[&str] = &["geometry.json", "animations.json", "texture.png", "emissive.png", "channels.json",
+    "variants.json", "particle.json", "particle.png", "cape.json"];
 
-#[derive(Default, Serialize, Deserialize)]
-struct Wardrobe {
+/// The signed-in account's website wardrobe as last read: only a copy for launching
+/// offline. It belongs to one Spectra session, so another account never sees it.
+#[derive(Default, Clone, Serialize, Deserialize)]
+struct Cache {
     #[serde(default)]
-    worn: Vec<String>,
+    account: String,
+    #[serde(default)]
+    items: Vec<Value>,
+    #[serde(default)]
+    wear: Vec<String>,
+    #[serde(default)]
+    revision: u64,
+    #[serde(default)]
+    looks: Value,
 }
 
-fn wardrobe_file() -> PathBuf {
-    paths::data_root().join("cosmetics.json")
+fn cache_file() -> PathBuf {
+    paths::data_root().join("wardrobe.json")
+}
+
+/// Who the stored Spectra session belongs to, without keeping the token itself.
+fn account_key(token: Option<&str>) -> Option<String> {
+    token.map(|token| format!("{:x}", Sha256::digest(token.as_bytes()))[..32].to_string())
+}
+
+fn for_account(cache: Option<Cache>, account: Option<String>) -> Cache {
+    match (cache, account) {
+        (Some(cache), Some(account)) if cache.account == account => cache,
+        _ => Cache::default(),
+    }
+}
+
+fn cached() -> Cache {
+    let account = account_key(super::spectra::stored_token().as_deref());
+    for_account(store::read_json::<Cache>(&cache_file()).ok().flatten(), account)
 }
 
 fn worn() -> Vec<String> {
-    store::read_json::<Wardrobe>(&wardrobe_file())
-        .ok()
-        .flatten()
-        .map(|w| clean(&w.worn))
-        .unwrap_or_default()
+    cached().wear
 }
 
-fn slot_of(id: &str) -> Option<&'static str> {
-    KNOWN.iter().find(|(known, _)| *known == id).map(|(_, slot)| *slot)
+fn valid_id(id: &str) -> bool {
+    (1..=64).contains(&id.len()) && id.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
 }
 
-/// Known cosmetics only, the first one for each place.
-fn clean(ids: &[String]) -> Vec<String> {
-    let mut taken = Vec::new();
-    ids.iter()
-        .filter(|id| match slot_of(id) {
-            Some(slot) if !taken.contains(&slot) => {
-                taken.push(slot);
-                true
-            }
-            _ => false,
-        })
-        .cloned()
-        .collect()
+fn valid_hash(hash: &str) -> bool {
+    hash.len() == 128 && hash.bytes().all(|c| matches!(c, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// Ids only, never paths, each once, at most as many as the mod takes.
+fn clean(ids: &Value) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for id in ids.as_array().into_iter().flatten().filter_map(Value::as_str) {
+        if valid_id(id) && !out.iter().any(|known| known == id) && out.len() < 16 { out.push(id.to_string()); }
+    }
+    out
+}
+
+/// The bundle a catalog entry is drawn from, by the hash the website names it after.
+fn hash_of(item: &Value) -> Option<&str> {
+    let hash = item["assetUrl"].as_str()?
+        .strip_prefix("/api/catalog/decorations/files/")?
+        .strip_suffix("/bundle.spectra-cosmetic")?;
+    valid_hash(hash).then_some(hash)
 }
 
 fn bundled_mod(instance: &Instance) -> Option<&'static BundledMod> {
@@ -120,31 +143,40 @@ pub fn is_enabled(instance: &Instance, settings: &Settings) -> bool {
     settings.cosmetics_enabled && instance.cosmetics_enabled.unwrap_or(true)
 }
 
-/// The mod's settings with this choice in them. Cosmetics of the player's own
-/// making, and anything else in the file, stay.
-fn config_with(existing: Option<&str>, worn: &[String]) -> String {
+/// The mod's settings with this outfit in them: what to wear, the bundle each is
+/// drawn from and how it looks, for a game started offline. Online the mod wears the
+/// website wardrobe whatever this says. Cosmetics of the player's own making (a
+/// folder of their own beside the file), and anything else in the file, stay.
+fn config_with(existing: Option<&str>, cache: &Cache, own: impl Fn(&str) -> bool) -> String {
     let mut config = existing
         .and_then(|text| serde_json::from_str::<Value>(text).ok())
         .filter(Value::is_object)
         .unwrap_or_else(|| json!({ "everyone": false }));
-    let own = config["wear"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
-        .filter(|id| slot_of(id).is_none())
-        .map(str::to_string);
-    let wear: Vec<String> = worn.iter().cloned().chain(own).collect();
-    config["wear"] = json!(wear);
+    let kept: Vec<String> = clean(&config["wear"]).into_iter().filter(|id| own(id) && !cache.wear.contains(id)).collect();
+    let mut looks = serde_json::Map::new();
+    for id in &kept {
+        if let Some(look) = config["looks"].get(id) { looks.insert(id.clone(), look.clone()); }
+    }
+    let mut models = serde_json::Map::new();
+    for id in &cache.wear {
+        if let Some(look) = cache.looks.get(id).filter(|look| look.is_object()) { looks.insert(id.clone(), look.clone()); }
+        if let Some(hash) = cache.items.iter().find(|item| item["id"] == json!(id)).and_then(hash_of) {
+            models.insert(id.clone(), json!(hash));
+        }
+    }
+    config["wear"] = json!(cache.wear.iter().chain(&kept).collect::<Vec<_>>());
+    config["models"] = Value::Object(models);
+    config["looks"] = Value::Object(looks);
     serde_json::to_string_pretty(&config).unwrap_or_default()
 }
 
-fn write_config(id: &str, worn: &[String]) -> AppResult<()> {
+fn write_config(id: &str, cache: &Cache) -> AppResult<()> {
     let _guard = CONFIG_LOCK.lock().map_err(|_| "wardrobe configuration is busy")?;
     let dir = paths::instance_game_dir(id).join("config");
     let file = dir.join(CONFIG);
     let existing = std::fs::read_to_string(&file).ok();
-    let next = config_with(existing.as_deref(), worn);
+    let folder = dir.join("spectra-cosmetics");
+    let next = config_with(existing.as_deref(), cache, |own| folder.join(own).is_dir());
     if existing.as_deref() != Some(next.as_str()) {
         std::fs::create_dir_all(&dir)?;
         let value: Value = serde_json::from_str(&next)?;
@@ -194,8 +226,7 @@ fn prepare_launch_in(instance: &Instance, java_args: &mut Vec<String>, enabled: 
         }
     }
     let Some(artifact) = artifact else { return Ok(instance.loader.clone()) };
-    let worn = worn();
-    write_config(&instance.id, &worn)?;
+    write_config(&instance.id, &cached())?;
     java_args.push("-Dspectra.cosmetics.launcher=true".into());
     if forge { return Ok(instance.loader.clone()); }
     let jar = mod_jar(artifact)?;
@@ -291,41 +322,155 @@ pub struct WorksIn {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CosmeticsState {
-    pub worn: Vec<String>,
+    pub signed_in: bool,
+    /// False while the website keeps decorations to its staff.
+    pub available: bool,
+    /// The copy from the last time the website answered.
+    pub offline: bool,
+    pub items: Vec<Value>,
+    pub wear: Vec<String>,
+    pub revision: u64,
+    pub looks: Value,
     /// The instances that show them.
     pub instances: Vec<WorksIn>,
 }
 
-#[tauri::command]
-pub async fn get_cosmetics() -> AppResult<CosmeticsState> {
-    crate::blocking(|| {
-        Ok(CosmeticsState {
-            worn: worn(),
-            instances: supported_instances().into_iter().map(|i| WorksIn { id: i.id, name: i.name }).collect(),
-        })
+const WARDROBE: &str = "/api/catalog/decorations/wardrobe";
+
+async fn state(cache: Cache, signed_in: bool, available: bool, offline: bool) -> AppResult<CosmeticsState> {
+    let instances = crate::blocking(|| Ok(supported_instances())).await?;
+    Ok(CosmeticsState {
+        signed_in, available, offline,
+        items: cache.items, wear: cache.wear, revision: cache.revision,
+        looks: if cache.looks.is_object() { cache.looks } else { json!({}) },
+        instances: instances.into_iter().map(|i| WorksIn { id: i.id, name: i.name }).collect(),
     })
-    .await
+}
+
+/// Keeps the copy and puts the outfit in every game that shows cosmetics. A running
+/// game reads its file again by itself.
+fn keep(cache: &Cache) -> AppResult<()> {
+    store::write_json(&cache_file(), cache)?;
+    let settings = super::settings::load()?;
+    for instance in supported_instances() {
+        if !is_enabled(&instance, &settings) { continue; }
+        if paths::instance_game_dir(&instance.id).join("config").join(CONFIG).exists() {
+            if let Err(e) = write_config(&instance.id, cache) {
+                log::warn!("could not update the cosmetics of {}: {}", instance.id, e.message);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The website's catalog, wardrobe and looks, read for the account signed in now.
+async fn sync() -> AppResult<Cache> {
+    let account = account_key(super::spectra::stored_token().as_deref()).ok_or_else(|| AppError::auth("not signed in"))?;
+    let catalog = super::spectra::call("GET", "/api/catalog/decorations", None).await?;
+    let wardrobe = super::spectra::call("GET", WARDROBE, None).await?;
+    let looks = super::spectra::call("GET", "/api/cosmetics/looks", None).await.map(|v| v["looks"].clone()).unwrap_or_default();
+    // Signed out or into another account while this was read: none of it is theirs.
+    if account_key(super::spectra::stored_token().as_deref()).as_deref() != Some(account.as_str()) {
+        return Err(AppError::auth("the account changed"));
+    }
+    let cache = Cache {
+        account,
+        items: catalog["items"].as_array().cloned().unwrap_or_default(),
+        wear: clean(&wardrobe["wear"]),
+        revision: wardrobe["revision"].as_u64().unwrap_or(0),
+        looks,
+    };
+    let kept = cache.clone();
+    crate::blocking(move || keep(&kept)).await?;
+    Ok(cache)
 }
 
 #[tauri::command]
-pub async fn set_cosmetics(worn: Vec<String>) -> AppResult<Vec<String>> {
-    crate::blocking(move || {
-        let settings = super::settings::load()?;
-        let worn = clean(&worn);
-        store::write_json(&wardrobe_file(), &Wardrobe { worn: worn.clone() })?;
-        // A running game reads the file again by itself.
-        for instance in supported_instances() {
-            if !is_enabled(&instance, &settings) { continue; }
-            if paths::instance_game_dir(&instance.id).join("config").join(CONFIG).exists() {
-                if let Err(e) = write_config(&instance.id, &worn) {
-                    log::warn!("could not update the cosmetics of {}: {}", instance.id, e.message);
-                }
-            }
+pub async fn get_cosmetics() -> AppResult<CosmeticsState> {
+    if super::spectra::stored_token().is_none() { return state(Cache::default(), false, false, false).await; }
+    match sync().await {
+        Ok(cache) => state(cache, true, true, false).await,
+        Err(_) if super::spectra::stored_token().is_none() => state(Cache::default(), false, false, false).await,
+        Err(error) if error.code == "not_found" => state(Cache::default(), true, false, false).await,
+        Err(error) => {
+            log::warn!("showing the saved wardrobe: {}", error.message);
+            let cache = crate::blocking(|| Ok(cached())).await?;
+            state(cache, true, true, true).await
         }
-        Ok(worn)
-    })
-    .await
+    }
+}
+
+/// Saves the outfit to the website wardrobe. Its options stay there, so a cosmetic
+/// put back on looks as it did. A stale revision is refused with `conflict`.
+#[tauri::command]
+pub async fn set_cosmetics(wear: Vec<String>, revision: u64) -> AppResult<CosmeticsState> {
+    let account = account_key(super::spectra::stored_token().as_deref()).ok_or_else(|| AppError::auth("not signed in"))?;
+    let saved = super::spectra::call("PUT", WARDROBE, Some(json!({ "wear": wear, "revision": revision }))).await?;
+    let cache = crate::blocking(move || {
+        let mut cache = cached();
+        if cache.account != account { cache = Cache { account, ..Cache::default() }; }
+        cache.wear = clean(&saved["wear"]);
+        cache.revision = saved["revision"].as_u64().unwrap_or(revision + 1);
+        keep(&cache)?;
+        Ok(cache)
+    }).await?;
+    state(cache, true, true, false).await
+}
+
+/// A published bundle for the preview, checked against the hash it is named after.
+/// Only ever read as JSON and pictures, never run.
+fn verified_bundle(bytes: &[u8], hash: &str) -> AppResult<Value> {
+    if bytes.len() > MAX_BUNDLE { return Err(AppError::invalid("cosmetic bundle is too large")); }
+    if format!("{:x}", sha2::Sha512::digest(bytes)) != hash { return Err(AppError::invalid("cosmetic bundle does not match its hash")); }
+    let mut bundle: Value = serde_json::from_slice(bytes).map_err(|_| AppError::invalid("invalid cosmetic bundle"))?;
+    let slot = bundle["slot"].as_str().unwrap_or("");
+    if bundle["format"] != json!(1) || slot.is_empty() || slot.len() > 16 || !slot.bytes().all(|c| c.is_ascii_lowercase()) {
+        return Err(AppError::invalid("unsupported cosmetic bundle"));
+    }
+    let files = bundle["files"].as_object_mut().ok_or_else(|| AppError::invalid("invalid cosmetic bundle"))?;
+    files.retain(|name, _| BUNDLE_FILES.contains(&name.as_str()));
+    Ok(json!({ "slot": bundle["slot"], "files": bundle["files"] }))
+}
+
+#[tauri::command]
+pub async fn cosmetic_bundle(hash: String) -> AppResult<Value> {
+    if !valid_hash(&hash) { return Err(AppError::invalid("invalid cosmetic bundle")); }
+    let dir = paths::data_root().join("cosmetics").join("bundles");
+    let file = dir.join(format!("{hash}.spectra-cosmetic"));
+    if let Ok(bytes) = std::fs::read(&file) {
+        match verified_bundle(&bytes, &hash) {
+            Ok(bundle) => return Ok(bundle),
+            Err(_) => { let _ = std::fs::remove_file(&file); }
+        }
+    }
+    let token = super::spectra::stored_token().ok_or_else(|| AppError::auth("not signed in"))?;
+    let mut response = crate::http()
+        .get(format!("{}/api/catalog/decorations/files/{hash}/bundle.spectra-cosmetic", super::spectra::SITE))
+        .header("origin", super::spectra::ORIGIN)
+        .bearer_auth(token)
+        .timeout(std::time::Duration::from_secs(30))
+        .send().await.map_err(|e| AppError::network(format!("network error: {e}")))?;
+    if !response.status().is_success() { return Err(AppError::not_found("cosmetic bundle unavailable")); }
+    if response.content_length().is_some_and(|length| length > MAX_BUNDLE as u64) { return Err(AppError::invalid("cosmetic bundle is too large")); }
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|e| AppError::network(format!("network error: {e}")))? {
+        if bytes.len() + chunk.len() > MAX_BUNDLE { return Err(AppError::invalid("cosmetic bundle is too large")); }
+        bytes.extend_from_slice(&chunk);
+    }
+    let bundle = verified_bundle(&bytes, &hash)?;
+    crate::blocking(move || {
+        std::fs::create_dir_all(&dir)?;
+        let temporary = dir.join(format!("{hash}.{}.tmp", uuid::Uuid::new_v4()));
+        std::fs::write(&temporary, &bytes)?;
+        if let Err(error) = std::fs::rename(&temporary, &file) {
+            let _ = std::fs::remove_file(&temporary);
+            return Err(error.into());
+        }
+        Ok(())
+    }).await?;
+    Ok(bundle)
 }
 
 #[cfg(test)]
@@ -405,7 +550,9 @@ mod tests {
 
     fn assert_cosmetic_assets<R: std::io::Read + std::io::Seek>(jar: &mut zip::ZipArchive<R>) {
         assert!(jar.by_name("cosmetics/wisp/particle.json").is_err(), "Wisp must not add an implicit particle effect");
-        for (id, slot) in KNOWN {
+        const BUILTIN: &[(&str, &str)] = &[("crystal_crown", "head"), ("moth_wings", "back"), ("fox_tail", "tail"),
+            ("wisp", "companion"), ("stardust_aura", "particles"), ("stardust_trail", "particles")];
+        for (id, slot) in BUILTIN {
             let files = if *slot == "particles" { ["particle.json", "particle.png"] } else { ["geometry.json", "texture.png"] };
             for file in files { assert!(jar.by_name(&format!("cosmetics/{id}/{file}")).is_ok(), "{id}/{file}"); }
             if *slot == "particles" {
@@ -429,12 +576,75 @@ mod tests {
         instance
     }
 
+    fn hash(letter: char) -> String {
+        letter.to_string().repeat(128)
+    }
+
+    fn outfit(wear: &[&str]) -> Cache {
+        Cache {
+            account: "a".into(),
+            items: vec![
+                json!({"id": "wisp", "builtinId": "wisp", "assetUrl": format!("/api/catalog/decorations/files/{}/bundle.spectra-cosmetic", hash('a'))}),
+                json!({"id": "Hx7Lk2Qa", "slot": "head", "assetUrl": format!("/api/catalog/decorations/files/{}/bundle.spectra-cosmetic", hash('b'))}),
+                json!({"id": "Bad0Url0", "slot": "back", "assetUrl": "https://elsewhere.example/x.spectra-cosmetic"}),
+            ],
+            wear: ids(wear),
+            revision: 4,
+            looks: json!({"Hx7Lk2Qa": {"height": 1}, "wisp": {"mirror": true}, "fox_tail": {"hue": 10}}),
+        }
+    }
+
     #[test]
-    fn one_known_cosmetic_per_place() {
-        assert_eq!(clean(&ids(&["wisp", "fox_tail", "wisp", "nope", "../x"])), ids(&["wisp", "fox_tail"]));
-        assert!(clean(&[]).is_empty());
-        assert_eq!(clean(&ids(&["crystal_crown", "stardust_aura", "stardust_trail", "wisp"])), ids(&["crystal_crown", "stardust_aura", "wisp"]));
-        assert_eq!(clean(&ids(&["stardust_trail", "stardust_aura"])), ids(&["stardust_trail"]));
+    fn any_decoration_id_but_never_a_path() {
+        assert_eq!(clean(&json!(["wisp", "Hx7Lk2Qa", "wisp", "../x", "a/b", "", 7, "x".repeat(65)])), ids(&["wisp", "Hx7Lk2Qa"]));
+        assert!(clean(&json!(null)).is_empty());
+        assert_eq!(clean(&json!((0..40).map(|i| format!("id{i}")).collect::<Vec<_>>())).len(), 16);
+        assert_eq!(hash_of(&outfit(&[]).items[1]), Some(hash('b').as_str()));
+        assert_eq!(hash_of(&outfit(&[]).items[2]), None);
+        assert_eq!(hash_of(&json!({"assetUrl": "/api/catalog/decorations/files/../../x/bundle.spectra-cosmetic"})), None);
+    }
+
+    #[test]
+    fn another_account_never_sees_the_saved_wardrobe() {
+        let first = account_key(Some("first-token")).unwrap();
+        let second = account_key(Some("second-token")).unwrap();
+        assert_ne!(first, second);
+        assert_eq!(first.len(), 32);
+        assert!(!first.contains("first"));
+        let saved = Cache { account: first.clone(), ..outfit(&["Hx7Lk2Qa"]) };
+        assert_eq!(for_account(Some(saved.clone()), Some(first)).wear, ids(&["Hx7Lk2Qa"]));
+        assert!(for_account(Some(saved.clone()), Some(second)).wear.is_empty());
+        assert!(for_account(Some(saved), None).wear.is_empty());
+    }
+
+    #[test]
+    fn a_new_decoration_is_worn_with_its_bundle_and_look_and_taken_off_cleanly() {
+        let worn: Value = serde_json::from_str(&config_with(None, &outfit(&["Hx7Lk2Qa", "wisp"]), |_| false)).unwrap();
+        assert_eq!(worn, json!({
+            "everyone": false, "wear": ["Hx7Lk2Qa", "wisp"],
+            "models": {"Hx7Lk2Qa": hash('b'), "wisp": hash('a')},
+            "looks": {"Hx7Lk2Qa": {"height": 1}, "wisp": {"mirror": true}},
+        }));
+        let off: Value = serde_json::from_str(&config_with(Some(&worn.to_string()), &outfit(&["wisp"]), |_| false)).unwrap();
+        assert_eq!(off["wear"], json!(["wisp"]));
+        assert_eq!(off["models"], json!({"wisp": hash('a')}));
+        assert_eq!(off["looks"], json!({"wisp": {"mirror": true}}));
+    }
+
+    #[test]
+    fn verified_bundles_only() {
+        let bundle = json!({"format": 1, "slot": "head", "files": {"geometry.json": {}, "texture.png": "iVBOR", "../../escape.png": "x", "run.sh": "rm"}}).to_string();
+        let named = format!("{:x}", sha2::Sha512::digest(bundle.as_bytes()));
+        let read = verified_bundle(bundle.as_bytes(), &named).unwrap();
+        assert_eq!(read["slot"], "head");
+        assert_eq!(read["files"].as_object().unwrap().keys().collect::<Vec<_>>(), vec!["geometry.json", "texture.png"]);
+        assert!(verified_bundle(bundle.as_bytes(), &hash('a')).is_err(), "a bundle that does not match its hash");
+        let huge = vec![b' '; MAX_BUNDLE + 1];
+        assert!(verified_bundle(&huge, &format!("{:x}", sha2::Sha512::digest(&huge))).is_err());
+        for broken in [r#"{"format":2,"slot":"head","files":{}}"#, r#"{"format":1,"slot":"../x","files":{}}"#, r#"{"format":1,"slot":"head"}"#, "[]", "nope"] {
+            assert!(verified_bundle(broken.as_bytes(), &format!("{:x}", sha2::Sha512::digest(broken.as_bytes()))).is_err(), "{broken}");
+        }
+        for bad in ["../../etc/passwd", &hash('A'), &hash('a')[1..], ""] { assert!(!valid_hash(bad), "{bad}"); }
     }
 
     #[test]
@@ -489,13 +699,14 @@ mod tests {
 
     #[test]
     fn keeps_what_the_player_put_in_the_file() {
-        let old = r#"{ "wear": ["my_hat", "wisp"], "everyone": true, "note": 1 }"#;
-        let new: Value = serde_json::from_str(&config_with(Some(old), &ids(&["fox_tail"]))).unwrap();
-        assert_eq!(new, json!({ "wear": ["fox_tail", "my_hat"], "everyone": true, "note": 1 }));
+        let old = r#"{ "wear": ["my_hat", "wisp", "stale_old"], "looks": {"my_hat": {"hue": 3}, "stale_old": {"hue": 1}}, "everyone": true, "note": 1 }"#;
+        let new: Value = serde_json::from_str(&config_with(Some(old), &outfit(&["Hx7Lk2Qa"]), |id| id == "my_hat")).unwrap();
+        assert_eq!(new, json!({ "wear": ["Hx7Lk2Qa", "my_hat"], "everyone": true, "note": 1,
+            "models": {"Hx7Lk2Qa": hash('b')}, "looks": {"my_hat": {"hue": 3}, "Hx7Lk2Qa": {"height": 1}} }));
 
         for broken in [None, Some("{ oops"), Some("[]")] {
-            let fresh: Value = serde_json::from_str(&config_with(broken, &ids(&["wisp"]))).unwrap();
-            assert_eq!(fresh, json!({ "wear": ["wisp"], "everyone": false }));
+            let fresh: Value = serde_json::from_str(&config_with(broken, &outfit(&["wisp"]), |_| true)).unwrap();
+            assert_eq!(fresh, json!({ "wear": ["wisp"], "everyone": false, "models": {"wisp": hash('a')}, "looks": {"wisp": {"mirror": true}} }));
         }
     }
 

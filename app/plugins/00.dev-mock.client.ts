@@ -94,6 +94,26 @@ export default defineNuxtPlugin(() => {
 
   let presence = 'visible'
   let wardrobe: string[] = []
+  let wardrobeRevision = 3
+  let conflicted = false
+  // The bundled six and one published decoration, as the website's catalog lists them.
+  const DRAGON = 'f'.repeat(128)
+  const wardrobeItems = [
+    ...[['crystal_crown', 'Crystal crown', 'head'], ['moth_wings', 'Moth wings', 'back'], ['fox_tail', 'Fox tail', 'tail'], ['wisp', 'Wisp', 'companion'],
+      ['stardust_aura', 'Stardust aura', 'particles'], ['stardust_trail', 'Stardust trail', 'particles']].map(([id, title, slot]) => ({ id, title, slot, builtinId: id })),
+    { id: 'DrgW1ngs', title: 'Ender dragon wings', slot: 'back', assetUrl: `/api/catalog/decorations/files/${DRAGON}/bundle.spectra-cosmetic` },
+  ]
+  // ?signedout, ?unavailable (the catalog is still staff-only), ?offline (the last saved copy).
+  const mockWardrobe = () => {
+    const query = new URLSearchParams(location.search)
+    const signedIn = !query.has('signedout')
+    return {
+      signedIn, available: signedIn && !query.has('unavailable'), offline: query.has('offline'),
+      items: signedIn ? wardrobeItems : [], wear: signedIn ? wardrobe : [], revision: wardrobeRevision, looks: { DrgW1ngs: { height: 1 } },
+      instances: query.has('nofabric') ? [] : [{ id: 'cobblemon', name: 'Cobblemon Official Modpack' }],
+    }
+  }
+  const base64 = async (url: string) => btoa(String.fromCharCode(...new Uint8Array(await (await fetch(url)).arrayBuffer())))
   const capePicture = (colour: string) => {
     const canvas = document.createElement('canvas')
     canvas.width = 64
@@ -223,8 +243,21 @@ export default defineNuxtPlugin(() => {
       case 'plugin:store|get': return [null, false]
       case 'plugin:app|version': return '1.1.0'
       case 'get_settings': return structuredClone(settings)
-      case 'get_cosmetics': return { worn: wardrobe, instances: new URLSearchParams(location.search).has('nofabric') ? [] : [{ id: 'cobblemon', name: 'Cobblemon Official Modpack' }] }
-      case 'set_cosmetics': if (new URLSearchParams(location.search).has('nowear')) throw { code: 'io', message: 'disk error' }; return (wardrobe = args?.worn)
+      case 'get_cosmetics': return mockWardrobe()
+      case 'cosmetic_bundle': return (async () => ({ slot: 'back', files: {
+        'geometry.json': await (await fetch('/cosmetics/ender_dragon_wings/geometry.json')).json(),
+        'animations.json': await (await fetch('/cosmetics/ender_dragon_wings/animations.json')).json(),
+        'texture.png': await base64('/cosmetics/ender_dragon_wings/texture.png'),
+      } }))()
+      // ?conflict: the first save is refused as if the outfit changed on the website.
+      case 'set_cosmetics': {
+        const query = new URLSearchParams(location.search)
+        if (query.has('nowear')) throw { code: 'network', message: 'network error' }
+        if (query.has('conflict') && !conflicted) { conflicted = true; wardrobeRevision++; throw { code: 'conflict', message: 'Your outfit changed in another window.' } }
+        if (args?.revision !== wardrobeRevision) throw { code: 'conflict', message: 'Your outfit changed in another window.' }
+        wardrobe = args?.wear; wardrobeRevision++
+        return mockWardrobe()
+      }
       case 'save_skin_png': return { id: 's2', name: args?.name, model: args?.model, active: false, created_at: ago(0) }
       case 'apply_skin': return null
       case 'import_player_skin': return { id: 's1', name: 'Explorer', model: 'classic', active: true, created_at: ago(20) }

@@ -7,17 +7,17 @@ export async function loadParticlePreview(id: string) {
   if (!['stardust_aura', 'stardust_trail'].includes(id)) return null
   const response = await fetch(`/cosmetics/${id}/particle.json`)
   if (!response.ok) throw new Error(`Missing particle definition: ${id}`)
-  return { id, file: await response.json() }
+  return { id, file: await response.json(), picture: undefined as string | undefined }
 }
 
 type Preview = NonNullable<Awaited<ReturnType<typeof loadParticlePreview>>>
 const textures = new Map<string, Promise<Texture>>()
 
-export async function wearParticlePreview({ id, file }: Preview, skin: Object3D, tint: ((rgb: [number, number, number]) => [number, number, number]) | null = null): Promise<WornCosmetic> {
+export async function wearParticlePreview({ id, file, picture }: Preview, skin: Object3D, tint: ((rgb: [number, number, number]) => [number, number, number]) | null = null): Promise<WornCosmetic> {
   const three = await import('three')
   let loading = textures.get(id)
   if (!loading) {
-    loading = new three.TextureLoader().loadAsync(`/cosmetics/${id}/particle.png`).then(texture => {
+    loading = new three.TextureLoader().loadAsync(picture ?? `/cosmetics/${id}/particle.png`).then(texture => {
       texture.magFilter = texture.minFilter = three.NearestFilter
       texture.generateMipmaps = false
       return texture

@@ -3,7 +3,7 @@ import { loadParticlePreview, wearParticlePreview } from './particlePreview'
 import { cosmeticShift, type CosmeticLook } from './cosmeticLook'
 import { bakeTints, channelMap } from './bedrock'
 
-export const COSMETICS_VERSION = '0.6.1'
+export const COSMETICS_VERSION = '0.7.0'
 
 export const COSMETICS = [
   { id: 'crystal_crown', slot: 'head' },
@@ -17,9 +17,53 @@ export const COSMETICS = [
 export type CosmeticId = typeof COSMETICS[number]['id']
 // Bundled onboarding samples; these do not add items to the player's wardrobe.
 export const ONBOARDING_COSMETICS = ['ender_dragon_wings', 'enchanted_arm', 'fire_cloak_overlay'] as const
-export type PreviewCosmeticId = CosmeticId | typeof ONBOARDING_COSMETICS[number]
-export type CosmeticSlot = typeof COSMETICS[number]['slot']
-export const COSMETIC_SLOTS: CosmeticSlot[] = ['particles', 'head', 'back', 'tail', 'companion']
+export type PreviewCosmeticId = string
+/** Every place the website has, in the order the wardrobe lists them. */
+export const COSMETIC_SLOTS = ['particles', 'aura', 'head', 'back', 'cloak', 'cape', 'arms', 'tail', 'companion', 'pet'] as const
+export type CosmeticSlot = typeof COSMETIC_SLOTS[number]
+
+/** A published decoration as the website's catalog lists it. */
+export interface WardrobeItem {
+  id: string
+  title: string
+  slot: CosmeticSlot
+  builtinId?: string
+  assetUrl?: string
+  cape?: { presets?: { id: string, label: string }[] }
+}
+
+const catalog = new Map<string, WardrobeItem>()
+/** What the wardrobe last read, so the preview knows where each decoration goes and what it is drawn from. */
+export function registerCosmetics(items: WardrobeItem[]) {
+  for (const item of items) catalog.set(item.id, item)
+}
+export const cosmeticSlot = (id: string): CosmeticSlot | undefined => catalog.get(id)?.slot ?? COSMETICS.find(c => c.id === id)?.slot
+
+interface Bundle { slot: string, files: Record<string, unknown> }
+const bundles = new Map<string, Promise<Bundle>>()
+/** A published decoration's files, checked against its hash by the launcher and kept for offline use. */
+function bundleOf(id: string): Promise<Bundle> | null {
+  const hash = /\/files\/([a-f0-9]{128})\/bundle\.spectra-cosmetic$/.exec(catalog.get(id)?.assetUrl ?? '')?.[1]
+  if (!hash) return null
+  let loading = bundles.get(hash)
+  if (!loading) {
+    loading = import('@tauri-apps/api/core').then(({ invoke }) => invoke<Bundle>('cosmetic_bundle', { hash }))
+    bundles.set(hash, loading)
+    loading.catch(() => bundles.delete(hash))
+  }
+  return loading
+}
+
+const pngUrl = (value: unknown) => typeof value === 'string' && value ? `data:image/png;base64,${value}` : null
+
+/** The picture a cape decoration shows for the chosen design, or its first. */
+export async function capeTexture(id: string, design?: string): Promise<string | null> {
+  if (cosmeticSlot(id) !== 'cloak') return null
+  const bundle = await bundleOf(id)
+  if (!bundle) return null
+  const presets = (bundle.files['cape.json'] as { presets?: { id: string, texture: string }[] } | undefined)?.presets ?? []
+  return pngUrl((presets.find(p => p.id === design) ?? presets[0])?.texture ?? bundle.files['texture.png'])
+}
 
 /** The skin of a skinview3d player: a part per limb, y up. */
 export type SkinParts = Object3D & Record<'head' | 'body' | 'rightArm' | 'leftArm' | 'rightLeg' | 'leftLeg', Object3D>
@@ -42,22 +86,30 @@ function load(id: PreviewCosmeticId, classic = false): Promise<Files> {
   if (known) return known
   const loading = (async () => {
     const three = await import('three')
+    // The bundled six and the onboarding samples ship with the launcher; the rest come published.
+    const bundle = COSMETICS.some(c => c.id === id) || ONBOARDING_COSMETICS.some(sample => sample === id) ? null : await bundleOf(id)
     const json = async (name: string) => {
+      if (bundle) return bundle.files[name] ?? null
       const res = await fetch(`/cosmetics/${id}/${name}`)
       return res.ok ? await res.json() : null
     }
     const picture = async (name: string) => {
-      const texture = await new three.TextureLoader().loadAsync(`/cosmetics/${id}/${name}`)
+      const url = bundle ? pngUrl(bundle.files[name]) : `/cosmetics/${id}/${name}`
+      if (!url) throw new Error(`Missing ${name}`)
+      const texture = await new three.TextureLoader().loadAsync(url)
       texture.magFilter = texture.minFilter = three.NearestFilter
       texture.generateMipmaps = false
       texture.flipY = false
       return texture
     }
-    const particleOnly = COSMETICS.find(c => c.id === id)?.slot === 'particles'
+    const particleOnly = bundle ? !bundle.files['geometry.json'] : cosmeticSlot(id) === 'particles'
+    const effect = bundle?.files['particle.json']
     const [geometry, animations, particles, channels] = await Promise.all([
-      particleOnly ? null : json(classic ? 'classic.geometry.json' : 'geometry.json'),
+      particleOnly ? null : json(classic && !bundle ? 'classic.geometry.json' : 'geometry.json'),
       particleOnly ? null : json('animations.json'),
-      ONBOARDING_COSMETICS.some(sample => sample === id) ? null : loadParticlePreview(id as CosmeticId),
+      bundle
+        ? (effect ? { id: `${id}:${catalog.get(id)?.assetUrl}`, file: effect, picture: pngUrl(bundle.files['particle.png']) ?? undefined } : null)
+        : ONBOARDING_COSMETICS.some(sample => sample === id) ? null : loadParticlePreview(id),
       particleOnly ? null : json('channels.json').catch(() => null),
     ])
     return {
@@ -67,7 +119,7 @@ function load(id: PreviewCosmeticId, classic = false): Promise<Files> {
       idle: animations ? parseAnimation(animations, 'idle') : null,
       texture: geometry ? await picture('texture.png') : null,
       emissive: geometry ? await picture('emissive.png').catch(() => null) : null,
-      particles,
+      particles: particles as Files['particles'],
     }
   })()
   files.set(key, loading)
@@ -188,6 +240,7 @@ export async function wearCosmetic(id: PreviewCosmeticId, skin: SkinParts, look?
     if (bone.name === 'cape' && cape) root.rotation.y = Math.PI
     // skinview3d turns the body around its middle, the game around the neck.
     if (bone.part === 'body') root.position.y = 6
+    root.position.y += look?.height ?? 0
     root.add(outer)
     roots.push(root)
     const part = bone.name === 'cape' && cape ? cape : bone.part && bone.part !== 'root' ? skin[bone.part] : skin
