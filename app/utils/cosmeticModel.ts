@@ -4,7 +4,7 @@ import { cosmeticShift, type CosmeticLook } from './cosmeticLook'
 import { bakeTints, channelMap } from './bedrock'
 import { holdPlayerVisibility } from './playerVisibility'
 
-export const COSMETICS_VERSION = '0.7.1'
+export const COSMETICS_VERSION = '0.7.2'
 
 export const COSMETICS = [
   { id: 'crystal_crown', slot: 'head' },
@@ -195,7 +195,8 @@ export async function wearCosmetic(id: PreviewCosmeticId, skin: SkinParts, look?
   const painted = await recolor(texture, emissive, cosmeticShift(look, 'base'), cosmeticShift(look, 'glow'), tints)
   const hidden = new Set(look?.hide ?? [])
 
-  const solid = new three.MeshStandardMaterial({ map: painted?.texture ?? texture, side: three.DoubleSide, alphaTest: 0.1 })
+  const translucent = (geometry as any)?.['minecraft:geometry']?.[0]?.description?.spectra_translucent === true
+  const solid = new three.MeshStandardMaterial({ map: painted?.texture ?? texture, side: three.DoubleSide, alphaTest: translucent ? .001 : .1, transparent: translucent, depthWrite: !translucent })
   const ink = new three.MeshBasicMaterial({ color: look?.outline ?? 0x080a0c, side: three.BackSide })
   const glow = emissive && look?.glow !== false && new three.MeshBasicMaterial({
     map: painted?.emissive ?? emissive, side: three.DoubleSide, transparent: true, depthWrite: false, blending: three.AdditiveBlending,

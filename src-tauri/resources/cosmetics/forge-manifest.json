@@ -5,7 +5,7 @@
     "minimumLoader": "11.15.1.2318-1.8.9",
     "java": 8,
     "file": "spectra-cosmetics-forge-1.8.9.jar",
-    "sha256": "d276d485ef570dcd49ef965cee4a662d1c1190d18f9a724adc89a60b846b9ec4"
+    "sha256": "413f3bfffd88763302a3f99aed7b1731d0a7f7cfb722330028197e76542486ee"
   },
   {
     "minecraft": "1.12.2",
@@ -13,7 +13,7 @@
     "minimumLoader": "14.23.5.2864",
     "java": 8,
     "file": "spectra-cosmetics-forge-1.12.2.jar",
-    "sha256": "0bc28c3d63aff989a40db8c50b60a85188a0b5180c99e5e7285d3ff7c64a62fa"
+    "sha256": "7975b59a0100ce66d0cd7976fe9e6f38b372c44cbc52a054049020b0d378cdee"
   },
   {
     "minecraft": "1.16.5",
@@ -21,7 +21,7 @@
     "minimumLoader": "36.2.42",
     "java": 8,
     "file": "spectra-cosmetics-forge-1.16.5.jar",
-    "sha256": "a6faa58361ee3c6a20b4aa5904945439d3bc7d810fcbc1faa174bc1d9786c476"
+    "sha256": "402b5fbf6f080680b76e6eb658054b7d30b8cc39eb1aca308e9a1c25bb81cef9"
   },
   {
     "minecraft": "1.17.1",
@@ -29,7 +29,7 @@
     "minimumLoader": "37.1.1",
     "java": 16,
     "file": "spectra-cosmetics-forge-1.17.1.jar",
-    "sha256": "5087d03c888054e7d871d2e8ebbcc80f3e142729bd7017314bdd5e548eb41b82"
+    "sha256": "e31adf3489ce7bd1a7f12090593cfb435712eae63ac908d2d2b7f2ac7e407fbb"
   },
   {
     "minecraft": "1.18.2",
@@ -37,7 +37,7 @@
     "minimumLoader": "40.3.12",
     "java": 17,
     "file": "spectra-cosmetics-forge-1.18.2.jar",
-    "sha256": "75a4062f7bf96aefdf5ccfa8608f0d9c6f5a14315f65766a0dac030e10dcf3d6"
+    "sha256": "a55255c5fbd8f9eb3e3e061c9649de222af678eaaaa36472787213f430cde8ab"
   },
   {
     "minecraft": "1.19.2",
@@ -45,7 +45,7 @@
     "minimumLoader": "43.5.2",
     "java": 17,
     "file": "spectra-cosmetics-forge-1.19.2.jar",
-    "sha256": "2d8a4b5793b335d8763fd87ed51cfdf778f881479142f0d14b9ab1c05bba8b0b"
+    "sha256": "7838da4da89edda0f429056cc8edaba3b07073d46c5094eb06f577120a1bb4be"
   },
   {
     "minecraft": "1.20.1",
@@ -53,7 +53,7 @@
     "minimumLoader": "47.4.29",
     "java": 17,
     "file": "spectra-cosmetics-forge-1.20.1.jar",
-    "sha256": "614217d1808e23d437e6752d82da457f348b4f2e3a7bd7aff169341a365167ef"
+    "sha256": "50b4e3bf1fd38e8bd33efe5101716082b1dbd475d4c38aa44b6bd7fc7314d081"
   },
   {
     "minecraft": "1.20.4",
@@ -61,7 +61,7 @@
     "minimumLoader": "49.2.13",
     "java": 17,
     "file": "spectra-cosmetics-forge-1.20.4.jar",
-    "sha256": "c7089250073149321838094af55ac644417e719a7d9ca263efce9c44a809ed2b"
+    "sha256": "481784c0ea1175318eaf9ebd67a32482f7c5d4e5d213fdc9d90d25dc7a65ffc4"
   },
   {
     "minecraft": "1.20.6",
@@ -69,7 +69,7 @@
     "minimumLoader": "50.2.15",
     "java": 21,
     "file": "spectra-cosmetics-forge-1.20.6.jar",
-    "sha256": "b684c60c6119cfde9ef43276623a7e7148ff8544f6f5cbc394844784a62f0f7a"
+    "sha256": "a9884f84790cf51b74b453d9d4bef6531c711f8483152eb54a5ecbfbd30cedd8"
   },
   {
     "minecraft": "1.21",
@@ -77,7 +77,7 @@
     "minimumLoader": "51.0.33",
     "java": 21,
     "file": "spectra-cosmetics-forge-1.21.jar",
-    "sha256": "66e62209ac068d03777449216cd04d095ae5f128b36e6765a50f0d61a054a8e1"
+    "sha256": "3bf61dfc73b9e5fdd4069d635312c333709f368dbacf460036e17c620f30b524"
   },
   {
     "minecraft": "1.21.1",
@@ -85,7 +85,7 @@
     "minimumLoader": "52.1.21",
     "java": 21,
     "file": "spectra-cosmetics-forge-1.21.1.jar",
-    "sha256": "b760bb177e818bc8e8c80ef0c0be11fe62023daed5904f369cd77a99310dbeaf"
+    "sha256": "6a24b3053f31077524bb560fd99e9d99ee8d12aa18f0a7dfce6b3967e522dbaa"
   },
   {
     "minecraft": "1.21.4",
@@ -93,7 +93,7 @@
     "minimumLoader": "54.1.22",
     "java": 21,
     "file": "spectra-cosmetics-forge-1.21.4.jar",
-    "sha256": "e4d988c8a48e4d1db23aa7543647cc93c89a304bfa12111dcc7f506a98a33ceb"
+    "sha256": "83cfc0ff88bd1ddb0b850b66a1809d786da5ac304e36cbfbfcd943de039cea37"
   },
   {
     "minecraft": "1.21.5",
@@ -101,7 +101,7 @@
     "minimumLoader": "55.1.18",
     "java": 21,
     "file": "spectra-cosmetics-forge-1.21.5.jar",
-    "sha256": "1a3009eaf0dd6f97c02726f0875119078947215fb7f83c811eef6db9c4988205"
+    "sha256": "e80916d603a4f30dff291b148f21c6a45563a2c770a7d2f20e3ec5a76e1a0459"
   },
   {
     "minecraft": "1.21.8",
@@ -109,7 +109,7 @@
     "minimumLoader": "58.1.26",
     "java": 21,
     "file": "spectra-cosmetics-forge-1.21.8.jar",
-    "sha256": "0830b8a6f504b23b74c3122695ca092b8ae5fbe36fd2b528242d0621b7e1af5e"
+    "sha256": "ee26b75c16122a789a807a9ed52f4476751abf4e183b56ed4c2fd001d3447b3e"
   },
   {
     "minecraft": "1.21.9",
@@ -117,7 +117,7 @@
     "minimumLoader": "59.0.5",
     "java": 21,
     "file": "spectra-cosmetics-forge-1.21.9.jar",
-    "sha256": "4ad6a86e4340d7eb70c07913dbfd5230c383cc6f49c78ffe3e626cbfa14282f6"
+    "sha256": "801e148c95f8db8ab31e0d9f58ab188e1f60761c29b8ab6e7d7dc3f45935eea1"
   },
   {
     "minecraft": "1.21.10",
@@ -125,7 +125,7 @@
     "minimumLoader": "60.1.18",
     "java": 21,
     "file": "spectra-cosmetics-forge-1.21.10.jar",
-    "sha256": "ba22f6c7a22973da1c148b16e1847643f2879db2a486a3920887a1c54fb61946"
+    "sha256": "638f52340c24eff2b473f54160b3782263bde1f170586a05a9607c0bef2089ed"
   },
   {
     "minecraft": "1.21.11",
@@ -133,7 +133,7 @@
     "minimumLoader": "61.2.5",
     "java": 21,
     "file": "spectra-cosmetics-forge-1.21.11.jar",
-    "sha256": "7c1784d57dfd513c048f579ee6305b80f6102395d566ffc839aab8563efdb073"
+    "sha256": "3945a17355029c2c2ef385bedbf7c0405736540aa2f10901bfb3dc10fe433cbf"
   },
   {
     "minecraft": "26.1",
@@ -141,7 +141,7 @@
     "minimumLoader": "62.0.9",
     "java": 25,
     "file": "spectra-cosmetics-forge-26.1.jar",
-    "sha256": "e314b80ade24d530ccbee5cbc47aa30845c66fd546d2ba3345d466cf0528cd0b"
+    "sha256": "4b3c938e243ac0371bda9581d09251d4872b135bcab8b6178669c042baf848bc"
   },
   {
     "minecraft": "26.2",
@@ -149,6 +149,6 @@
     "minimumLoader": "65.1.6",
     "java": 25,
     "file": "spectra-cosmetics-forge-26.2.jar",
-    "sha256": "dabe65d934d9c5e23b8fcc2fe836430e1e6a9643d87a6d2ee25e5594d8d5ada8"
+    "sha256": "a0177233cb697662c3f3a2fb15e585cccd529ab0b17e03c5186215b55f9ed5e0"
   }
 ]

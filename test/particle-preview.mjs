@@ -6,6 +6,7 @@ import { join, isAbsolute, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createRequire } from 'node:module'
 import ts from 'typescript'
+import { createHash } from 'node:crypto'
 
 const require = createRequire(import.meta.url)
 const threeUrl = pathToFileURL(require.resolve('three')).href
@@ -15,10 +16,14 @@ const savedFetch = globalThis.fetch
 const savedTextureLoad = three.TextureLoader.prototype.loadAsync
 const savedBedrock = Object.fromEntries(['parseGeometry', 'parseAnimation', 'poseBone', 'PART_PIVOT'].map(key => [key, globalThis[key]]))
 try {
+  const translucentFixture = readFileSync(new URL('./fixtures/translucent-slime.spectra-cosmetic', import.meta.url), 'utf8')
+  const translucentHash = createHash('sha512').update(translucentFixture).digest('hex')
+  writeFileSync(join(temporary, 'tauri.mjs'), `export async function invoke(command, args) { if (command !== 'cosmetic_bundle' || args.hash !== ${JSON.stringify(translucentHash)}) throw new Error('Unexpected bundle request'); return ${translucentFixture}; }`)
   for (const name of ['molang', 'bedrock', 'particlePreview', 'cosmeticLook', 'decorationVisibility', 'playerVisibility', 'cosmeticModel']) {
     const source = readFileSync(new URL(`../app/utils/${name}.ts`, import.meta.url), 'utf8')
     const javascript = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText
       .replaceAll("'three'", JSON.stringify(threeUrl))
+      .replaceAll("'@tauri-apps/api/core'", "'./tauri.mjs'")
       .replaceAll(/'\.\/(molang|particlePreview|cosmeticLook|bedrock|playerVisibility|decorationVisibility)'/g, (_, dependency) => `'./${dependency}.mjs'`)
     writeFileSync(join(temporary, `${name}.mjs`), javascript)
   }
@@ -33,7 +38,7 @@ try {
     assert.ok(readFileSync(new URL(`../public${path}`, import.meta.url)).length > 0)
     return new three.Texture()
   }
-  const { COSMETICS, COSMETIC_SLOTS, wearCosmetic } = await import(pathToFileURL(join(temporary, 'cosmeticModel.mjs')).href)
+  const { COSMETICS, COSMETIC_SLOTS, wearCosmetic, registerCosmetics } = await import(pathToFileURL(join(temporary, 'cosmeticModel.mjs')).href)
   assert.ok(COSMETIC_SLOTS.includes('particles'))
   for (const slot of ['hat', 'ears', 'face', 'headpet', 'shoes']) assert.ok(COSMETIC_SLOTS.includes(slot))
   const { holdPlayerVisibility } = await import(pathToFileURL(join(temporary, 'playerVisibility.mjs')).href)
@@ -125,6 +130,18 @@ try {
   player.traverse(object => { if (object.isGroup && !object.visible) tail.push(object) })
   assert.equal(tail.length, 1, 'a style hides its bones')
   trimmed.remove()
+  registerCosmetics([{ id: 'translucent-slime', title: 'Baby slime', slot: 'headpet', assetUrl: `/api/catalog/decorations/files/${translucentHash}/bundle.spectra-cosmetic` }])
+  const savedLoad = three.TextureLoader.prototype.loadAsync
+  three.TextureLoader.prototype.loadAsync = async function (url) { assert.match(url, /^data:image\/png;base64,/); return new three.Texture() }
+  try {
+    const translucent = await wearCosmetic('translucent-slime', player)
+    const materials = []
+    player.traverse(object => { if (object.isMesh && object.material.blending !== three.AdditiveBlending) materials.push(object.material) })
+    assert.ok(materials.length >= 5)
+    for (const material of materials) { assert.equal(material.transparent, true); assert.equal(material.depthWrite, false); assert.equal(material.alphaTest, .001) }
+    translucent.remove()
+    assert.ok(authored.meshes.filter(mesh => mesh.material.blending !== three.AdditiveBlending).every(mesh => !mesh.material.transparent), 'ordinary cosmetics keep the cutout pass')
+  } finally { three.TextureLoader.prototype.loadAsync = savedLoad }
   console.log('particle wardrobe: aura follows, trail stays; Wisp + repeated switches = one emitter; None = zero sprites with Wisp retained; looks: mirror, outline, hidden bones')
 } finally {
   globalThis.fetch = savedFetch
