@@ -5,6 +5,11 @@ let queue: Promise<unknown> = Promise.resolve()
 /** Where the camera has to be for each place to fill the picture. */
 const VIEW: Record<CosmeticSlot, { turn: number, y: number, z: number }> = {
   head: { turn: -0.45, y: 14, z: 26 },
+  hat: { turn: -0.45, y: 14, z: 26 },
+  ears: { turn: -0.45, y: 14, z: 26 },
+  face: { turn: -0.45, y: 13, z: 25 },
+  headpet: { turn: -0.45, y: 17, z: 31 },
+  shoes: { turn: -0.45, y: -8, z: 31 },
   back: { turn: Math.PI + 0.35, y: 3, z: 46 },
   tail: { turn: Math.PI + 0.7, y: -3, z: 38 },
   companion: { turn: -0.35, y: 9, z: 38 },

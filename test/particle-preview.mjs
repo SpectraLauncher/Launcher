@@ -15,11 +15,11 @@ const savedFetch = globalThis.fetch
 const savedTextureLoad = three.TextureLoader.prototype.loadAsync
 const savedBedrock = Object.fromEntries(['parseGeometry', 'parseAnimation', 'poseBone', 'PART_PIVOT'].map(key => [key, globalThis[key]]))
 try {
-  for (const name of ['molang', 'bedrock', 'particlePreview', 'cosmeticLook', 'cosmeticModel']) {
+  for (const name of ['molang', 'bedrock', 'particlePreview', 'cosmeticLook', 'decorationVisibility', 'playerVisibility', 'cosmeticModel']) {
     const source = readFileSync(new URL(`../app/utils/${name}.ts`, import.meta.url), 'utf8')
     const javascript = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText
       .replaceAll("'three'", JSON.stringify(threeUrl))
-      .replaceAll(/'\.\/(molang|particlePreview|cosmeticLook|bedrock)'/g, (_, dependency) => `'./${dependency}.mjs'`)
+      .replaceAll(/'\.\/(molang|particlePreview|cosmeticLook|bedrock|playerVisibility|decorationVisibility)'/g, (_, dependency) => `'./${dependency}.mjs'`)
     writeFileSync(join(temporary, `${name}.mjs`), javascript)
   }
   globalThis.fetch = async path => {
@@ -35,6 +35,13 @@ try {
   }
   const { COSMETICS, COSMETIC_SLOTS, wearCosmetic } = await import(pathToFileURL(join(temporary, 'cosmeticModel.mjs')).href)
   assert.ok(COSMETIC_SLOTS.includes('particles'))
+  for (const slot of ['hat', 'ears', 'face', 'headpet', 'shoes']) assert.ok(COSMETIC_SLOTS.includes(slot))
+  const { holdPlayerVisibility } = await import(pathToFileURL(join(temporary, 'playerVisibility.mjs')).href)
+  const head = new three.Group(), innerLayer = new three.Mesh(), outerLayer = new three.Mesh(), attachment = new three.Group()
+  Object.assign(head, { innerLayer, outerLayer }); head.add(innerLayer, outerLayer, attachment)
+  const hide = holdPlayerVisibility({ head }, { 'minecraft:geometry': [{ description: { spectra_hidden_parts: ['head'] } }] })
+  assert.equal(innerLayer.visible, false); assert.equal(outerLayer.visible, false); assert.equal(attachment.visible, true)
+  hide.remove(); assert.equal(innerLayer.visible, true)
   assert.deepEqual(COSMETICS.filter(c => c.slot === 'particles').map(c => c.id), ['stardust_aura', 'stardust_trail'])
   for (const locale of ['pl', 'en', 'de', 'es', 'fr', 'ru', 'zh']) {
     const labels = JSON.parse(readFileSync(new URL(`../i18n/locales/${locale}.json`, import.meta.url))).skins.cosmetics

@@ -796,6 +796,11 @@
       "none": "Nic",
       "slots": {
         "head": "Głowa",
+        "hat": "Czapki",
+        "ears": "Uszy i rogi",
+        "face": "Twarz",
+        "headpet": "Zwierzaki na głowie",
+        "shoes": "Obuwie",
         "back": "Plecy",
         "tail": "Ogon",
         "companion": "Towarzysz",

@@ -2,8 +2,9 @@ import type { Group, Object3D, Texture } from 'three'
 import { loadParticlePreview, wearParticlePreview } from './particlePreview'
 import { cosmeticShift, type CosmeticLook } from './cosmeticLook'
 import { bakeTints, channelMap } from './bedrock'
+import { holdPlayerVisibility } from './playerVisibility'
 
-export const COSMETICS_VERSION = '0.7.0'
+export const COSMETICS_VERSION = '0.7.1'
 
 export const COSMETICS = [
   { id: 'crystal_crown', slot: 'head' },
@@ -19,7 +20,7 @@ export type CosmeticId = typeof COSMETICS[number]['id']
 export const ONBOARDING_COSMETICS = ['ender_dragon_wings', 'enchanted_arm', 'fire_cloak_overlay'] as const
 export type PreviewCosmeticId = string
 /** Every place the website has, in the order the wardrobe lists them. */
-export const COSMETIC_SLOTS = ['particles', 'aura', 'head', 'back', 'cloak', 'cape', 'arms', 'tail', 'companion', 'pet'] as const
+export const COSMETIC_SLOTS = ['particles', 'aura', 'head', 'hat', 'ears', 'face', 'headpet', 'back', 'cloak', 'cape', 'arms', 'shoes', 'tail', 'companion', 'pet'] as const
 export type CosmeticSlot = typeof COSMETIC_SLOTS[number]
 
 /** A published decoration as the website's catalog lists it. */
@@ -268,9 +269,11 @@ export async function wearCosmetic(id: PreviewCosmeticId, skin: SkinParts, look?
   }
   update(0)
 
+  const visibility = holdPlayerVisibility(skin, geometry)
   return {
-    update,
+    update(seconds) { visibility.update(); update(seconds) },
     remove() {
+      visibility.remove()
       effect?.remove()
       for (const root of roots) root.removeFromParent()
       for (const geometry of geometries) geometry.dispose()
