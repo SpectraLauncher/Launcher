@@ -89,7 +89,7 @@ const CARD_OFF = 'border-default bg-muted enabled:hover:border-(--ui-border-acce
 
 /** Paid and not bought: the card opens the website to buy it instead of wearing it. */
 const forSale = (item: WardrobeItem) => Boolean(item.priceMinor) && !props.owned.includes(item.id)
-const price = (item: WardrobeItem) => new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format((item.priceMinor ?? 0) / 100)
+const price = (item: WardrobeItem) => new Intl.NumberFormat(undefined, { style: 'currency', currency: 'EUR' }).format((item.priceMinor ?? 0) / 100)
 
 /** Saving needs the website; offline the wardrobe only shows the last copy. */
 const locked = computed(() => props.offline || props.saving)

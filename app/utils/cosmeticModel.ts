@@ -29,7 +29,7 @@ export interface WardrobeItem {
   title: string
   slot: CosmeticSlot
   slug?: string
-  /** US cents; paid decorations are bought on the website. */
+  /** Euro cents, VAT included; paid decorations are bought on the website. */
   priceMinor?: number
   builtinId?: string
   assetUrl?: string
