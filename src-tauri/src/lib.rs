@@ -385,6 +385,7 @@ pub fn run() {
             commands::cosmetics::get_cosmetics,
             commands::cosmetics::set_cosmetics,
             commands::cosmetics::cosmetic_bundle,
+            commands::cosmetics::cosmetic_render,
             commands::skins::set_skin_model,
             commands::skins::delete_skin,
             commands::skins::get_skin_path,

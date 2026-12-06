@@ -781,7 +781,21 @@
     "tabs": {
       "skins": "Skins",
       "capes": "Umhänge",
-      "cosmetics": "Kosmetik"
+      "cosmetics": "Kosmetik",
+      "outfits": "Outfits"
+    },
+    "outfits": {
+      "desc": "Speichere deine getragenen Dekorationen mit Farben und Positionen und zieh das ganze Set mit einem Klick wieder an. Outfits bleiben in diesem Launcher.",
+      "needWardrobe": "Melde dich bei Spectra an, um Outfits zu speichern.",
+      "name": "Name des Outfits",
+      "namePlaceholder": "Outfit benennen, z. B. Winter",
+      "saveCurrent": "Aktuelles Outfit speichern",
+      "nothingWorn": "Trage zuerst mindestens eine Dekoration.",
+      "empty": "Noch keine gespeicherten Outfits.",
+      "worn": "Getragen",
+      "unavailable": "nicht verfügbar: {n}",
+      "wear": "Anziehen",
+      "delete": "{name} löschen"
     },
     "nothingWorn": "Kein Umhang, keine Kosmetik",
     "removeConfirm": "Löschen?",
@@ -820,7 +834,34 @@
       "unavailable": "Dekorationen sind für dein Konto noch nicht verfügbar.",
       "offline": "Keine Verbindung. Das ist dein zuletzt gespeichertes Outfit; Änderungen sind wieder online möglich.",
       "empty": "Es wurden noch keine Dekorationen veröffentlicht.",
-      "conflict": "Dein Outfit wurde woanders geändert, daher wurde das neueste geladen. Wähle erneut."
+      "conflict": "Dein Outfit wurde woanders geändert, daher wurde das neueste geladen. Wähle erneut.",
+      "search": "Dekorationen suchen",
+      "filterLabel": "Anzeigen",
+      "filters": {
+        "all": "Alle",
+        "owned": "Im Besitz",
+        "favourites": "Favoriten",
+        "worn": "Getragen",
+        "forSale": "Zu kaufen"
+      },
+      "noMatch": "Keine Dekoration passt zu diesen Filtern.",
+      "favourite": "Zu Favoriten hinzufügen",
+      "unfavourite": "Aus Favoriten entfernen",
+      "options": {
+        "customize": "{name} anpassen",
+        "design": "Design",
+        "style": "Stil",
+        "colors": "Farben",
+        "outline": "Umriss",
+        "showOutline": "Umriss zeigen",
+        "outlineColor": "Umrissfarbe",
+        "position": "Position",
+        "left": "Linke Seite",
+        "right": "Rechte Seite",
+        "height": "Höhe",
+        "reset": "Auf Original zurücksetzen",
+        "save": "Speichern"
+      }
     },
     "capePreview": "Vorschau: {name}. Noch nicht gespeichert.",
     "saveCape": "Umhang speichern"

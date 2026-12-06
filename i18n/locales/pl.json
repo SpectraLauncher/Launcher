@@ -781,7 +781,21 @@
     "tabs": {
       "skins": "Skórki",
       "capes": "Peleryny",
-      "cosmetics": "Kosmetyki"
+      "cosmetics": "Kosmetyki",
+      "outfits": "Zestawy"
+    },
+    "outfits": {
+      "desc": "Zapisz dekoracje, które masz na sobie, razem z kolorami i pozycją, i zakładaj cały zestaw jednym kliknięciem. Zestawy są zapisane w tym launcherze.",
+      "needWardrobe": "Zaloguj się do Spectra, aby zapisywać zestawy.",
+      "name": "Nazwa zestawu",
+      "namePlaceholder": "Nazwij zestaw, np. Zimowy",
+      "saveCurrent": "Zapisz obecny strój",
+      "nothingWorn": "Najpierw załóż choć jedną dekorację.",
+      "empty": "Nie masz jeszcze zapisanych zestawów.",
+      "worn": "Założony",
+      "unavailable": "niedostępne: {n}",
+      "wear": "Załóż",
+      "delete": "Usuń {name}"
     },
     "nothingWorn": "Bez peleryny i kosmetyków",
     "removeConfirm": "Usunąć?",
@@ -825,7 +839,34 @@
       "unavailable": "Dekoracje nie są jeszcze dostępne dla Twojego konta.",
       "offline": "Brak połączenia. To Twój ostatnio zapisany strój; zmienisz go po powrocie do sieci.",
       "empty": "Nie opublikowano jeszcze żadnych dekoracji.",
-      "conflict": "Strój został zmieniony gdzie indziej, więc wczytano najnowszy. Wybierz ponownie."
+      "conflict": "Strój został zmieniony gdzie indziej, więc wczytano najnowszy. Wybierz ponownie.",
+      "search": "Szukaj dekoracji",
+      "filterLabel": "Pokaż",
+      "filters": {
+        "all": "Wszystkie",
+        "owned": "Posiadane",
+        "favourites": "Ulubione",
+        "worn": "Założone",
+        "forSale": "Do kupienia"
+      },
+      "noMatch": "Żadna dekoracja nie pasuje do filtrów.",
+      "favourite": "Dodaj do ulubionych",
+      "unfavourite": "Usuń z ulubionych",
+      "options": {
+        "customize": "Dostosuj: {name}",
+        "design": "Wzór",
+        "style": "Styl",
+        "colors": "Kolory",
+        "outline": "Obrys",
+        "showOutline": "Pokaż obrys",
+        "outlineColor": "Kolor obrysu",
+        "position": "Pozycja",
+        "left": "Lewa strona",
+        "right": "Prawa strona",
+        "height": "Wysokość",
+        "reset": "Przywróć oryginał",
+        "save": "Zapisz"
+      }
     },
     "capePreview": "Podgląd: {name}. Jeszcze nie zapisano.",
     "saveCape": "Zapisz pelerynę"

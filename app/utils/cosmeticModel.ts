@@ -33,7 +33,13 @@ export interface WardrobeItem {
   priceMinor?: number
   builtinId?: string
   assetUrl?: string
-  cape?: { presets?: { id: string, label: string }[] }
+  cape?: { custom?: boolean, presets?: { id: string, label: string }[] }
+  /** Color channels of an uploaded model. */
+  channels?: { label: string, default: string }[]
+  allowOutline?: boolean
+  /** The side an uploaded companion or arm decoration was made for. */
+  side?: 'left' | 'right'
+  variants?: { id: string, label: string, hide?: string[] }[]
 }
 
 const catalog = new Map<string, WardrobeItem>()
@@ -45,9 +51,11 @@ export const cosmeticSlot = (id: string): CosmeticSlot | undefined => catalog.ge
 
 interface Bundle { slot: string, files: Record<string, unknown> }
 const bundles = new Map<string, Promise<Bundle>>()
+/** The sha512 of a published decoration's bundle, read from its asset URL. */
+export const bundleHash = (assetUrl?: string) => /\/files\/([a-f0-9]{128})\/bundle\.spectra-cosmetic$/.exec(assetUrl ?? '')?.[1]
 /** A published decoration's files, checked against its hash by the launcher and kept for offline use. */
 function bundleOf(id: string): Promise<Bundle> | null {
-  const hash = /\/files\/([a-f0-9]{128})\/bundle\.spectra-cosmetic$/.exec(catalog.get(id)?.assetUrl ?? '')?.[1]
+  const hash = bundleHash(catalog.get(id)?.assetUrl)
   if (!hash) return null
   let loading = bundles.get(hash)
   if (!loading) {

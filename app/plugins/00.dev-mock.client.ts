@@ -95,6 +95,7 @@ export default defineNuxtPlugin(() => {
   let presence = 'visible'
   let wardrobe: string[] = []
   let wardrobeRevision = 3
+  let wardrobeSettings: Record<string, unknown> = {}
   let conflicted = false
   // The bundled six and one published decoration, as the website's catalog lists them.
   const DRAGON = 'f'.repeat(128)
@@ -109,7 +110,7 @@ export default defineNuxtPlugin(() => {
     const signedIn = !query.has('signedout')
     return {
       signedIn, available: signedIn && !query.has('unavailable'), offline: query.has('offline'),
-      items: signedIn ? wardrobeItems : [], wear: signedIn ? wardrobe : [], revision: wardrobeRevision, looks: { DrgW1ngs: { height: 1 } },
+      items: signedIn ? wardrobeItems : [], wear: signedIn ? wardrobe : [], revision: wardrobeRevision, looks: { DrgW1ngs: { height: 1 } }, owned: [], settings: wardrobeSettings,
       instances: query.has('nofabric') ? [] : [{ id: 'cobblemon', name: 'Cobblemon Official Modpack' }],
     }
   }
@@ -244,6 +245,8 @@ export default defineNuxtPlugin(() => {
       case 'plugin:app|version': return '1.1.0'
       case 'get_settings': return structuredClone(settings)
       case 'get_cosmetics': return mockWardrobe()
+      // No site in the mock: the wardrobe falls back to drawing thumbnails locally.
+      case 'cosmetic_render': throw { code: 'not_found', message: 'mock' }
       case 'cosmetic_bundle': return (async () => ({ slot: 'back', files: {
         'geometry.json': await (await fetch('/cosmetics/ender_dragon_wings/geometry.json')).json(),
         'animations.json': await (await fetch('/cosmetics/ender_dragon_wings/animations.json')).json(),
@@ -256,6 +259,7 @@ export default defineNuxtPlugin(() => {
         if (query.has('conflict') && !conflicted) { conflicted = true; wardrobeRevision++; throw { code: 'conflict', message: 'Your outfit changed in another window.' } }
         if (args?.revision !== wardrobeRevision) throw { code: 'conflict', message: 'Your outfit changed in another window.' }
         wardrobe = args?.wear; wardrobeRevision++
+        if (args?.settings) wardrobeSettings = { ...Object.fromEntries(Object.entries(wardrobeSettings).filter(([id]) => !wardrobe.includes(id))), ...args.settings }
         return mockWardrobe()
       }
       case 'save_skin_png': return { id: 's2', name: args?.name, model: args?.model, active: false, created_at: ago(0) }

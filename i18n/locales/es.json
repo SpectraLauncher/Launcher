@@ -781,7 +781,21 @@
     "tabs": {
       "skins": "Skins",
       "capes": "Capas",
-      "cosmetics": "Cosméticos"
+      "cosmetics": "Cosméticos",
+      "outfits": "Conjuntos"
+    },
+    "outfits": {
+      "desc": "Guarda las decoraciones que llevas, con sus colores y posiciones, y vuelve a ponerte el conjunto entero con un clic. Los conjuntos se guardan en este launcher.",
+      "needWardrobe": "Inicia sesión en Spectra para guardar conjuntos.",
+      "name": "Nombre del conjunto",
+      "namePlaceholder": "Pon un nombre, p. ej. Invierno",
+      "saveCurrent": "Guardar atuendo actual",
+      "nothingWorn": "Ponte al menos una decoración primero.",
+      "empty": "Aún no hay conjuntos guardados.",
+      "worn": "Puesto",
+      "unavailable": "no disponibles: {n}",
+      "wear": "Poner",
+      "delete": "Eliminar {name}"
     },
     "nothingWorn": "Sin capa ni cosméticos",
     "removeConfirm": "¿Eliminar?",
@@ -820,7 +834,34 @@
       "unavailable": "Las decoraciones aún no están disponibles para tu cuenta.",
       "offline": "Sin conexión. Este es tu último atuendo guardado; podrás cambiarlo cuando vuelvas a estar en línea.",
       "empty": "Todavía no se ha publicado ninguna decoración.",
-      "conflict": "Tu atuendo se cambió en otro lugar, así que se cargó el más reciente. Vuelve a elegir."
+      "conflict": "Tu atuendo se cambió en otro lugar, así que se cargó el más reciente. Vuelve a elegir.",
+      "search": "Buscar decoraciones",
+      "filterLabel": "Mostrar",
+      "filters": {
+        "all": "Todas",
+        "owned": "En propiedad",
+        "favourites": "Favoritas",
+        "worn": "Puestas",
+        "forSale": "A la venta"
+      },
+      "noMatch": "Ninguna decoración coincide con estos filtros.",
+      "favourite": "Añadir a favoritas",
+      "unfavourite": "Quitar de favoritas",
+      "options": {
+        "customize": "Personalizar {name}",
+        "design": "Diseño",
+        "style": "Estilo",
+        "colors": "Colores",
+        "outline": "Contorno",
+        "showOutline": "Mostrar contorno",
+        "outlineColor": "Color del contorno",
+        "position": "Posición",
+        "left": "Lado izquierdo",
+        "right": "Lado derecho",
+        "height": "Altura",
+        "reset": "Restablecer original",
+        "save": "Guardar"
+      }
     },
     "capePreview": "Vista previa: {name}. Aún sin guardar.",
     "saveCape": "Guardar capa"

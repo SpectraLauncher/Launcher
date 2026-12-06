@@ -781,7 +781,21 @@
     "tabs": {
       "skins": "Skins",
       "capes": "Capes",
-      "cosmetics": "Cosmetics"
+      "cosmetics": "Cosmetics",
+      "outfits": "Outfits"
+    },
+    "outfits": {
+      "desc": "Save the decorations you wear, with their colors and positions, and put the whole set on again with one click. Outfits are kept in this launcher.",
+      "needWardrobe": "Sign in to Spectra to save outfits.",
+      "name": "Outfit name",
+      "namePlaceholder": "Name this outfit, e.g. Winter",
+      "saveCurrent": "Save current outfit",
+      "nothingWorn": "Wear at least one decoration first.",
+      "empty": "No saved outfits yet.",
+      "worn": "Worn now",
+      "unavailable": "unavailable: {n}",
+      "wear": "Wear",
+      "delete": "Delete {name}"
     },
     "nothingWorn": "No cape or cosmetics",
     "removeConfirm": "Delete?",
@@ -825,7 +839,34 @@
       "unavailable": "Decorations are not available for your account yet.",
       "offline": "No connection. This is your last saved outfit; changes can be made once you are back online.",
       "empty": "No decorations have been published yet.",
-      "conflict": "Your outfit was changed elsewhere, so the latest one has been loaded. Choose again."
+      "conflict": "Your outfit was changed elsewhere, so the latest one has been loaded. Choose again.",
+      "search": "Search decorations",
+      "filterLabel": "Show",
+      "filters": {
+        "all": "All",
+        "owned": "Owned",
+        "favourites": "Favourites",
+        "worn": "Worn",
+        "forSale": "For sale"
+      },
+      "noMatch": "No decoration matches these filters.",
+      "favourite": "Add to favourites",
+      "unfavourite": "Remove from favourites",
+      "options": {
+        "customize": "Customize {name}",
+        "design": "Design",
+        "style": "Style",
+        "colors": "Colors",
+        "outline": "Outline",
+        "showOutline": "Show outline",
+        "outlineColor": "Outline color",
+        "position": "Position",
+        "left": "Left side",
+        "right": "Right side",
+        "height": "Height",
+        "reset": "Reset to original",
+        "save": "Save"
+      }
     },
     "capePreview": "Previewing: {name}. Not saved yet.",
     "saveCape": "Save cape"

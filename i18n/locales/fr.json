@@ -781,7 +781,21 @@
     "tabs": {
       "skins": "Skins",
       "capes": "Capes",
-      "cosmetics": "Cosmétiques"
+      "cosmetics": "Cosmétiques",
+      "outfits": "Tenues"
+    },
+    "outfits": {
+      "desc": "Enregistrez les décorations que vous portez, avec leurs couleurs et positions, et remettez toute la tenue en un clic. Les tenues restent dans ce launcher.",
+      "needWardrobe": "Connectez-vous à Spectra pour enregistrer des tenues.",
+      "name": "Nom de la tenue",
+      "namePlaceholder": "Nommez la tenue, p. ex. Hiver",
+      "saveCurrent": "Enregistrer la tenue actuelle",
+      "nothingWorn": "Portez d’abord au moins une décoration.",
+      "empty": "Aucune tenue enregistrée.",
+      "worn": "Portée",
+      "unavailable": "indisponibles : {n}",
+      "wear": "Porter",
+      "delete": "Supprimer {name}"
     },
     "nothingWorn": "Ni cape ni cosmétique",
     "removeConfirm": "Supprimer ?",
@@ -820,7 +834,34 @@
       "unavailable": "Les décorations ne sont pas encore disponibles pour ton compte.",
       "offline": "Pas de connexion. Voici ta dernière tenue enregistrée ; tu pourras la modifier une fois de retour en ligne.",
       "empty": "Aucune décoration n’a encore été publiée.",
-      "conflict": "Ta tenue a été modifiée ailleurs, la plus récente a donc été chargée. Choisis à nouveau."
+      "conflict": "Ta tenue a été modifiée ailleurs, la plus récente a donc été chargée. Choisis à nouveau.",
+      "search": "Rechercher des décorations",
+      "filterLabel": "Afficher",
+      "filters": {
+        "all": "Toutes",
+        "owned": "Possédées",
+        "favourites": "Favorites",
+        "worn": "Portées",
+        "forSale": "À acheter"
+      },
+      "noMatch": "Aucune décoration ne correspond à ces filtres.",
+      "favourite": "Ajouter aux favoris",
+      "unfavourite": "Retirer des favoris",
+      "options": {
+        "customize": "Personnaliser {name}",
+        "design": "Motif",
+        "style": "Style",
+        "colors": "Couleurs",
+        "outline": "Contour",
+        "showOutline": "Afficher le contour",
+        "outlineColor": "Couleur du contour",
+        "position": "Position",
+        "left": "Côté gauche",
+        "right": "Côté droit",
+        "height": "Hauteur",
+        "reset": "Rétablir l’original",
+        "save": "Enregistrer"
+      }
     },
     "capePreview": "Aperçu : {name}. Pas encore enregistré.",
     "saveCape": "Enregistrer la cape"

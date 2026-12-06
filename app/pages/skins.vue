@@ -191,6 +191,17 @@
               <p v-if="previewCape && worn.some(id => cosmeticSlot(id) === 'back')" class="mt-4 text-[13px] text-muted">{{ $t('skins.capeHidden') }}</p>
             </template>
 
+            <SkinOutfits
+              v-else-if="tab === 'outfits'"
+              :items="wardrobe.items"
+              :worn="worn"
+              :owned="wardrobe.owned"
+              :settings="wardrobe.settings"
+              :ready="wardrobe.signedIn && wardrobe.available"
+              :locked="wardrobe.offline || cosmeticsSaving"
+              :error="cosmeticsError"
+              @apply="(next, options) => save(next, options)"
+            />
             <SkinCosmetics
               v-else
               :items="wardrobe.items"
@@ -204,7 +215,10 @@
               :saving="cosmeticsSaving"
               :skin="shown"
               :error="cosmeticsError"
+              :settings="wardrobe.settings"
               @wear="wear"
+              @configure="configure"
+              @preview="previewOptions"
               @retry="loadCosmetics"
               @sign-in="spectra.login()"
               @buy="buyCosmetic"
@@ -287,11 +301,12 @@ const selectedSavedSkin = computed(() =>
 const selectedSavedActive = computed(() => !!selectedSavedSkin.value?.active)
 const canApply = computed(() => selected.value.kind === 'default' || (selected.value.kind === 'saved' && !selectedSavedActive.value))
 
-type Tab = 'skins' | 'capes' | 'cosmetics'
+type Tab = 'skins' | 'capes' | 'cosmetics' | 'outfits'
 const TABS: { key: Tab, icon: string }[] = [
   { key: 'skins', icon: 'i-lucide-shirt' },
   { key: 'capes', icon: 'i-lucide-flag' },
   { key: 'cosmetics', icon: 'i-lucide-sparkles' },
+  { key: 'outfits', icon: 'i-lucide-bookmark' },
 ]
 const tab = useState<Tab>('skins-tab', () => 'skins')
 const stage = ref<{ turn: (toBack: boolean) => void } | null>(null)
@@ -319,9 +334,10 @@ interface Wardrobe {
   revision: number
   looks: Record<string, CosmeticLook>
   owned: string[]
+  settings: Record<string, DecorationSettings>
   instances: { id: string, name: string }[]
 }
-const wardrobe = ref<Wardrobe>({ signedIn: false, available: false, offline: false, items: [], wear: [], revision: 0, looks: {}, owned: [], instances: [] })
+const wardrobe = ref<Wardrobe>({ signedIn: false, available: false, offline: false, items: [], wear: [], revision: 0, looks: {}, owned: [], settings: {}, instances: [] })
 const worn = ref<string[]>([])
 const cosmeticInstances = computed(() => wardrobe.value.instances)
 const cosmeticsError = ref('')
@@ -368,17 +384,37 @@ function boughtMaybe() {
 onMounted(() => window.addEventListener('focus', boughtMaybe))
 onBeforeUnmount(() => window.removeEventListener('focus', boughtMaybe))
 
-async function wear(next: string[], slot: CosmeticSlot) {
+function wear(next: string[], slot: CosmeticSlot) {
+  // Wings, tails and capes are behind the player.
+  stage.value?.turn(next.length > worn.value.length && (slot === 'back' || slot === 'tail' || slot === 'cloak'))
+  return save(next)
+}
+
+/** One decoration's options, saved with those of everything else worn, which the website replaces together. */
+function configure(id: string, options: DecorationSettings) {
+  const all = Object.fromEntries(worn.value.filter(w => w !== id && wardrobe.value.settings[w]).map(w => [w, wardrobe.value.settings[w]!]))
+  if (Object.keys(options).length) all[id] = options
+  return save(worn.value, all)
+}
+
+function previewOptions(id: string, options: DecorationSettings | null) {
+  const item = wardrobe.value.items.find(i => i.id === id)
+  const looks = { ...wardrobe.value.looks }
+  if (item && options) looks[id] = settingsLook(item, options)
+  cosmeticLooks.value = looks
+}
+
+/** Without options the website keeps the ones it has. */
+async function save(next: string[], settings?: Record<string, DecorationSettings>) {
   const before = worn.value
   worn.value = next
   cosmeticsError.value = ''
   cosmeticsSaving.value = true
-  // Wings, tails and capes are behind the player.
-  stage.value?.turn(next.length > before.length && (slot === 'back' || slot === 'tail' || slot === 'cloak'))
   try {
-    showWardrobe(await invoke<Wardrobe>('set_cosmetics', { wear: next, revision: wardrobe.value.revision }))
+    showWardrobe(await invoke<Wardrobe>('set_cosmetics', { wear: next, revision: wardrobe.value.revision, settings }))
   } catch (e) {
     worn.value = before
+    cosmeticLooks.value = wardrobe.value.looks
     // Changed on the website or in another window since it was read: show that outfit instead.
     const conflict = (e as { code?: string })?.code === 'conflict'
     if (conflict) await loadCosmetics()
@@ -391,7 +427,7 @@ async function wear(next: string[], slot: CosmeticSlot) {
 // Signed in, out, or into another account: never the previous account's wardrobe.
 watch(() => spectra.user.value?.id, (now, before) => {
   if (now === before) return
-  showWardrobe({ ...wardrobe.value, signedIn: false, items: [], wear: [], revision: 0, looks: {}, owned: [] })
+  showWardrobe({ ...wardrobe.value, signedIn: false, items: [], wear: [], revision: 0, looks: {}, owned: [], settings: {} })
   loadCosmetics()
 })
 

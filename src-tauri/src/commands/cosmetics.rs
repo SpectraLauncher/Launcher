@@ -48,6 +48,9 @@ struct Cache {
     /// Paid decorations the account bought; the website sells them.
     #[serde(default)]
     owned: Vec<String>,
+    /// Options chosen for each decoration (colors, height, side), keyed by id.
+    #[serde(default)]
+    settings: Value,
 }
 
 impl Cache {
@@ -354,6 +357,7 @@ pub struct CosmeticsState {
     pub revision: u64,
     pub looks: Value,
     pub owned: Vec<String>,
+    pub settings: Value,
     /// The instances that show them.
     pub instances: Vec<WorksIn>,
 }
@@ -367,6 +371,7 @@ async fn state(cache: Cache, signed_in: bool, available: bool, offline: bool) ->
         items: cache.items, wear: cache.wear, revision: cache.revision,
         looks: if cache.looks.is_object() { cache.looks } else { json!({}) },
         owned: cache.owned,
+        settings: if cache.settings.is_object() { cache.settings } else { json!({}) },
         instances: instances.into_iter().map(|i| WorksIn { id: i.id, name: i.name }).collect(),
     })
 }
@@ -404,6 +409,7 @@ async fn sync() -> AppResult<Cache> {
         revision: wardrobe["revision"].as_u64().unwrap_or(0),
         looks,
         owned: clean_list(&wardrobe["owned"]),
+        settings: wardrobe["settings"].clone(),
     };
     let kept = cache.clone();
     crate::blocking(move || keep(&kept)).await?;
@@ -425,17 +431,27 @@ pub async fn get_cosmetics() -> AppResult<CosmeticsState> {
     }
 }
 
-/// Saves the outfit to the website wardrobe. Its options stay there, so a cosmetic
-/// put back on looks as it did. A stale revision is refused with `conflict`.
+/// Saves the outfit to the website wardrobe. Without `settings` the options stay
+/// there, so a cosmetic put back on looks as it did; with them, they replace the
+/// options of everything worn. A stale revision is refused with `conflict`.
 #[tauri::command]
-pub async fn set_cosmetics(wear: Vec<String>, revision: u64) -> AppResult<CosmeticsState> {
+pub async fn set_cosmetics(wear: Vec<String>, revision: u64, settings: Option<Value>) -> AppResult<CosmeticsState> {
     let account = account_key(super::spectra::stored_token().as_deref()).ok_or_else(|| AppError::auth("not signed in"))?;
-    let saved = super::spectra::call("PUT", WARDROBE, Some(json!({ "wear": wear, "revision": revision }))).await?;
+    let mut body = json!({ "wear": wear, "revision": revision });
+    if let Some(settings) = &settings { body["settings"] = settings.clone(); }
+    let saved = super::spectra::call("PUT", WARDROBE, Some(body)).await?;
+    // The game draws options from the website's looks, so read them again after a change.
+    let looks = match settings {
+        Some(_) => super::spectra::call("GET", "/api/cosmetics/looks", None).await.ok().map(|v| v["looks"].clone()).filter(Value::is_object),
+        None => None,
+    };
     let cache = crate::blocking(move || {
         let mut cache = cached();
         if cache.account != account { cache = Cache { account, ..Cache::default() }; }
         cache.wear = clean(&saved["wear"]);
         cache.revision = saved["revision"].as_u64().unwrap_or(revision + 1);
+        cache.settings = saved["settings"].clone();
+        if let Some(looks) = looks { cache.looks = looks; }
         keep(&cache)?;
         Ok(cache)
     }).await?;
@@ -494,6 +510,48 @@ pub async fn cosmetic_bundle(hash: String) -> AppResult<Value> {
         Ok(())
     }).await?;
     Ok(bundle)
+}
+
+/// The website's picture version: bump it with `decorationRenderUrl`'s `v` on the site,
+/// so a re-styled render replaces the cached one.
+const RENDER_VERSION: u32 = 5;
+const MAX_RENDER: usize = 4_000_000;
+
+/// The website's catalog picture of a decoration, as a data URL. Kept on disk per
+/// bundle hash, so the wardrobe shows it offline and asks the website only once.
+#[tauri::command]
+pub async fn cosmetic_render(hash: String) -> AppResult<String> {
+    use base64::Engine;
+    if !valid_hash(&hash) { return Err(AppError::invalid("invalid cosmetic bundle")); }
+    let dir = paths::data_root().join("cosmetics").join("renders");
+    let file = dir.join(format!("{hash}-v{RENDER_VERSION}.png"));
+    let url = |bytes: &[u8]| format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes));
+    if let Ok(bytes) = std::fs::read(&file) {
+        if bytes.starts_with(b"\x89PNG") { return Ok(url(&bytes)); }
+        let _ = std::fs::remove_file(&file);
+    }
+    let token = super::spectra::stored_token().ok_or_else(|| AppError::auth("not signed in"))?;
+    let response = crate::http()
+        .get(format!("{}/api/catalog/decorations/renders/{hash}/primary.png?v={RENDER_VERSION}&size=256", super::spectra::SITE))
+        .header("origin", super::spectra::ORIGIN)
+        .bearer_auth(token)
+        .timeout(std::time::Duration::from_secs(30))
+        .send().await.map_err(|e| AppError::network(format!("network error: {e}")))?;
+    if !response.status().is_success() { return Err(AppError::not_found("cosmetic render unavailable")); }
+    let bytes = response.bytes().await.map_err(|e| AppError::network(format!("network error: {e}")))?;
+    if bytes.len() > MAX_RENDER || !bytes.starts_with(b"\x89PNG") { return Err(AppError::invalid("invalid cosmetic render")); }
+    let picture = url(&bytes);
+    crate::blocking(move || {
+        std::fs::create_dir_all(&dir)?;
+        let temporary = dir.join(format!("{hash}.{}.tmp", uuid::Uuid::new_v4()));
+        std::fs::write(&temporary, &bytes)?;
+        if let Err(error) = std::fs::rename(&temporary, &file) {
+            let _ = std::fs::remove_file(&temporary);
+            return Err(error.into());
+        }
+        Ok(())
+    }).await?;
+    Ok(picture)
 }
 
 #[cfg(test)]
@@ -615,6 +673,7 @@ mod tests {
             revision: 4,
             looks: json!({"Hx7Lk2Qa": {"height": 1}, "wisp": {"mirror": true}, "fox_tail": {"hue": 10}}),
             owned: vec![],
+            settings: json!({}),
         }
     }
 

@@ -780,7 +780,21 @@
     "tabs": {
       "skins": "皮肤",
       "capes": "披风",
-      "cosmetics": "装饰"
+      "cosmetics": "装饰",
+      "outfits": "套装"
+    },
+    "outfits": {
+      "desc": "保存你正在穿戴的装饰及其颜色和位置，一键重新穿上整套。套装保存在此启动器中。",
+      "needWardrobe": "登录 Spectra 以保存套装。",
+      "name": "套装名称",
+      "namePlaceholder": "为套装命名，例如 冬季",
+      "saveCurrent": "保存当前装扮",
+      "nothingWorn": "请先穿戴至少一件装饰。",
+      "empty": "还没有保存的套装。",
+      "worn": "已穿戴",
+      "unavailable": "不可用：{n}",
+      "wear": "穿上",
+      "delete": "删除 {name}"
     },
     "nothingWorn": "没有披风或装饰",
     "removeConfirm": "删除？",
@@ -819,7 +833,34 @@
       "unavailable": "你的账户暂时还不能使用装饰。",
       "offline": "没有网络连接。这是你上次保存的装扮；恢复联网后即可更改。",
       "empty": "目前还没有发布任何装饰。",
-      "conflict": "你的装扮已在别处更改，已加载最新的装扮。请重新选择。"
+      "conflict": "你的装扮已在别处更改，已加载最新的装扮。请重新选择。",
+      "search": "搜索装饰",
+      "filterLabel": "显示",
+      "filters": {
+        "all": "全部",
+        "owned": "已拥有",
+        "favourites": "收藏",
+        "worn": "已穿戴",
+        "forSale": "待购买"
+      },
+      "noMatch": "没有符合筛选条件的装饰。",
+      "favourite": "加入收藏",
+      "unfavourite": "取消收藏",
+      "options": {
+        "customize": "自定义 {name}",
+        "design": "图案",
+        "style": "样式",
+        "colors": "颜色",
+        "outline": "描边",
+        "showOutline": "显示描边",
+        "outlineColor": "描边颜色",
+        "position": "位置",
+        "left": "左侧",
+        "right": "右侧",
+        "height": "高度",
+        "reset": "恢复原样",
+        "save": "保存"
+      }
     },
     "capePreview": "预览：{name}，尚未保存。",
     "saveCape": "保存披风"
