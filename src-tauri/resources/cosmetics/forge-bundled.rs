@@ -19,4 +19,6 @@ const FORGE_BUNDLED_MODS: &[BundledMod] = &[
     BundledMod { minecraft: "1.21.11", minimum_loader: "61.2.5", vanilla_loader: "", file: "spectra-cosmetics-forge-1.21.11.jar", bytes: include_bytes!("spectra-cosmetics-forge-1.21.11.jar") },
     BundledMod { minecraft: "26.1", minimum_loader: "62.0.9", vanilla_loader: "", file: "spectra-cosmetics-forge-26.1.jar", bytes: include_bytes!("spectra-cosmetics-forge-26.1.jar") },
     BundledMod { minecraft: "26.2", minimum_loader: "65.1.6", vanilla_loader: "", file: "spectra-cosmetics-forge-26.2.jar", bytes: include_bytes!("spectra-cosmetics-forge-26.2.jar") },
+    BundledMod { minecraft: "26.3", minimum_loader: "66.1.11", vanilla_loader: "", file: "spectra-cosmetics-forge-26.3.jar", bytes: include_bytes!("spectra-cosmetics-forge-26.3.jar") },
+    BundledMod { minecraft: "26.4", minimum_loader: "67.0.0", vanilla_loader: "", file: "spectra-cosmetics-forge-26.4.jar", bytes: include_bytes!("spectra-cosmetics-forge-26.4.jar") },
 ];

@@ -13,4 +13,6 @@ const NEOFORGE_BUNDLED_MODS: &[BundledMod] = &[
     BundledMod { minecraft: "1.21.11", minimum_loader: "21.11.48", vanilla_loader: "", file: "spectra-cosmetics-neoforge-1.21.11.jar", bytes: include_bytes!("spectra-cosmetics-neoforge-1.21.11.jar") },
     BundledMod { minecraft: "26.1", minimum_loader: "26.1.0.19-beta", vanilla_loader: "", file: "spectra-cosmetics-neoforge-26.1.jar", bytes: include_bytes!("spectra-cosmetics-neoforge-26.1.jar") },
     BundledMod { minecraft: "26.2", minimum_loader: "26.2.0.95", vanilla_loader: "", file: "spectra-cosmetics-neoforge-26.2.jar", bytes: include_bytes!("spectra-cosmetics-neoforge-26.2.jar") },
+    BundledMod { minecraft: "26.3", minimum_loader: "26.3.0.119", vanilla_loader: "", file: "spectra-cosmetics-neoforge-26.3.jar", bytes: include_bytes!("spectra-cosmetics-neoforge-26.3.jar") },
+    BundledMod { minecraft: "26.4", minimum_loader: "26.4.0.9-beta", vanilla_loader: "", file: "spectra-cosmetics-neoforge-26.4.jar", bytes: include_bytes!("spectra-cosmetics-neoforge-26.4.jar") },
 ];

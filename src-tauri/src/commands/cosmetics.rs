@@ -859,7 +859,7 @@ mod tests {
 
     #[test]
     fn forge_selects_its_own_exact_game_artifact_and_requires_the_verified_loader() {
-        assert_eq!(FORGE_BUNDLED_MODS.len(), 19);
+        assert_eq!(FORGE_BUNDLED_MODS.len(), 21);
         let mut versions = std::collections::HashSet::new();
         for artifact in FORGE_BUNDLED_MODS {
             assert!(versions.insert(artifact.minecraft));
@@ -903,7 +903,7 @@ mod tests {
 
     #[test]
     fn neoforge_selects_a_verified_exact_game_without_changing_the_loader() {
-        assert_eq!(NEOFORGE_BUNDLED_MODS.len(), 13);
+        assert_eq!(NEOFORGE_BUNDLED_MODS.len(), 15);
         let mut versions = std::collections::HashSet::new();
         for artifact in NEOFORGE_BUNDLED_MODS {
             assert!(versions.insert(artifact.minecraft));

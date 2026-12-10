@@ -20,4 +20,6 @@ const BUNDLED_MODS: &[BundledMod] = &[
     BundledMod { minecraft: "1.21.11", minimum_loader: "0.17.3", vanilla_loader: "0.18.4", file: "spectra-cosmetics-fabric-1.21.11.jar", bytes: include_bytes!("spectra-cosmetics-fabric-1.21.11.jar") },
     BundledMod { minecraft: "26.1", minimum_loader: "0.19.0", vanilla_loader: "0.19.3", file: "spectra-cosmetics-fabric-26.1.jar", bytes: include_bytes!("spectra-cosmetics-fabric-26.1.jar") },
     BundledMod { minecraft: "26.2", minimum_loader: "0.19.0", vanilla_loader: "0.19.3", file: "spectra-cosmetics-fabric-26.2.jar", bytes: include_bytes!("spectra-cosmetics-fabric-26.2.jar") },
+    BundledMod { minecraft: "26.3", minimum_loader: "0.19.3", vanilla_loader: "0.20.1", file: "spectra-cosmetics-fabric-26.3.jar", bytes: include_bytes!("spectra-cosmetics-fabric-26.3.jar") },
+    BundledMod { minecraft: "26.4", minimum_loader: "0.20.0", vanilla_loader: "0.20.1", file: "spectra-cosmetics-fabric-26.4.jar", bytes: include_bytes!("spectra-cosmetics-fabric-26.4.jar") },
 ];
