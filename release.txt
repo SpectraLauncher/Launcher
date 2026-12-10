@@ -1,3 +1,8 @@
+## Changes (v1.2.1)
+
+### 🐛 Bug Fixes
+- **Missing icons in Settings are back**: Some sections and options in Settings, such as Launcher, Storage, Language and Developer options, showed no icon.
+
 ## Changes (v1.2.0)
 
 ### ✨ Features & Improvements
