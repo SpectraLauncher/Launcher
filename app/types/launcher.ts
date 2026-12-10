@@ -87,6 +87,7 @@ export interface Settings {
   snapshot_keep: number
   addon_dev_mode: boolean
   open_console_on_launch: boolean
+  remember_game_window: boolean
   default_game_args: string[]
   start_maximized: boolean
   while_playing: 'keep' | 'minimize' | 'hide'

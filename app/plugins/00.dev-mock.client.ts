@@ -20,7 +20,7 @@ export default defineNuxtPlugin(() => {
     cosmetics_enabled: true,
     default_memory_mb: 6144, theme: 'dark', default_fullscreen: false, default_java_args: [], default_env_vars: [],
     track_playtime: true, share_activity: false, discord_rpc: true, crash_reports: true, anonymous_stats: false,
-    snapshot_before_updates: true, snapshot_keep: 5, addon_dev_mode: false, open_console_on_launch: false,
+    snapshot_before_updates: true, snapshot_keep: 5, addon_dev_mode: false, open_console_on_launch: false, remember_game_window: true,
     default_game_args: [], start_maximized: false, while_playing: 'keep', close_to_background: false, tray_icon: false, debug_log: false,
   }
   const initialSettings = { ...structuredClone(settings), default_memory_mb: 4096 }

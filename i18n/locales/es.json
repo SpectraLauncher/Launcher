@@ -562,6 +562,8 @@
     "game": {
       "resolution": "Resolución",
       "resolutionDesc": "Tamaño de la ventana del juego en píxeles. Vacío: lo decide el juego.",
+      "rememberWindow": "Recordar la ventana del juego",
+      "rememberWindowDesc": "Inicia el juego donde estuvo su ventana por última vez: posición, tamaño, maximizada y el monitor de pantalla completa. Los ajustes de ventana de una instancia tienen prioridad.",
       "argsHint": "Argumentos adicionales para Java, separados por espacios.",
       "gameArgs": "Argumentos del juego",
       "gameArgsDesc": "Argumentos adicionales para Minecraft, separados por espacios.",

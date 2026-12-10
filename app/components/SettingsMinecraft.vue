@@ -12,6 +12,9 @@
         <span class="text-muted" aria-hidden="true">×</span>
         <UInput v-model="height" type="number" min="1" placeholder="480" class="w-22" :ui="{ base: 'tabular-nums' }" :aria-label="$t('instSettings.height')" />
       </SettingsRow>
+      <SettingsRow v-if="platform === 'windows'" id="remember_game_window" :keys="['remember_game_window']">
+        <USwitch v-model="s.remember_game_window" :aria-label="$t(SETTINGS.remember_game_window.title)" />
+      </SettingsRow>
       <SettingsRow id="default_memory_mb" :keys="['default_memory_mb']">
         <USelect :model-value="preset" :items="presets" class="w-28" :placeholder="$t('settings.game.custom')" :aria-label="$t('settings.game.presets')" @update:model-value="(mb: number) => { s!.default_memory_mb = mb }" />
         <UInput :model-value="s.default_memory_mb" type="number" :min="memory.minMb" :max="memory.maxMb.value" step="256" class="w-28" :ui="{ base: 'tabular-nums' }" :aria-label="$t('settings.defaults.memory')" @change="setMemory">
@@ -64,6 +67,7 @@
 <script setup lang="ts">
 const { settings: s } = useSettings()
 const memory = useSystemMemory()
+const { platform } = usePlatform()
 onMounted(memory.ensure)
 
 const size = (key: 'default_width' | 'default_height') => computed({

@@ -71,6 +71,7 @@ export const SETTINGS = {
   default_fullscreen: { section: 'minecraft', icon: 'i-lucide-expand', title: 'instSettings.fullscreen', desc: 'instSettings.fullscreenDesc' },
   cosmetics_enabled: { section: 'minecraft', icon: 'i-lucide-sparkles', title: 'settings.game.cosmeticsTitle', desc: 'settings.game.cosmeticsDesc' },
   resolution: { section: 'minecraft', icon: 'i-lucide-app-window', title: 'settings.game.resolution', desc: 'settings.game.resolutionDesc' },
+  remember_game_window: { section: 'minecraft', icon: 'i-lucide-picture-in-picture-2', title: 'settings.game.rememberWindow', desc: 'settings.game.rememberWindowDesc' },
   default_memory_mb: { section: 'minecraft', icon: 'i-lucide-memory-stick', title: 'settings.defaults.memory', desc: 'settings.defaults.memoryDesc' },
   default_java_args: { section: 'minecraft', icon: 'i-lucide-terminal', title: 'instSettings.customJavaArgs', desc: 'settings.game.argsHint' },
   default_game_args: { section: 'minecraft', icon: 'i-lucide-play', title: 'settings.game.gameArgs', desc: 'settings.game.gameArgsDesc' },

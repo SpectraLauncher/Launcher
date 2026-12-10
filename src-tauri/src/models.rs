@@ -205,6 +205,9 @@ pub struct Settings {
 
     #[serde(default)]
     pub open_console_on_launch: bool,
+    /// Start each game where its window last was: place, size, maximized, fullscreen monitor.
+    #[serde(default = "default_true")]
+    pub remember_game_window: bool,
 
     #[serde(default)]
     pub default_game_args: Vec<String>,
@@ -269,6 +272,7 @@ impl Default for Settings {
             cloud_sync_announce_seen: false,
             addon_dev_mode: false,
             open_console_on_launch: false,
+            remember_game_window: true,
             default_game_args: Vec::new(),
             start_maximized: false,
             while_playing: default_while_playing(),

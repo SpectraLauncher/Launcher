@@ -9,6 +9,7 @@ pub mod content;
 pub mod content_window;
 pub mod cosmetics;
 pub mod curseforge;
+pub mod game_window;
 pub mod images;
 pub mod import;
 pub mod instances;

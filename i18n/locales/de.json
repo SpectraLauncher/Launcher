@@ -562,6 +562,8 @@
     "game": {
       "resolution": "Auflösung",
       "resolutionDesc": "Größe des Spielfensters in Pixeln. Leer lässt das Spiel entscheiden.",
+      "rememberWindow": "Spielfenster merken",
+      "rememberWindowDesc": "Startet das Spiel dort, wo sein Fenster zuletzt war: Position, Größe, maximiert und der Monitor im Vollbild. Fenstereinstellungen einer einzelnen Instanz haben Vorrang.",
       "argsHint": "Zusätzliche Argumente für Java, durch Leerzeichen getrennt.",
       "gameArgs": "Spielargumente",
       "gameArgsDesc": "Zusätzliche Argumente für Minecraft, durch Leerzeichen getrennt.",

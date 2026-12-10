@@ -562,6 +562,8 @@
     "game": {
       "resolution": "Resolution",
       "resolutionDesc": "Size of the game window in pixels. Empty means the game decides.",
+      "rememberWindow": "Remember the game window",
+      "rememberWindowDesc": "Start the game where its window last was: place, size, maximized and the monitor it was fullscreen on. Window settings made for one instance take precedence.",
       "argsHint": "Extra arguments passed to Java, separated by spaces.",
       "gameArgs": "Game arguments",
       "gameArgsDesc": "Extra arguments passed to Minecraft, separated by spaces.",

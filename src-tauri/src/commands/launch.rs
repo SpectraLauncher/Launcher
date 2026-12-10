@@ -404,8 +404,12 @@ async fn launch_inner(app: &AppHandle, id: &str, quick_play: Option<QuickPlay>) 
             instance.loader.clone()
         }
     };
+    let restore_window = crate::commands::game_window::remembered(id, &settings, &instance);
     let (fullscreen, width, height) = if instance.override_window {
         (instance.fullscreen, instance.width, instance.height)
+    } else if restore_window.is_some() {
+        // The remembered window replaces the default size; the launcher sets it once the window opens.
+        (false, None, None)
     } else {
         (settings.default_fullscreen, settings.default_width, settings.default_height)
     };
@@ -451,6 +455,9 @@ async fn launch_inner(app: &AppHandle, id: &str, quick_play: Option<QuickPlay>) 
     link_shared_dirs(id);
     if let Err(e) = crate::commands::sync::pull(id, &instance.mc_version) {
         log::warn!("could not apply synced options to {id}: {e}");
+    }
+    if restore_window.is_some_and(|w| w.fullscreen.is_some()) {
+        crate::commands::game_window::start_windowed(id);
     }
     let builder = ConfigBuilder::new(paths::instance_game_dir(id), instance.mc_version.clone(), auth)
         .memory(Memory::Megabyte(memory_mb))
@@ -508,6 +515,8 @@ async fn launch_inner(app: &AppHandle, id: &str, quick_play: Option<QuickPlay>) 
             pids.insert(id.to_string(), pid);
         }
         write_lock(id, pid);
+        let remember = settings.remember_game_window && !instance.override_window;
+        crate::commands::game_window::track(id.to_string(), pid, restore_window, remember);
     }
 
     if discord_rpc {

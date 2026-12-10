@@ -562,6 +562,8 @@
     "game": {
       "resolution": "分辨率",
       "resolutionDesc": "游戏窗口大小（像素）。留空则由游戏决定。",
+      "rememberWindow": "记住游戏窗口",
+      "rememberWindowDesc": "在上次窗口所在处启动游戏：位置、大小、最大化以及全屏所在的显示器。单个实例的窗口设置优先。",
       "argsHint": "传给 Java 的额外参数，用空格分隔。",
       "gameArgs": "游戏参数",
       "gameArgsDesc": "传给 Minecraft 的额外参数，用空格分隔。",

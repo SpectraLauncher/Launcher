@@ -562,6 +562,8 @@
     "game": {
       "resolution": "Résolution",
       "resolutionDesc": "Taille de la fenêtre du jeu en pixels. Vide : le jeu décide.",
+      "rememberWindow": "Mémoriser la fenêtre du jeu",
+      "rememberWindowDesc": "Lance le jeu là où se trouvait sa fenêtre : position, taille, agrandie et l'écran du plein écran. Les réglages de fenêtre propres à une instance sont prioritaires.",
       "argsHint": "Arguments supplémentaires pour Java, séparés par des espaces.",
       "gameArgs": "Arguments du jeu",
       "gameArgsDesc": "Arguments supplémentaires pour Minecraft, séparés par des espaces.",

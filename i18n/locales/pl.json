@@ -562,6 +562,8 @@
     "game": {
       "resolution": "Rozdzielczość",
       "resolutionDesc": "Rozmiar okna gry w pikselach. Puste oznacza, że decyduje gra.",
+      "rememberWindow": "Pamiętaj okno gry",
+      "rememberWindowDesc": "Uruchamiaj grę tam, gdzie ostatnio było jej okno: w tym samym miejscu, rozmiarze, zmaksymalizowane i na monitorze, na którym był pełny ekran. Ustawienia okna wybrane dla jednej instancji mają pierwszeństwo.",
       "argsHint": "Dodatkowe argumenty dla Javy, oddzielone spacjami.",
       "gameArgs": "Argumenty gry",
       "gameArgsDesc": "Dodatkowe argumenty dla Minecrafta, oddzielone spacjami.",
