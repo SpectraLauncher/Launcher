@@ -32,7 +32,13 @@ export default defineNuxtConfig({
 
   icon: {
     clientBundle: {
-      scan: true,
+      // The built app has no icon API to fall back on, so every icon must be found
+      // here. Icon names also live in .ts files (the settings index), which the
+      // default scan of .vue files skips.
+      scan: {
+        globInclude: ['**/*.{vue,ts,jsx,tsx}'],
+        globExclude: ['node_modules', 'dist', 'build', 'coverage', 'test', 'tests', '.*', 'src-tauri', '**/*.d.ts'],
+      },
       includeCustomCollections: true,
       sizeLimitKb: 512,
     },
