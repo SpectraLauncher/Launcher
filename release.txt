@@ -1,3 +1,19 @@
+## Changes (v1.2.0)
+
+### ✨ Features & Improvements
+- **Decorations are here**: Dress up your character in Minecraft with crowns, wings, tails, capes, pets and more from the Spectra website. They work on Fabric, Forge and NeoForge, from Minecraft 1.8.9 up to the newest 26.4, and other players with Spectra see what you wear. Pick the colours and options of each decoration, filter the catalog and save whole outfits to switch between. Your wardrobe is the same on the website and in the launcher. Paid decorations show their price in euros and stay locked until you buy them.
+- **Pets and capes that feel real**: Pets walk next to you like mobs: they follow you, jump onto blocks, and you can turn around and look at them, even in first person. Capes sway as you move, turn into the pattern of your elytra when you put one on, and replace your Mojang cape or one from another mod, so you never see two at once.
+- **Skins, capes and decorations on one page**: Change your skin and cape and choose your decorations in one place, with a 3D preview of your character. Try a cape on in the preview; it only changes when you save. New players get a short introduction to set up their character.
+- **Chat with your friends**: Talk to friends and groups from the people panel, or open the chat in its own window. Reply to a message, react to it or add emoji. You can also send a modpack straight from the chat: an instance that isn't in the cloud yet is uploaded first, and a pack you got from a friend is passed on as theirs, so updates keep coming from them. Chat shows up as soon as it is available for your account.
+- **A new look for profiles and notifications**: The people panel now floats above the launcher and dims the rest of the app while it is open. Friend profiles and notifications have a cleaner, easier layout.
+- **Settings, reorganised**: Settings are sorted into groups, and a search box finds any option. The changelog is in Settings too. New options: start the launcher maximized, minimize or hide it while a game runs, keep it running in the background when you close it, and show a tray icon.
+- **See what uses disk space**: A new Storage section shows how much space each part of the launcher and each instance takes. It can also empty the image cache and old launcher logs.
+- **The game window opens where you left it (Windows)**: The launcher remembers where the Minecraft window was: its place, size, whether it was maximized and which monitor it was fullscreen on. The next start of that instance opens it there again, so a game played fullscreen on your second monitor goes back to that monitor. You can turn this off in Settings → Minecraft. Window settings made for one instance take precedence.
+- **Back to your instance in one click**: The continue playing card in the Library opens its instance.
+
+### 🐛 Bug Fixes
+- **The app no longer jumps when the people panel opens**: Opening the panel could scroll the page behind it.
+
 ## Changes (v1.1.2)
 
 ### ✨ Features & Improvements
