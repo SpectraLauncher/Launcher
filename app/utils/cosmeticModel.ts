@@ -126,7 +126,7 @@ function load(id: PreviewCosmeticId, classic = false): Promise<Files> {
     ])
     return {
       geometry,
-      // Defaults of the color_<n> channels; the bundled six have none.
+      // Defaults of the color_<n> channels in the published bundle.
       channels: Array.isArray(channels) ? channels.map((channel: { default?: string }) => channel.default ?? '#ffffff') : null,
       idle: animations ? parseAnimation(animations, 'idle') : null,
       texture: geometry ? await picture('texture.png') : null,

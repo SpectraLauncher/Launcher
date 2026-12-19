@@ -45,7 +45,7 @@ const BUILTIN: Record<string, DecorationCapabilities> = {
     outline: true, sides: [],
   },
   fox_tail: { colors: [{ id: 'fur', label: 'Fur', layer: 'base', default: '#d27430' }, OUTLINE], variants: [], outline: true, sides: [] },
-  wisp: { colors: [{ id: 'glow', label: 'Glow', layer: 'glow', default: '#89dfe6' }], variants: [], outline: false, sides: ['left', 'right'] },
+  wisp: { colors: [{ id: 'glow', label: 'Color', layer: 'tint', default: '#89dfe6' }], variants: [], outline: false, sides: ['left', 'right'] },
   stardust_aura: { colors: [STARS], variants: [], outline: false, sides: [] },
   stardust_trail: { colors: [STARS], variants: [], outline: false, sides: [] },
 }
@@ -55,6 +55,7 @@ const SIDED_SLOTS = ['companion', 'arms']
 export function decorationCapabilities(item: WardrobeItem): DecorationCapabilities {
   if (item.slot === 'cloak') return FIXED
   const builtin = BUILTIN[item.builtinId || item.id]
+  if ((item.builtinId || item.id) === 'wisp' && !item.channels?.length) return { ...builtin!, height: true, colors: [{ ...builtin!.colors[0]!, layer: 'glow' }] }
   if (builtin) return { ...builtin, height: item.slot !== 'particles' }
   if (item.slot === 'particles') return FIXED
   const outline = item.allowOutline !== false
