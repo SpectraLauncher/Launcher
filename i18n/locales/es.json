@@ -644,6 +644,13 @@
     "screenshotDeleted": "Captura eliminada"
   },
   "modrinth": {
+    "contentProvider": "Proveedor de contenido",
+    "pickProject": "Seleccionar {name}",
+    "removePicked": "Quitar {name} de la selección",
+    "installProgress": "Progreso de instalación",
+    "preparingInstall": "Preparando la descarga…",
+    "finishingInstall": "Finalizando la instalación…",
+    "installPosition": "Proyecto {current} de {total}",
     "title": {
       "mod": "Explorar mods",
       "modpack": "Explorar modpacks",
@@ -658,7 +665,7 @@
       "newest": "Más nuevos",
       "updated": "Actualizados"
     },
-    "searchPlaceholder": "Buscar en Modrinth...",
+    "searchPlaceholder": "Buscar en {provider}…",
     "anyVersion": "Cualquier versión",
     "anyLoader": "Cualquier cargador",
     "filters": "Filtros",
@@ -709,6 +716,7 @@
       "provider": "Origen"
     },
     "provider": {
+      "spectra": "Spectra",
       "local": "Local",
       "modrinth": "Modrinth",
       "curseforge": "CurseForge"
@@ -830,7 +838,27 @@
         "stardust_aura": "Aura estelar",
         "stardust_trail": "Rastro estelar"
       },
-      "buy": "Comprar en el sitio de Spectra por {price}",
+      "buy": "Comprar {name} por {price}",
+      "checkout": {
+        "linkFailed": "No se pudieron vincular las cuentas. Comprueba si este perfil de Minecraft ya está vinculado a otra cuenta de Spectra.",
+        "title": "Comprar decoración",
+        "account": "Cuenta de Spectra · {name}",
+        "haveCode": "¿Tienes un código promocional?",
+        "promo": "Código promocional de Spectra",
+        "explain": "Verás el total en otra ventana de Paddle antes de pagar.",
+        "promoHint": "Spectra comprobará el código en el siguiente paso. Completa la compra en Paddle aunque el total sea de 0 €.",
+        "pay": "Continuar al pago",
+        "premium": "Para comprar decoraciones, vincula tu cuenta de Spectra con la cuenta de Microsoft que tiene Minecraft.",
+        "link": "Vincular cuenta de Minecraft",
+        "waiting": "Esperando la confirmación del pago. La decoración aparecerá en tu vestuario cuando se confirme.",
+        "browser": "Abrir en el navegador",
+        "check": "Comprobar compra",
+        "resume": "Reanudar pago",
+        "received": "La decoración ya está en tu vestuario.",
+        "invalid": "No se puede usar este código. Revísalo o elimínalo e inténtalo de nuevo.",
+        "failed": "No se pudo iniciar la compra. Comprueba tu conexión e inténtalo de nuevo en unos instantes.",
+        "openFailed": "No se pudo abrir la ventana de pago. Reanuda el pago o ábrelo en el navegador."
+      },
       "signedOut": "Inicia sesión en Spectra para elegir decoraciones. Tu atuendo se guarda en tu cuenta y aparece en todos los juegos.",
       "signIn": "Iniciar sesión",
       "unavailable": "Las decoraciones aún no están disponibles para tu cuenta.",
@@ -938,6 +966,12 @@
     "upload": "Subir icono"
   },
   "share": {
+    "localMods": {
+      "title": "Mods locales sin verificar",
+      "message": "Este paquete incluye mods locales .jar adjuntados por el remitente. Estos archivos pueden ejecutar código en tu equipo al iniciar Minecraft. Continúa solo si confías en el remitente y en los archivos.",
+      "install": "Instalar paquete",
+      "update": "Actualizar paquete"
+    },
     "title": "Compartir «{name}»",
     "intro": "Crea un código corto con el que cualquiera puede clonar esta instancia. Los mods viajan como enlaces a Modrinth/CurseForge, no como archivos.",
     "codeLabel": "Código",

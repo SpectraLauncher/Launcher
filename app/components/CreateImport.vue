@@ -155,6 +155,7 @@ import type { ContentInstalled } from '~/composables/useContentWindow'
 
 const props = defineProps<{ code: string }>()
 const emit = defineEmits<{ busy: [boolean], created: [ContentInstalled] }>()
+const localModsWarning = useLocalModsWarning()
 
 const LAUNCHERS: Record<ExternalInstance['launcher'], string> = {
   prism: 'Prism',
@@ -168,19 +169,23 @@ const working = ref<string | null>(null)
 const failed = ref<{ what: string, message: string } | null>(null)
 const progress = reactive({ current: 0, total: 0 })
 
-async function run(what: string, work: () => Promise<ContentInstalled>) {
+async function run(what: string, work: () => Promise<ContentInstalled | null>) {
   if (working.value) return
   working.value = what
   failed.value = null
   Object.assign(progress, { current: 0, total: 0 })
   emit('busy', true)
   try {
-    emit('created', await work())
+    const result = await work()
+    if (result) {
+      emit('created', result)
+      return
+    }
   } catch (e) {
     failed.value = { what, message: errorText(e) }
-    working.value = null
-    emit('busy', false)
   }
+  working.value = null
+  emit('busy', false)
 }
 
 // --- other launchers ---------------------------------------------------------
@@ -233,7 +238,11 @@ function redeem() {
   const code = shareCode.value.trim()
   if (code.length < 6) return
   return run('code', async () => {
-    const res = await invoke<ShareImportResult>('import_share', { code })
+    const res = await invoke<ShareImportResult | null>('import_share', {
+      code,
+      warning: localModsWarning('install'),
+    })
+    if (!res) return null
     return { instance: res.instance, failed: res.failed, needsCurseforge: res.needs_curseforge }
   })
 }

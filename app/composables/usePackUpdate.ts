@@ -8,14 +8,21 @@ export const usePackUpdate = () => {
   const instances = useInstancesStore()
   const activity = useActivityCenter()
   const notifications = useSpectraNotifications()
+  const localModsWarning = useLocalModsWarning()
 
   return async (target: Pick<Instance, 'id' | 'name'>, code: string) => {
     const res = await activity.withTask(t('spectra.updating', { name: target.name }), () =>
-      invoke<{ failed: string[], needs_curseforge: number }>('sync_share', { id: target.id, code }))
+      invoke<{ failed: string[], needs_curseforge: number } | null>('sync_share', {
+        id: target.id,
+        code,
+        warning: localModsWarning('update'),
+      }))
+    if (!res) return false
     await instances.load()
     if (res.needs_curseforge) toast.add({ title: t('share.needsCurseforge', { n: res.needs_curseforge }), color: 'warning' })
     if (res.failed.length) toast.add({ title: t('share.someFailed', { n: res.failed.length }), description: res.failed.join(', '), color: 'warning' })
     else toast.add({ title: t('instance.updated'), color: 'success' })
     notifications.poll()
+    return true
   }
 }

@@ -260,8 +260,7 @@ const resolveAndPush = () => run('resolve', async () => {
 const pull = () => run('pull', async () => {
   if (!share.value) return
   const code = share.value.code
-  await updatePack({ id: props.instanceId, name: props.instanceName }, code)
-  await loadShare()
+  if (await updatePack({ id: props.instanceId, name: props.instanceName }, code)) await loadShare()
 })
 
 const confirmingRevoke = ref(false)
@@ -357,7 +356,7 @@ watch(() => account.isSignedIn.value, () => {
         {{ $t('share.scanning') }}
       </div>
 
-      <div v-else-if="preview" class="mt-4 grid grid-cols-2 gap-2">
+      <div v-else-if="preview" class="mt-4 grid gap-2" :class="preview.spectra ? 'grid-cols-3' : 'grid-cols-2'">
         <div class="rounded-lg border border-default p-3">
           <div class="text-xl font-bold">{{ preview.modrinth }}</div>
           <div class="text-xs text-muted">Modrinth</div>
@@ -365,6 +364,10 @@ watch(() => account.isSignedIn.value, () => {
         <div class="rounded-lg border border-default p-3">
           <div class="text-xl font-bold">{{ preview.curseforge }}</div>
           <div class="text-xs text-muted">CurseForge</div>
+        </div>
+        <div v-if="preview.spectra" class="rounded-lg border border-default p-3">
+          <div class="text-xl font-bold">{{ preview.spectra }}</div>
+          <div class="text-xs text-muted">Spectra</div>
         </div>
       </div>
 

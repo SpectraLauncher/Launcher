@@ -99,10 +99,14 @@ export default defineNuxtPlugin(() => {
   let conflicted = false
   // The bundled six and one published decoration, as the website's catalog lists them.
   const DRAGON = 'f'.repeat(128)
+  // ?shop simulates a delayed payment locally. ?shop=pending never grants it.
+  const shop = new URLSearchParams(location.search).get('shop')
+  let purchasedAt = 0
+  const mockOwned = () => purchasedAt && Date.now() >= purchasedAt ? ['DrgW1ngs'] : []
   const wardrobeItems = [
     ...[['crystal_crown', 'Crystal crown', 'head'], ['moth_wings', 'Moth wings', 'back'], ['fox_tail', 'Fox tail', 'tail'], ['wisp', 'Wisp', 'companion'],
       ['stardust_aura', 'Stardust aura', 'particles'], ['stardust_trail', 'Stardust trail', 'particles']].map(([id, title, slot]) => ({ id, title, slot, builtinId: id })),
-    { id: 'DrgW1ngs', title: 'Ender dragon wings', slot: 'back', assetUrl: `/api/catalog/decorations/files/${DRAGON}/bundle.spectra-cosmetic` },
+    { id: 'DrgW1ngs', title: 'Ender dragon wings', slot: 'back', priceMinor: shop === null ? 0 : 399, assetUrl: `/api/catalog/decorations/files/${DRAGON}/bundle.spectra-cosmetic` },
   ]
   // ?signedout, ?unavailable (the catalog is still staff-only), ?offline (the last saved copy).
   const mockWardrobe = () => {
@@ -110,7 +114,7 @@ export default defineNuxtPlugin(() => {
     const signedIn = !query.has('signedout')
     return {
       signedIn, available: signedIn && !query.has('unavailable'), offline: query.has('offline'),
-      items: signedIn ? wardrobeItems : [], wear: signedIn ? wardrobe : [], revision: wardrobeRevision, looks: { DrgW1ngs: { height: 1 } }, owned: [], settings: wardrobeSettings,
+      items: signedIn ? wardrobeItems : [], wear: signedIn ? wardrobe : [], revision: wardrobeRevision, looks: { DrgW1ngs: { height: 1 } }, owned: signedIn ? mockOwned() : [], settings: wardrobeSettings,
       instances: query.has('nofabric') ? [] : [{ id: 'cobblemon', name: 'Cobblemon Official Modpack' }],
     }
   }
@@ -245,6 +249,11 @@ export default defineNuxtPlugin(() => {
       case 'plugin:app|version': return '1.1.0'
       case 'get_settings': return structuredClone(settings)
       case 'get_cosmetics': return mockWardrobe()
+      case 'open_cosmetic_checkout':
+        if (shop === 'fail' && !args.browser) throw { code: 'unknown', message: 'mock' }
+        if (shop !== 'pending' && !purchasedAt) purchasedAt = Date.now() + 4000
+        return null
+      case 'close_cosmetic_checkout': return null
       // No site in the mock: the wardrobe falls back to drawing thumbnails locally.
       case 'cosmetic_render': throw { code: 'not_found', message: 'mock' }
       case 'cosmetic_bundle': return (async () => ({ slot: 'back', files: {
@@ -284,8 +293,13 @@ export default defineNuxtPlugin(() => {
         instances: instances.map((i, n) => ({ id: i.id, name: i.name, bytes: 2.4e9 / (n + 1) })),
       }), 500))
       case 'clean_storage': cleaned[args?.key] = true; return args?.key === 'cache' ? 28e6 : 158e3
-      case 'spectra_session': if (new URLSearchParams(location.search).has('signedout')) return null; return { id: 'me', name: 'Makoto', username: 'makotopd', email: 'makoto@example.com', image: null, emailVerified: true, mcUsername: 'makotopd' }
+      case 'spectra_session': if (new URLSearchParams(location.search).has('signedout')) return null; return { id: 'me', name: 'Makoto', username: 'makotopd', email: 'makoto@example.com', image: null, emailVerified: true, mcUsername: 'makotopd', mcUuid: shop === 'unlinked' ? null : 'u1' }
       case 'spectra_api':
+        if (args?.path === '/api/catalog/decorations/wardrobe') return { owned: mockOwned() }
+        if (args?.path === '/api/catalog/decorations/checkout') {
+          if (args.body.promo && args.body.promo !== 'SPECTRA') throw { code: 'not_found', message: 'This code is not valid' }
+          return { transactionId: 'txn_01h2b0qpjc0xt8k5aw6nsdec4p' }
+        }
         if (args?.path === '/api/friends' && new URLSearchParams(location.search).has('nofriendsload')) throw { code: 'network', message: 'network error' }
         if (args?.path === '/api/friends') return {
           presence,

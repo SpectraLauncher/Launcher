@@ -1,4 +1,4 @@
-import { invoke } from '@tauri-apps/api/core'
+import { invoke, type Channel } from '@tauri-apps/api/core'
 import type { Instance, BlockedMod } from '~/types/launcher'
 import type {
   ModrinthSearchParams,
@@ -7,6 +7,7 @@ import type {
   ModrinthProjectFull,
   ModrinthCategory,
   InstalledItem,
+  ContentInstallProgress,
 } from '~/types/modrinth'
 
 export interface CfInstallResult {
@@ -38,6 +39,7 @@ export const useCurseforge = () => {
     fileId: string,
     gameVersion?: string,
     loader?: string,
+    progress?: Channel<ContentInstallProgress>,
   ) =>
     invoke<CfInstallResult>('curseforge_install_with_deps', {
       instanceId,
@@ -45,6 +47,7 @@ export const useCurseforge = () => {
       fileId,
       gameVersion: gameVersion ?? null,
       loader: loader ?? null,
+      progress: progress ?? null,
     })
 
   const matchLocal = (instanceId: string) =>
@@ -63,11 +66,12 @@ export const useCurseforge = () => {
       gameVersions: gameVersions ?? null,
     })
 
-  const installModpack = (projectId: string, fileId: string, nameOverride?: string | null) =>
+  const installModpack = (projectId: string, fileId: string, nameOverride?: string | null, progress?: Channel<ContentInstallProgress>) =>
     invoke<Instance>('curseforge_install_modpack', {
       projectId,
       fileId,
       nameOverride: nameOverride ?? null,
+      progress: progress ?? null,
     })
 
   return { enabled, search, versions, project, categories, installWithDeps, matchLocal, matchFile, getBlocked, updateAll, installModpack }

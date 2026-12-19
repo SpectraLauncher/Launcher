@@ -4,7 +4,10 @@ use std::path::{Component, Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
+use tauri::ipc::{Channel, JavaScriptChannelId};
 
+use super::content_progress::{ContentProgress, PackProgress};
+use super::spectra_content;
 use crate::commands::instances;
 use crate::models::{Instance, Loader};
 use crate::{paths, store};
@@ -13,7 +16,7 @@ use crate::error::{AppError, AppResult};
 const API: &str = "https://api.modrinth.com/v2";
 const USER_AGENT: &str = concat!("MakotoPD/Spectra-Launcher/", env!("CARGO_PKG_VERSION"), " (spectra launcher)");
 
-fn http() -> reqwest::Client {
+pub(super) fn http() -> reqwest::Client {
     static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
     CLIENT
         .get_or_init(|| {
@@ -56,20 +59,20 @@ async fn send(req: reqwest::RequestBuilder) -> AppResult<reqwest::Response> {
 
 #[derive(Deserialize)]
 pub struct SearchParams {
-    query: String,
-    project_type: String,
+    pub(super) query: String,
+    pub(super) project_type: String,
     #[serde(default)]
-    loaders: Vec<String>,
+    pub(super) loaders: Vec<String>,
     #[serde(default)]
-    game_versions: Vec<String>,
+    pub(super) game_versions: Vec<String>,
     #[serde(default)]
-    categories: Vec<String>,
+    pub(super) categories: Vec<String>,
     #[serde(default = "default_index")]
-    index: String,
+    pub(super) index: String,
     #[serde(default)]
-    offset: u32,
+    pub(super) offset: u32,
     #[serde(default = "default_limit")]
-    limit: u32,
+    pub(super) limit: u32,
 }
 
 fn default_index() -> String {
@@ -257,9 +260,9 @@ pub async fn modrinth_match_file(instance_id: String, filename: String) -> AppRe
 
 #[derive(Serialize)]
 pub struct ModUpdate {
-    project_id: String,
-    version_id: String,
-    version_number: String,
+    pub(super) project_id: String,
+    pub(super) version_id: String,
+    pub(super) version_number: String,
 }
 
 fn hash_modrinth_mods(instance_id: &str, index: &ContentIndex) -> Vec<(String, InstalledItem)> {
@@ -346,6 +349,9 @@ pub async fn check_mod_updates(
             }
         }
     }
+    out.extend(spectra_content::updates(
+        &index.items, loaders.as_deref().unwrap_or_default(), game_versions.as_deref().unwrap_or_default(),
+    ).await);
     Ok(out)
 }
 
@@ -355,15 +361,36 @@ pub async fn update_all_mods(
     loaders: Option<Vec<String>>,
     game_versions: Option<Vec<String>>,
 ) -> AppResult<usize> {
-    let mut index = read_content_index(&instance_id);
-    let mods_dir = paths::instance_game_dir(&instance_id).join("mods");
+    let mut updated = update_modrinth_mods(&instance_id, &loaders, &game_versions).await?;
+    let index = read_content_index(&instance_id);
+    let spectra_updates = spectra_content::updates(
+        &index.items, loaders.as_deref().unwrap_or_default(), game_versions.as_deref().unwrap_or_default(),
+    ).await;
+    let pinned = spectra_updates.iter().map(|update| update.project_id.clone()).collect();
+    let loader = loaders.as_ref().and_then(|values| values.first()).cloned();
+    let game_version = game_versions.as_ref().and_then(|values| values.first()).cloned();
+    for update in spectra_updates {
+        let target = InstallTarget::spectra(update.project_id, update.version_id);
+        updated += install_target(&instance_id, &target, &game_version, &loader, &pinned, None).await?
+            .into_iter().filter(|item| !item.dependency).count();
+    }
+    Ok(updated)
+}
 
-    let hashed = hash_modrinth_mods(&instance_id, &index);
+async fn update_modrinth_mods(
+    instance_id: &str,
+    loaders: &Option<Vec<String>>,
+    game_versions: &Option<Vec<String>>,
+) -> AppResult<usize> {
+    let mut index = read_content_index(instance_id);
+    let mods_dir = paths::instance_game_dir(instance_id).join("mods");
+
+    let hashed = hash_modrinth_mods(instance_id, &index);
     if hashed.is_empty() {
         return Ok(0);
     }
     let hashes: Vec<String> = hashed.iter().map(|(h, _)| h.clone()).collect();
-    let map = bulk_latest_versions(&hashes, &loaders, &game_versions).await?;
+    let map = bulk_latest_versions(&hashes, loaders, game_versions).await?;
 
     let mut plan: Vec<(usize, Version)> = Vec::new();
     for (hash, item) in &hashed {
@@ -417,7 +444,7 @@ pub async fn update_all_mods(
         updated += 1;
     }
 
-    write_content_index(&instance_id, &index)?;
+    write_content_index(instance_id, &index)?;
     Ok(updated)
 }
 
@@ -692,6 +719,8 @@ pub struct ProjectFull {
     pub icon_url: Option<String>,
     #[serde(default)]
     pub gallery: Vec<GalleryItem>,
+    #[serde(default)]
+    pub author: Option<String>,
 }
 
 #[tauri::command]
@@ -704,18 +733,18 @@ pub async fn modrinth_project(id: String) -> AppResult<ProjectFull> {
 }
 
 #[derive(Deserialize)]
-struct ProjectInfo {
+pub(super) struct ProjectInfo {
     #[serde(default)]
-    id: String,
-    title: String,
-    icon_url: Option<String>,
-    project_type: String,
+    pub id: String,
+    pub title: String,
+    pub icon_url: Option<String>,
+    pub project_type: String,
     #[serde(default)]
-    categories: Vec<String>,
+    pub categories: Vec<String>,
     #[serde(default)]
-    client_side: Option<String>,
+    pub client_side: Option<String>,
     #[serde(default)]
-    server_side: Option<String>,
+    pub server_side: Option<String>,
 }
 
 pub(crate) fn env_from_sides(client: Option<&str>, server: Option<&str>) -> Option<String> {
@@ -735,6 +764,7 @@ fn kind_and_folder(version: &Version, project: &ProjectInfo) -> (&'static str, &
     match project.project_type.as_str() {
         "resourcepack" => ("resourcepack", "resourcepacks"),
         "shader" => ("shader", "shaderpacks"),
+        "datapack" => ("datapack", "datapacks"),
         _ => {
             let is_datapack =
                 version.loaders.iter().any(|l| l == "datapack") || project.categories.iter().any(|c| c == "datapack");
@@ -781,7 +811,7 @@ async fn fetch_project(http: &reqwest::Client, project_id: &str) -> AppResult<Pr
     (resp.json::<ProjectInfo>().await.map_err(|e| e.to_string())).map_err(Into::into)
 }
 
-async fn resolve_latest_version(
+pub(super) async fn resolve_latest_version(
     http: &reqwest::Client,
     project_id: &str,
     loader: &Option<String>,
@@ -800,22 +830,64 @@ async fn resolve_latest_version(
 
 #[tauri::command]
 pub async fn modrinth_install_with_deps(
+    webview: tauri::Webview,
     instance_id: String,
     version_id: String,
     game_version: Option<String>,
     loader: Option<String>,
+    progress: Option<JavaScriptChannelId>,
 ) -> AppResult<Vec<InstalledItem>> {
-    install_with_deps(&instance_id, &version_id, &game_version, &loader, &Default::default()).await
+    let target = InstallTarget::Modrinth(version_id);
+    let progress = progress.map(|id| id.channel_on(webview));
+    install_target(&instance_id, &target, &game_version, &loader, &Default::default(), progress.as_ref()).await
 }
 
-/// `pinned` are projects the caller installs itself, at a version of its own
-/// choosing: they are never pulled in as someone's dependency at the latest one.
+pub(crate) enum InstallTarget {
+    Modrinth(String),
+    Spectra { project_id: String, version_id: String },
+}
+
+impl InstallTarget {
+    pub(crate) fn spectra(project_id: String, version_id: String) -> Self {
+        Self::Spectra { project_id, version_id }
+    }
+
+    pub(crate) fn from_item(item: &InstalledItem) -> Self {
+        if item.provider == "spectra" {
+            return Self::spectra(item.project_id.clone(), item.version_id.clone());
+        }
+        Self::Modrinth(item.version_id.clone())
+    }
+
+    fn provider(&self) -> &'static str {
+        match self {
+            Self::Modrinth(_) => "modrinth",
+            Self::Spectra { .. } => "spectra",
+        }
+    }
+}
+
+#[cfg(test)]
 pub(crate) async fn install_with_deps(
     instance_id: &str,
     version_id: &str,
     game_version: &Option<String>,
     loader: &Option<String>,
     pinned: &std::collections::HashSet<String>,
+) -> AppResult<Vec<InstalledItem>> {
+    let target = InstallTarget::Modrinth(version_id.to_owned());
+    install_target(instance_id, &target, game_version, loader, pinned, None).await
+}
+
+/// `pinned` are projects the caller installs itself, at a version of its own
+/// choosing: they are never pulled in as someone's dependency at the latest one.
+pub(crate) async fn install_target(
+    instance_id: &str,
+    target: &InstallTarget,
+    game_version: &Option<String>,
+    loader: &Option<String>,
+    pinned: &std::collections::HashSet<String>,
+    progress: Option<&Channel<ContentProgress>>,
 ) -> AppResult<Vec<InstalledItem>> {
     let http = client()?;
     let mut index = read_content_index(instance_id);
@@ -824,7 +896,7 @@ pub(crate) async fn install_with_deps(
     let mut added: Vec<InstalledItem> = Vec::new();
 
     let result =
-        install_rec(&http, instance_id, version_id, false, game_version, loader, &mut visited, &mut index, &mut added)
+        install_rec(&http, instance_id, target, false, game_version, loader, &mut visited, &mut index, &mut added, progress)
             .await;
 
     // Written even when a dependency failed: the files installed before it are on disk.
@@ -856,51 +928,70 @@ pub(crate) fn remove_replaced(instance_id: &str, index: &mut ContentIndex, proje
 fn install_rec<'a>(
     http: &'a reqwest::Client,
     instance_id: &'a str,
-    version_id: &'a str,
+    target: &'a InstallTarget,
     is_dependency: bool,
     game_version: &'a Option<String>,
     loader: &'a Option<String>,
     visited: &'a mut std::collections::HashSet<String>,
     index: &'a mut ContentIndex,
     added: &'a mut Vec<InstalledItem>,
+    progress: Option<&'a Channel<ContentProgress>>,
 ) -> std::pin::Pin<Box<dyn std::future::Future<Output = AppResult<()>> + Send + 'a>> {
     Box::pin(async move {
-        let version = fetch_version(http, version_id).await?;
-        if is_dependency && visited.contains(&version.project_id) {
-            return Ok(());
-        }
-        let project = fetch_project(http, &version.project_id).await?;
+        let (version, project, spectra_deps) = match target {
+            InstallTarget::Modrinth(version_id) => {
+                let version = fetch_version(http, version_id).await?;
+                if is_dependency && visited.contains(&version.project_id) {
+                    return Ok(());
+                }
+                let project = fetch_project(http, &version.project_id).await?;
+                (version, project, Vec::new())
+            }
+            InstallTarget::Spectra { project_id, version_id } => {
+                let entry = spectra_content::version_and_project(project_id, version_id).await?;
+                if !matches!(entry.1.project_type.as_str(), "mod" | "plugin" | "datapack" | "resourcepack" | "shader") {
+                    return Err(AppError::invalid("Unsupported Spectra content type"));
+                }
+                entry
+            }
+        };
+        let provider = target.provider();
         let (kind, folder) = kind_and_folder(&version, &project);
 
-        let Some(file) = version.files.iter().find(|f| f.primary).or_else(|| version.files.first()) else {
-            return Ok(());
-        };
+        let file = primary_file(&version).ok_or("content version has no downloadable file")?;
 
         if is_dependency
-            && installed_by_other_provider(index, &project.title, &file.filename, "modrinth")
+            && installed_by_other_provider(index, &project.title, &file.filename, provider)
         {
             visited.insert(version.project_id.clone());
             return Ok(());
         }
 
-        let dir = paths::instance_game_dir(instance_id).join(folder);
-        std::fs::create_dir_all(&dir).map_err(|e| format!("create {folder}: {e}"))?;
-        let bytes = download(http, &file.url).await?;
-        std::fs::write(dir.join(safe_name(&file.filename)), &bytes).map_err(|e| format!("write file: {e}"))?;
-
-        visited.insert(version.project_id.clone());
-        let dep_project_ids: Vec<String> = version
+        let mut dep_project_ids: Vec<String> = version
             .dependencies
             .iter()
             .filter(|d| d.dependency_type == "required")
             .filter_map(|d| d.project_id.clone())
             .collect();
+        let mut spectra_targets = Vec::new();
+        for dep in spectra_deps {
+            if let Some((id, dependency)) = dep.resolve(loader, game_version).await? {
+                dep_project_ids.push(id.clone());
+                spectra_targets.push((id, dependency));
+            }
+        }
+        let dir = paths::instance_game_dir(instance_id).join(folder);
+        std::fs::create_dir_all(&dir).map_err(|e| format!("create {folder}: {e}"))?;
+        let bytes = download_with_progress(http, &file.url, progress, &file.filename, Some(file.size)).await?;
+        std::fs::write(dir.join(safe_name(&file.filename)), &bytes).map_err(|e| format!("write file: {e}"))?;
+
+        visited.insert(version.project_id.clone());
         let item = InstalledItem {
             project_id: version.project_id.clone(),
             version_id: version.id.clone(),
             kind: kind.to_string(),
             name: project.title.clone(),
-            filename: file.filename.clone(),
+            filename: safe_name(&file.filename),
             version_number: version.version_number.clone(),
             icon_url: project.icon_url.clone(),
             game_versions: version.game_versions.clone(),
@@ -908,7 +999,7 @@ fn install_rec<'a>(
             dependency: is_dependency,
             dependencies: dep_project_ids,
             installed_at: chrono::Utc::now().to_rfc3339(),
-            provider: "modrinth".to_string(),
+            provider: provider.to_owned(),
             author: None,
             env: None,
         };
@@ -928,11 +1019,20 @@ fn install_rec<'a>(
                 None
             };
             if let Some(dvid) = dep_version_id {
-                install_rec(http, instance_id, &dvid, true, game_version, loader, visited, index, added).await?;
+                install_rec(http, instance_id, &InstallTarget::Modrinth(dvid), true, game_version, loader, visited, index, added, progress).await?;
+            }
+        }
+        for (id, dependency) in spectra_targets {
+            if !visited.contains(&id) {
+                install_rec(http, instance_id, &dependency, true, game_version, loader, visited, index, added, progress).await?;
             }
         }
         Ok(())
     })
+}
+
+pub(super) fn primary_file(version: &Version) -> Option<&VersionFile> {
+    version.files.iter().find(|f| f.primary).or_else(|| version.files.first())
 }
 
 #[derive(Deserialize)]
@@ -976,14 +1076,47 @@ struct ModpackProgress {
 #[tauri::command]
 pub async fn modrinth_install_modpack(
     app: AppHandle,
+    webview: tauri::Webview,
     url: String,
     name_override: Option<String>,
     icon_url: Option<String>,
     project_id: Option<String>,
     version_id: Option<String>,
+    filename: Option<String>,
+    size: Option<u64>,
+    progress: Option<JavaScriptChannelId>,
+) -> AppResult<Instance> {
+    let progress = progress.map(|id| id.channel_on(webview));
+    install_remote_pack(&app, RemotePack {
+        url: &url,
+        filename: filename.as_deref().unwrap_or("modpack.mrpack"),
+        size,
+        name_override,
+        icon_url,
+        project_id,
+        version_id,
+        provider: None,
+    }, progress.as_ref()).await
+}
+
+pub(super) struct RemotePack<'a> {
+    pub url: &'a str,
+    pub filename: &'a str,
+    pub size: Option<u64>,
+    pub name_override: Option<String>,
+    pub icon_url: Option<String>,
+    pub project_id: Option<String>,
+    pub version_id: Option<String>,
+    pub provider: Option<String>,
+}
+
+pub(super) async fn install_remote_pack(
+    app: &AppHandle,
+    pack: RemotePack<'_>,
+    progress: Option<&Channel<ContentProgress>>,
 ) -> AppResult<Instance> {
     let http = client()?;
-    let pack_bytes = download(&http, &url).await?;
+    let pack_bytes = download_with_progress(&http, pack.url, progress, pack.filename, pack.size).await?;
     let (raw_index, index) = parse_mrpack(&pack_bytes)?;
 
     let mc_version = index
@@ -993,24 +1126,25 @@ pub async fn modrinth_install_modpack(
         .ok_or("modpack has no Minecraft version")?;
     let loader = loader_from_deps(&index.dependencies);
 
-    let name = name_override
+    let name = pack.name_override
         .filter(|n| !n.trim().is_empty())
         .unwrap_or_else(|| index.name.clone());
 
     let mut instance = instances::make_instance(name, mc_version, loader, None, None)?;
 
-    if let Some(icon) = icon_url.filter(|u| !u.trim().is_empty()) {
+    if let Some(icon) = pack.icon_url.filter(|u| !u.trim().is_empty()) {
         if let Ok(bytes) = download(&http, &icon).await {
             if std::fs::write(paths::instance_icon_file(&instance.id), &bytes).is_ok() {
                 instance.icon = Some("icon.png".to_string());
             }
         }
     }
-    instance.modpack_project_id = project_id;
-    instance.modpack_version_id = version_id;
+    instance.modpack_project_id = pack.project_id;
+    instance.modpack_version_id = pack.version_id;
+    instance.modpack_provider = pack.provider;
     let _ = store::write_json(&paths::instance_config_file(&instance.id), &instance);
 
-    apply_mrpack_files(&app, &http, &instance.id, &pack_bytes, &index, &raw_index, &instance.name).await?;
+    apply_mrpack_files(app, &http, &instance.id, &pack_bytes, &index, &raw_index, &instance.name, progress).await?;
     Ok(instance)
 }
 
@@ -1038,7 +1172,7 @@ pub async fn import_file(
             .unwrap_or_else(|| index.name.clone());
         let http = client()?;
         let instance = instances::make_instance(name, mc_version, loader, None, None)?;
-        apply_mrpack_files(&app, &http, &instance.id, &pack_bytes, &index, &raw_index, &instance.name).await?;
+        apply_mrpack_files(&app, &http, &instance.id, &pack_bytes, &index, &raw_index, &instance.name, None).await?;
         return Ok(instance);
     }
 
@@ -1300,15 +1434,17 @@ async fn apply_mrpack_files(
     index: &MrIndex,
     raw_index: &str,
     name: &str,
+    progress: Option<&Channel<ContentProgress>>,
 ) -> AppResult<()> {
     let game_dir = paths::instance_game_dir(instance_id);
 
     let downloadable: Vec<&MrFile> = index
         .files
         .iter()
-        .filter(|f| f.env.as_ref().and_then(|e| e.client.as_deref()) != Some("unsupported"))
+        .filter(|f| !f.downloads.is_empty() && f.env.as_ref().and_then(|e| e.client.as_deref()) != Some("unsupported"))
         .collect();
     let total = downloadable.len() as u64;
+    let pack_progress = std::sync::Arc::new(PackProgress::new(progress, total));
 
     let sem = std::sync::Arc::new(tokio::sync::Semaphore::new(10));
     let done = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
@@ -1320,6 +1456,7 @@ async fn apply_mrpack_files(
         let http = http.clone();
         let sem = sem.clone();
         let done = done.clone();
+        let pack_progress = pack_progress.clone();
         let app = app.clone();
         let id = instance_id.to_string();
         let name = name.to_string();
@@ -1328,12 +1465,14 @@ async fn apply_mrpack_files(
             if let Some(parent) = dest.parent() {
                 std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
             }
+            pack_progress.started(&path_label);
             match download_direct(&http, &src).await {
                 Ok(bytes) => {
                     std::fs::write(&dest, &bytes).map_err(|e| format!("write {path_label}: {e}"))?;
                 }
                 Err(e) => log::warn!("modpack file failed ({path_label}): {e}"),
             }
+            pack_progress.finished(&path_label);
             let current = done.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
             let _ = app.emit(
                 "modrinth://modpack-progress",
@@ -1384,11 +1523,7 @@ pub async fn check_modpack_update(instance_id: String) -> AppResult<Option<Modpa
         return Ok(None);
     };
 
-    let versions: Vec<Version> = send(http().get(format!("{API}/project/{pid}/version")))
-        .await?
-        .json()
-        .await
-        .map_err(|e| e.to_string())?;
+    let versions = modpack_versions(pid, instance.modpack_provider.as_deref()).await?;
 
     let Some(candidate) = pick_modpack_candidate(versions, &instance.mc_version) else {
         return Ok(None);
@@ -1414,11 +1549,7 @@ pub async fn update_modpack(app: AppHandle, instance_id: String) -> AppResult<()
     let pid = instance.modpack_project_id.clone().ok_or("not a modpack instance")?;
 
     let http = http();
-    let versions: Vec<Version> = send(http.get(format!("{API}/project/{pid}/version")))
-        .await?
-        .json()
-        .await
-        .map_err(|e| e.to_string())?;
+    let versions = modpack_versions(pid, instance.modpack_provider.as_deref()).await?;
     let latest = pick_modpack_candidate(versions, &instance.mc_version)
         .ok_or("no compatible modpack version")?;
     let file = latest
@@ -1428,15 +1559,21 @@ pub async fn update_modpack(app: AppHandle, instance_id: String) -> AppResult<()
         .or_else(|| latest.files.first())
         .ok_or("modpack version has no file")?;
 
-    delete_pack_files(&instance_id);
-
     let pack_bytes = download(&http, &file.url).await?;
     let (raw_index, index) = parse_mrpack(&pack_bytes)?;
-    apply_mrpack_files(&app, &http, &instance_id, &pack_bytes, &index, &raw_index, &instance.name).await?;
+    delete_pack_files(&instance_id);
+    apply_mrpack_files(&app, &http, &instance_id, &pack_bytes, &index, &raw_index, &instance.name, None).await?;
 
     instance.modpack_version_id = Some(latest.id);
     store::write_json(&paths::instance_config_file(&instance_id), &instance)?;
     Ok(())
+}
+
+async fn modpack_versions(id: String, provider: Option<&str>) -> AppResult<Vec<Version>> {
+    if provider == Some("spectra") {
+        return spectra_content::spectra_content_versions(id, None, None).await;
+    }
+    modrinth_versions(id, None, None).await
 }
 
 fn delete_pack_files(instance_id: &str) {
@@ -1676,12 +1813,19 @@ pub fn https_only(url: &str) -> AppResult<()> {
 }
 
 async fn download(client: &reqwest::Client, url: &str) -> AppResult<Vec<u8>> {
+    download_with_progress(client, url, None, "", None).await
+}
+
+async fn download_with_progress(
+    client: &reqwest::Client,
+    url: &str,
+    progress: Option<&Channel<ContentProgress>>,
+    filename: &str,
+    size: Option<u64>,
+) -> AppResult<Vec<u8>> {
     https_only(url)?;
     let resp = send(client.get(url)).await?;
-    if !resp.status().is_success() {
-        return Err(AppError::network(format!("download failed ({}): {url}", resp.status())));
-    }
-    Ok(resp.bytes().await.map_err(|e| e.to_string())?.to_vec())
+    super::content_progress::download_body(resp, url, progress, filename, size).await
 }
 
 async fn download_direct(client: &reqwest::Client, url: &str) -> AppResult<Vec<u8>> {

@@ -153,8 +153,7 @@ function install(code: string) {
 }
 
 const update = (p: SharedPack) => run(p.code, async () => {
-  await updatePack(p.instance!, p.code)
-  await load()
+  if (await updatePack(p.instance!, p.code)) await load()
 })
 
 // --- sending -------------------------------------------------------------------

@@ -29,7 +29,7 @@ export interface WardrobeItem {
   title: string
   slot: CosmeticSlot
   slug?: string
-  /** Euro cents, VAT included; paid decorations are bought on the website. */
+  /** Catalog price in euro cents, VAT included. The server prices checkout. */
   priceMinor?: number
   builtinId?: string
   assetUrl?: string
@@ -224,7 +224,7 @@ export async function wearCosmetic(id: PreviewCosmeticId, skin: SkinParts, look?
   }
 
   bones.forEach((bone, index) => {
-    const pivot = bone.name === 'cape' && cape ? [0, 0, 2] : bone.part ? PART_PIVOT[bone.part] : bone.pivot
+    const pivot: BedrockBone['pivot'] = bone.name === 'cape' && cape ? [0, 0, 2] : bone.part ? PART_PIVOT[bone.part] : bone.pivot
     const outer = new three.Group()
     const inner = new three.Group()
     outer.rotation.order = 'ZYX'

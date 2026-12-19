@@ -644,6 +644,13 @@
     "screenshotDeleted": "Zrzut usunięty"
   },
   "modrinth": {
+    "contentProvider": "Dostawca zawartości",
+    "pickProject": "Zaznacz {name}",
+    "removePicked": "Usuń {name} z zaznaczenia",
+    "installProgress": "Postęp instalacji",
+    "preparingInstall": "Przygotowywanie pobierania…",
+    "finishingInstall": "Kończenie instalacji…",
+    "installPosition": "Projekt {current} z {total}",
     "title": {
       "mod": "Przeglądaj mody",
       "modpack": "Przeglądaj modpacki",
@@ -658,7 +665,7 @@
       "newest": "Najnowsze",
       "updated": "Aktualizacja"
     },
-    "searchPlaceholder": "Szukaj na Modrinth...",
+    "searchPlaceholder": "Szukaj w katalogu {provider}…",
     "anyVersion": "Każda wersja",
     "anyLoader": "Każdy loader",
     "filters": "Filtry",
@@ -709,6 +716,7 @@
       "provider": "Źródło"
     },
     "provider": {
+      "spectra": "Spectra",
       "local": "Lokalny",
       "modrinth": "Modrinth",
       "curseforge": "CurseForge"
@@ -835,7 +843,27 @@
         "stardust_aura": "Gwiezdna aura",
         "stardust_trail": "Gwiezdny ślad"
       },
-      "buy": "Kup na stronie Spectra za {price}",
+      "buy": "Kup {name} za {price}",
+      "checkout": {
+        "linkFailed": "Nie udało się połączyć kont. Sprawdź, czy ten profil Minecraft nie jest już powiązany z innym kontem Spectra.",
+        "title": "Zakup dekoracji",
+        "account": "Konto Spectra · {name}",
+        "haveCode": "Masz kod promocyjny?",
+        "promo": "Kod promocyjny Spectra",
+        "explain": "Sprawdź kwotę i potwierdź zakup w oknie Paddle.",
+        "promoHint": "Spectra sprawdzi kod w następnym kroku. Nawet przy kwocie 0 € dokończ zakup w oknie Paddle.",
+        "pay": "Przejdź do płatności",
+        "premium": "Aby kupować dekoracje, połącz konto Spectra z kontem Microsoft, na którym masz grę Minecraft.",
+        "link": "Połącz konto Minecraft",
+        "waiting": "Czekamy na potwierdzenie płatności. Gdy je otrzymamy, dekoracja pojawi się w Twojej garderobie.",
+        "browser": "Otwórz w przeglądarce",
+        "check": "Sprawdź zakup",
+        "resume": "Wznów płatność",
+        "received": "Dekoracja jest już w Twojej garderobie.",
+        "invalid": "Nie można użyć tego kodu. Sprawdź go lub usuń i spróbuj ponownie.",
+        "failed": "Nie udało się rozpocząć zakupu. Sprawdź połączenie i spróbuj ponownie za chwilę.",
+        "openFailed": "Nie udało się otworzyć płatności. Wznów ją lub otwórz w przeglądarce."
+      },
       "signedOut": "Zaloguj się do Spectra, aby wybierać dekoracje. Strój zapisuje się na koncie i działa w każdej grze.",
       "signIn": "Zaloguj się",
       "unavailable": "Dekoracje nie są jeszcze dostępne dla Twojego konta.",
@@ -943,6 +971,12 @@
     "upload": "Wgraj ikonę"
   },
   "share": {
+    "localMods": {
+      "title": "Niezweryfikowane mody lokalne",
+      "message": "Ta paczka zawiera lokalne mody .jar dołączone przez nadawcę. Te pliki mogą uruchamiać kod na Twoim komputerze po włączeniu Minecrafta. Kontynuuj tylko wtedy, gdy ufasz nadawcy i tym plikom.",
+      "install": "Zainstaluj paczkę",
+      "update": "Zaktualizuj paczkę"
+    },
     "title": "Udostępnij „{name}”",
     "intro": "Tworzy krótki kod, którym każdy sklonuje tę instancję. Mody lecą jako linki do Modrinth/CurseForge, nie jako pliki.",
     "codeLabel": "Kod",

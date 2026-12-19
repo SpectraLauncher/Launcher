@@ -8,13 +8,15 @@
               :items="providerItems"
               value-key="value"
               class="w-32"
+              :aria-label="$t('modrinth.contentProvider')"
             />
             <UInput
               ref="searchInput"
               v-model="query"
               icon="i-lucide-search"
               variant="soft"
-              :placeholder="$t('modrinth.searchPlaceholder')"
+              :placeholder="$t('modrinth.searchPlaceholder', { provider: providerLabels[provider] })"
+              :aria-label="$t('modrinth.searchPlaceholder', { provider: providerLabels[provider] })"
               class="min-w-32 flex-1"
             />
             <USelectMenu
@@ -38,21 +40,21 @@
                 :variant="view === 'grid' ? 'subtle' : 'ghost'"
                 icon="i-lucide-layout-grid"
                 :title="$t('modrinth.viewGrid')"
-                @click="view = 'grid'"
+                @click="() => { view = 'grid' }"
               />
               <UButton
                 :color="view === 'list' ? 'primary' : 'neutral'"
                 :variant="view === 'list' ? 'subtle' : 'ghost'"
                 icon="i-lucide-list"
                 :title="$t('modrinth.viewList')"
-                @click="view = 'list'"
+                @click="() => { view = 'list' }"
               />
               <UButton
                 color="neutral"
                 variant="ghost"
                 :icon="density === 'compact' ? 'i-lucide-rows-3' : 'i-lucide-rows-2'"
                 :title="$t('modrinth.density')"
-                @click="density = density === 'compact' ? 'cosy' : 'compact'"
+                @click="() => { density = density === 'compact' ? 'cosy' : 'compact' }"
               />
             </UButtonGroup>
             <UButton
@@ -61,7 +63,9 @@
               variant="soft"
               square
               :title="$t('modrinth.filters')"
-              @click="showFilters = !showFilters"
+              :aria-expanded="showFilters"
+              :disabled="!categories.length"
+              @click="() => { showFilters = !showFilters }"
             />
           </div>
 
@@ -78,14 +82,13 @@
             >
               {{ c.name }}
             </button>
-            <span v-if="!categories.length" class="text-xs text-muted">{{ $t('common.loading') }}</span>
           </div>
         </div>
 
-        <div v-if="recent.length && !query" class="flex items-center gap-2 overflow-x-auto border-b border-default py-2" :class="gutter">
+        <div v-if="recentForProvider.length && !query" class="flex items-center gap-2 overflow-x-auto border-b border-default py-2" :class="gutter">
           <span class="shrink-0 text-[10px] font-semibold tracking-[0.14em] text-neutral-500 uppercase">{{ $t('modrinth.recent') }}</span>
           <button
-            v-for="hit in recent"
+            v-for="hit in recentForProvider"
             :key="hit.project_id"
             type="button"
             class="flex shrink-0 items-center gap-1.5 rounded-lg border border-default bg-muted px-2 py-1 text-xs text-neutral-300 transition hover:bg-accented"
@@ -99,7 +102,10 @@
         <div class="flex min-h-0 flex-1">
           <div class="flex min-h-0 flex-col border-r border-default" :class="resultsClass">
            <div ref="scroller" class="min-h-0 flex-1 overflow-y-auto">
-            <p v-if="searchError && !hits.length" class="p-4 text-sm text-error">{{ searchError }}</p>
+            <div v-if="searchError && !hits.length" class="space-y-2 p-4">
+              <p class="text-sm text-error">{{ searchError }}</p>
+              <UButton size="xs" color="neutral" variant="soft" :label="$t('common.retry')" @click="runSearch()" />
+            </div>
             <div v-else-if="loadingSearch && !hits.length" class="p-4 text-sm text-muted">{{ $t('common.loading') }}</div>
             <div v-else-if="!hits.length" class="p-8 text-center text-sm text-muted">{{ $t('modrinth.noResults') }}</div>
 
@@ -108,16 +114,21 @@
                 v-for="hit in hits"
                 :key="hit.project_id"
                 class="group relative flex cursor-pointer flex-col overflow-hidden rounded-xl border transition"
+                tabindex="0"
                 :class="selected?.project_id === hit.project_id
  ? 'border-primary/60 bg-primary/10'
  : 'border-default bg-muted hover:border-(--ui-border-accented) hover:bg-elevated'"
                 @click="selectHit(hit)"
+                @keydown.enter.self="selectHit(hit)"
+                @keydown.space.self.prevent="selectHit(hit)"
               >
                 <UCheckbox
                   v-if="canPick"
-                  :model-value="picked.includes(hit.project_id)"
+                  :model-value="isPicked(hit)"
+                  :aria-label="$t('modrinth.pickProject', { name: hit.title })"
+                  :disabled="busy"
                   class="absolute top-2 right-2 z-10"
-                  @update:model-value="togglePick(hit.project_id)"
+                  @update:model-value="togglePick(hit)"
                   @click.stop
                 />
                 <div class="flex items-start gap-3 p-3">
@@ -125,7 +136,7 @@
                   <div v-else class="flex size-12 shrink-0 items-center justify-center rounded-lg bg-elevated">
                     <UIcon name="i-lucide-box" class="size-5 text-neutral-500" />
                   </div>
-                  <div class="min-w-0 flex-1">
+                  <div class="min-w-0 flex-1" :class="{ 'pr-5': canPick }">
                     <div class="flex items-center gap-1.5">
                       <span class="truncate text-sm font-semibold">{{ hit.title }}</span>
                       <UIcon
@@ -135,7 +146,7 @@
                         :title="$t('modrinth.installedShort')"
                       />
                     </div>
-                    <div class="truncate text-[11px] text-neutral-500">{{ $t('modrinth.by', { author: hit.author }) }}</div>
+                    <div v-if="hit.author" class="truncate text-[11px] text-neutral-500">{{ $t('modrinth.by', { author: hit.author }) }}</div>
                   </div>
                 </div>
                 <p v-if="density === 'cosy'" class="line-clamp-2 px-3 text-[12px] text-neutral-400">{{ hit.description }}</p>
@@ -145,24 +156,26 @@
               </div>
             </div>
 
-            <button
+            <div
               v-for="hit in (view === 'list' ? hits : [])"
               :key="hit.project_id"
-              type="button"
-              class="flex w-full items-start gap-3 border-b border-default/60 text-left transition"
-              :class="[
- selected?.project_id === hit.project_id ? 'bg-primary/10' : 'hover:bg-muted',
- density === 'compact' ? 'p-2' : 'p-3',
- ]"
-              @click="selectHit(hit)"
+              class="flex w-full items-start border-b border-default/60 transition"
+              :class="selected?.project_id === hit.project_id ? 'bg-primary/10' : 'hover:bg-muted'"
             >
               <UCheckbox
                 v-if="canPick"
-                :model-value="picked.includes(hit.project_id)"
-                class="mt-1"
-                @update:model-value="togglePick(hit.project_id)"
-                @click.stop
+                :model-value="isPicked(hit)"
+                :aria-label="$t('modrinth.pickProject', { name: hit.title })"
+                :disabled="busy"
+                class="mt-3 ml-3 shrink-0"
+                @update:model-value="togglePick(hit)"
               />
+              <button
+                type="button"
+                class="flex min-w-0 flex-1 items-start gap-3 text-left"
+                :class="density === 'compact' ? 'p-2' : 'p-3'"
+                @click="selectHit(hit)"
+              >
               <img v-if="hit.icon_url" :src="hit.icon_url" class="size-11 shrink-0 rounded-lg object-cover" :alt="hit.title" />
               <div v-else class="flex size-11 shrink-0 items-center justify-center rounded-lg bg-elevated">
                 <UIcon name="i-lucide-box" class="size-5 text-neutral-500" />
@@ -177,13 +190,14 @@
                     :title="$t('modrinth.installedShort')"
                   />
                 </div>
-                <div class="truncate text-[11px] text-neutral-500">{{ $t('modrinth.by', { author: hit.author }) }}</div>
+                <div v-if="hit.author" class="truncate text-[11px] text-neutral-500">{{ $t('modrinth.by', { author: hit.author }) }}</div>
                 <p class="mt-1 line-clamp-2 text-[12px] text-neutral-400">{{ hit.description }}</p>
                 <div class="mt-1 flex items-center gap-1 text-[11px] text-neutral-500">
                   <UIcon name="i-lucide-download" class="size-3" />{{ compactNumber(hit.downloads) }}
                 </div>
               </div>
-            </button>
+              </button>
+            </div>
 
             <div v-if="hits.length && hits.length < totalHits" class="space-y-2 p-3">
               <p v-if="searchError" class="text-xs text-error">{{ searchError }}</p>
@@ -205,16 +219,43 @@
             <div ref="sentinel" class="h-px w-full" />
            </div>
 
-           <div v-if="picked.length" class="flex items-center gap-2 border-t border-default bg-black/30 px-3 py-2">
-             <span class="text-xs text-neutral-400">{{ $t('modrinth.picked', { n: picked.length }) }}</span>
-             <UButton size="xs" color="neutral" variant="ghost" :label="$t('modrinth.clearPicked')" @click="picked = []" />
-             <UButton
-               size="xs"
-               class="ml-auto"
-               :loading="batchBusy"
-               :label="$t('modrinth.installPicked')"
-               @click="installPicked"
-             />
+           <div v-if="picked.length" class="shrink-0 border-t border-default bg-muted">
+             <ul v-if="showPicked" id="picked-content" class="max-h-44 divide-y divide-default/70 overflow-y-auto px-3">
+               <li v-for="entry in picked" :key="entry.key" class="flex items-center gap-2.5 py-2">
+                 <img v-if="entry.hit.icon_url" :src="entry.hit.icon_url" alt="" class="size-8 shrink-0 rounded-md object-cover">
+                 <span v-else class="grid size-8 shrink-0 place-items-center rounded-md bg-elevated text-muted">
+                   <UIcon name="i-lucide-package" class="size-4" />
+                 </span>
+                 <div class="min-w-0 flex-1">
+                   <div class="truncate text-xs font-medium text-highlighted" :title="entry.hit.title">{{ entry.hit.title }}</div>
+                   <div class="text-[11px] text-muted">{{ providerLabels[entry.provider] }}</div>
+                 </div>
+                 <UButton
+                   color="neutral"
+                   variant="ghost"
+                   size="xs"
+                   icon="i-lucide-x"
+                   :disabled="busy"
+                   :aria-label="$t('modrinth.removePicked', { name: entry.hit.title })"
+                   @click="removePick(entry.key)"
+                 />
+               </li>
+             </ul>
+             <div class="flex flex-wrap items-center gap-1 border-t border-default/60 px-3 py-2">
+               <UButton
+                 size="xs"
+                 color="neutral"
+                 variant="ghost"
+                 icon="i-lucide-list-checks"
+                 :trailing-icon="showPicked ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
+                 :label="$t('modrinth.picked', { n: picked.length })"
+                 :aria-expanded="showPicked"
+                 :aria-controls="showPicked ? 'picked-content' : undefined"
+                 @click="() => { showPicked = !showPicked }"
+               />
+               <UButton size="xs" color="neutral" variant="ghost" :disabled="busy" :label="$t('modrinth.clearPicked')" @click="clearPicked" />
+               <UButton size="xs" class="ml-auto" :loading="batchBusy" :disabled="busy" :label="$t('modrinth.installPicked')" @click="installPicked" />
+             </div>
            </div>
           </div>
 
@@ -239,7 +280,7 @@
                       </button>
                       <UBadge v-if="installedIds.has(selected.project_id)" color="success" variant="subtle" size="xs" :label="$t('modrinth.installedShort')" />
                     </div>
-                    <div class="text-xs text-neutral-500">{{ $t('modrinth.by', { author: selected.author }) }}</div>
+                    <div v-if="selectedAuthor" class="text-xs text-neutral-500">{{ $t('modrinth.by', { author: selectedAuthor }) }}</div>
                   </div>
                 </div>
                 <div class="flex shrink-0 items-center gap-1.5">
@@ -248,9 +289,9 @@
                     icon="i-lucide-replace"
                     color="neutral"
                     variant="soft"
-                    :disabled="loadingVersions || !versions.length || uninstalling"
+                    :disabled="loadingVersions || !versions.length || busy"
                     :label="$t('mods.changeVersion')"
-                    @click="showAllVersions = true"
+                    @click="() => { showAllVersions = true }"
                   />
                   <UButton
                     icon="i-lucide-trash-2"
@@ -258,6 +299,7 @@
                     variant="soft"
                     square
                     :loading="uninstalling"
+                    :disabled="busy"
                     :title="$t('common.remove')"
                     @click="doUninstall"
                   />
@@ -265,9 +307,9 @@
                 <UButton
                   v-else
                   :loading="!!installing"
-                  :disabled="!latest || loadingVersions"
+                  :disabled="!latest || loadingVersions || busy"
                   :label="installLabel"
-                  @click="latest && doInstall(latest)"
+                  @click="() => { if (latest) return doInstall(latest) }"
                 />
                 <UButton
                   icon="i-lucide-x"
@@ -276,7 +318,7 @@
                   square
                   :title="`${$t('common.close')} (Esc)`"
                   :aria-label="$t('common.close')"
-                  @click="selected = null"
+                  @click="clearDetail"
                 />
                 </div>
               </div>
@@ -285,14 +327,6 @@
               <p v-if="latest" class="mt-1 text-[11px] text-neutral-500">
                 {{ $t('modrinth.latest') }}: <span class="tabular-nums">{{ latest.version_number }}</span>
               </p>
-
-              <div v-if="modpackProgress" class="mt-4 space-y-1.5">
-                <div class="flex justify-between text-xs text-muted">
-                  <span>{{ $t('modrinth.installingModpack') }}</span>
-                  <span>{{ modpackProgress.current }} / {{ modpackProgress.total }}</span>
-                </div>
-                <UProgress :model-value="modpackProgress.current" :max="modpackProgress.total || 1" />
-              </div>
 
               <button
                 v-if="versions.length > 1"
@@ -327,7 +361,7 @@
                     color="neutral"
                     variant="soft"
                     :loading="installing === v.id"
-                    :disabled="!!installing"
+                    :disabled="busy"
                     :label="installLabel"
                     @click="doInstall(v)"
                   />
@@ -381,6 +415,22 @@
             </div>
           </div>
         </div>
+        <section v-if="installState" class="shrink-0 space-y-2 border-t border-default bg-elevated/60 py-3" :class="gutter" :aria-label="$t('modrinth.installProgress')">
+          <div class="flex items-center gap-2">
+            <UIcon name="i-lucide-download" class="size-4 shrink-0 text-primary" />
+            <div class="min-w-0 flex-1" role="status">
+              <div class="truncate text-xs font-semibold text-highlighted" :title="installState.title">{{ installState.title }}</div>
+              <div class="truncate text-xs text-muted" :title="installState.progress?.filename ?? undefined">
+                {{ installState.progress?.filename ?? $t(installState.progress ? 'modrinth.finishingInstall' : 'modrinth.preparingInstall') }}
+              </div>
+            </div>
+            <span v-if="installState.total > 1" class="shrink-0 text-xs tabular-nums text-muted">
+              {{ $t('modrinth.installPosition', { current: installState.position, total: installState.total }) }}
+            </span>
+            <span v-if="progressLabel" class="shrink-0 text-xs tabular-nums text-highlighted">{{ progressLabel }}</span>
+          </div>
+          <UProgress size="sm" :model-value="progressValue" :aria-label="$t('modrinth.installProgress')" />
+        </section>
       </div>
 
   <UModal v-model:open="galleryOpen" :ui="{ content: 'max-w-5xl w-[92vw]' }">
@@ -391,7 +441,7 @@
             <div class="truncate text-sm font-medium">{{ galleryImage.title || `${(galleryIndex ?? 0) + 1} / ${gallery.length}` }}</div>
             <div v-if="galleryImage.description" class="truncate text-xs text-muted">{{ galleryImage.description }}</div>
           </div>
-          <UButton icon="i-lucide-x" size="xs" color="neutral" variant="ghost" square @click="galleryIndex = null" />
+          <UButton icon="i-lucide-x" size="xs" color="neutral" variant="ghost" square @click="() => { galleryIndex = null }" />
         </div>
         <div class="relative bg-black/40">
           <img :src="galleryImage.raw_url || galleryImage.url" class="max-h-[78vh] w-full object-contain" :alt="galleryImage.title ?? ''" >
@@ -404,10 +454,9 @@
 </template>
 
 <script setup lang="ts">
-import { listen, type UnlistenFn } from '@tauri-apps/api/event'
-import { invoke } from '@tauri-apps/api/core'
+import { Channel, invoke } from '@tauri-apps/api/core'
 import { openExternal as openUrl } from '~/utils/openExternal'
-import type { ModrinthHit, ModrinthVersion, ModrinthCategory, ModrinthProjectType, InstalledItem } from '~/types/modrinth'
+import type { ContentInstallProgress, ContentProvider, ModrinthHit, ModrinthVersion, ModrinthCategory, InstalledItem } from '~/types/modrinth'
 import type { LoaderType, Instance } from '~/types/launcher'
 import type { ContentWindowConfig } from '~/composables/useContentWindow'
 
@@ -420,18 +469,17 @@ const gutter = computed(() => (props.config.mode === 'createModpack' ? 'px-6' : 
 const close = () => emit('close')
 const modrinth = useModrinth()
 const curseforge = useCurseforge()
+const spectra = useSpectraContent()
+const providers = { modrinth, curseforge, spectra }
 const blockedModal = useBlockedModsModal()
 const meta = useMinecraftMeta()
 
-type Provider = 'modrinth' | 'curseforge'
-const provider = ref<Provider>('modrinth')
+const providerLabels: Record<ContentProvider, string> = { modrinth: 'Modrinth', curseforge: 'CurseForge', spectra: 'Spectra' }
+const provider = ref<ContentProvider>('modrinth')
 const cfEnabled = ref(false)
-const isCf = computed(() => provider.value === 'curseforge')
-const providerItems = computed(() => {
-  const items = [{ label: 'Modrinth', value: 'modrinth' as Provider }]
-  if (cfEnabled.value) items.push({ label: 'CurseForge', value: 'curseforge' as Provider })
-  return items
-})
+const providerItems = computed(() => (Object.keys(providerLabels) as ContentProvider[])
+  .filter(source => source !== 'curseforge' || cfEnabled.value)
+  .map(value => ({ label: providerLabels[value], value })))
 const instances = useInstancesStore()
 const activity = useActivityCenter()
 const toast = useToast()
@@ -441,7 +489,6 @@ const kind = computed(() => config.value?.kind ?? 'mod')
 const mode = computed(() => config.value?.mode ?? 'install')
 const showLoaderFilter = computed(() => usesLoaderFilter(kind.value))
 
-const title = computed(() => t(`modrinth.title.${kind.value}`))
 const installLabel = computed(() =>
   mode.value === 'createModpack' ? t('modrinth.createInstance') : t('modrinth.install'),
 )
@@ -458,10 +505,9 @@ const showFilters = ref(false)
 const gameVersionValue = computed(() => (gameVersion.value === ANY ? undefined : gameVersion.value))
 const loaderValue = computed(() => (loader.value === ANY ? undefined : loader.value))
 
-const sortItems = computed(() => (['relevance', 'downloads', 'follows', 'newest', 'updated'] as const).map(v => ({
-  label: t(`modrinth.sort.${v}`),
-  value: v,
-})))
+const sortItems = computed(() => (['relevance', 'downloads', 'follows', 'newest', 'updated'] as const)
+  .filter(value => provider.value !== 'spectra' || value !== 'follows')
+  .map(value => ({ label: t(`modrinth.sort.${value}`), value })))
 const loaderItems = computed(() => [
   { label: t('modrinth.anyLoader'), value: ANY },
   { label: 'Fabric', value: 'fabric' },
@@ -477,10 +523,13 @@ const gameVersionItems = computed(() => [
 ])
 
 const { view, density, recent, loadPrefs, rememberRecent } = prefs
-const picked = ref<string[]>([])
-// Picks outlive the search and the source that found them, so keep each picked hit
-// together with the provider it came from, not just its id.
-const pickedHits = new Map<string, { hit: ModrinthHit, provider: Provider }>()
+const recentForProvider = computed(() => recent.value.filter(hit =>
+  (hit.provider ?? 'modrinth') === provider.value && hit.project_type === (provider.value === 'modrinth' ? searchProjectType(kind.value) : kind.value)
+  && (provider.value !== 'modrinth' || (kind.value === 'datapack') === hit.categories.includes('datapack')),
+))
+const picked = ref<{ key: string, hit: ModrinthHit, provider: ContentProvider }[]>([])
+const showPicked = ref(false)
+const contentKey = (source: ContentProvider, id: string) => `${source}:${id}`
 const searchInput = ref<{ inputRef?: HTMLInputElement, $el?: HTMLElement } | null>(null)
 
 const resultsClass = computed(() => {
@@ -502,12 +551,31 @@ const LIMIT = 20
 const categories = ref<ModrinthCategory[]>([])
 
 const selected = ref<ModrinthHit | null>(null)
+const detailAuthor = ref<string | null>(null)
+const selectedAuthor = computed(() => detailAuthor.value || selected.value?.author)
 const versions = ref<ModrinthVersion[]>([])
 const loadingVersions = ref(false)
 const installing = ref<string | null>(null)
 const uninstalling = ref(false)
-watch(installing, v => emit('busy', !!v))
-const modpackProgress = ref<{ current: number; total: number } | null>(null)
+const installState = ref<{
+  title: string
+  position: number
+  total: number
+  progress: ContentInstallProgress | null
+} | null>(null)
+const busy = computed(() => !!installState.value || uninstalling.value)
+watch(busy, v => emit('busy', v))
+const progressValue = computed(() => {
+  const progress = installState.value?.progress
+  if (!progress?.total) return null
+  return Math.min(100, 100 * progress.current / progress.total)
+})
+const progressLabel = computed(() => {
+  const progress = installState.value?.progress
+  if (!progress) return null
+  if (progress.kind === 'pack') return `${progress.current} / ${progress.total}`
+  return progressValue.value === null ? null : `${Math.floor(progressValue.value)}%`
+})
 const showAllVersions = ref(false)
 
 const {
@@ -522,32 +590,35 @@ const {
   renderBody,
 } = useProjectDetailView()
 
-const installedIds = ref<Set<string>>(new Set())
 const installedItems = ref<Map<string, InstalledItem>>(new Map())
+const installedIds = computed(() => new Set([...installedItems.value.values()]
+  .filter(item => (item.provider ?? 'modrinth') === provider.value && item.kind === kind.value)
+  .map(item => item.project_id)))
 
 const selectedInstalled = computed(() =>
-  selected.value && kind.value === 'mod' ? installedItems.value.get(selected.value.project_id) ?? null : null,
-)
-
-const latest = computed<ModrinthVersion | null>(() =>
-  versions.value.length
-    ? [...versions.value].sort((a, b) => b.date_published.localeCompare(a.date_published))[0]!
+  selected.value && kind.value === 'mod'
+    ? installedItems.value.get(contentKey(provider.value, selected.value.project_id)) ?? null
     : null,
 )
+
+function newestVersion(list: ModrinthVersion[]) {
+  return [...list].sort((a, b) => b.date_published.localeCompare(a.date_published))[0] ?? null
+}
+
+const latest = computed(() => newestVersion(versions.value))
 
 async function loadInstalled() {
   const cfg = config.value
   if (cfg?.mode === 'install' && cfg.instanceId) {
     try {
       const items = await modrinth.getInstalled(cfg.instanceId)
-      installedIds.value = new Set(items.map(i => i.project_id))
-      installedItems.value = new Map(items.map(i => [i.project_id, i]))
+      if (config.value === cfg) {
+        installedItems.value = new Map(items.map(i => [contentKey(i.provider ?? 'modrinth', i.project_id), i]))
+      }
     } catch {
-      installedIds.value = new Set()
-      installedItems.value = new Map()
+      if (config.value === cfg) installedItems.value = new Map()
     }
   } else {
-    installedIds.value = new Set()
     installedItems.value = new Map()
   }
 }
@@ -563,21 +634,21 @@ async function runSearch(append = false) {
   try {
     const params = {
       query: query.value,
-      project_type: (isCf.value ? kind.value : searchProjectType(kind.value)) as ModrinthProjectType,
-      loaders: loaderFacetFor(kind.value, loaderValue.value) || [],
+      project_type: provider.value === 'modrinth' ? searchProjectType(kind.value) : kind.value,
+      loaders: versionLoaders(provider.value),
       game_versions: gameVersionValue.value ? [gameVersionValue.value] : [],
-      categories: isCf.value
-        ? selectedCategories.value
-        : [...baseCategories(kind.value), ...selectedCategories.value],
+      categories: provider.value === 'modrinth'
+        ? [...baseCategories(kind.value), ...selectedCategories.value]
+        : selectedCategories.value,
       index: sort.value,
       offset: append ? offset.value : 0,
       limit: LIMIT,
     }
-    const res = await (isCf.value ? curseforge.search(params) : modrinth.search(params))
+    const res = await providers[provider.value].search(params)
     if (seq !== searchSeq) return
 
     totalHits.value = res.total_hits
-    offset.value = (append ? offset.value : 0) + LIMIT
+    offset.value = res.offset + res.limit
 
     if (append) {
       const known = new Set(hits.value.map(h => h.project_id))
@@ -636,51 +707,79 @@ onBeforeUnmount(() => {
 
 const batchBusy = ref(false)
 
-async function installPicked() {
-  const cfg = config.value
-  if (!cfg?.instanceId || !picked.value.length) return
-  const targets = picked.value.map(id => pickedHits.get(id)).filter(p => !!p)
+function versionLoaders(source: ContentProvider, loader = loaderValue.value) {
+  return source === 'spectra' && kind.value === 'datapack' ? [] : loaderFacetFor(kind.value, loader)
+}
 
+function startDownload(title: string, position = 1, total = 1) {
+  installState.value = { title, position, total, progress: null }
+}
+
+function downloadChannel() {
+  const state = installState.value
+  return new Channel<ContentInstallProgress>((progress) => {
+    if (state && installState.value === state) state.progress = progress
+  })
+}
+
+async function installProject(
+  source: ContentProvider,
+  instanceId: string,
+  version: ModrinthVersion,
+  gameVersion: string | undefined,
+  loader: LoaderType | undefined,
+  progress: Channel<ContentInstallProgress>,
+) {
+  switch (source) {
+    case 'curseforge':
+      return curseforge.installWithDeps(instanceId, version.project_id, version.id, gameVersion, loader, progress)
+    case 'spectra':
+      return { added: await spectra.installWithDeps(instanceId, version.project_id, version.id, gameVersion, loader, progress), blocked: [] }
+    case 'modrinth':
+      return { added: await modrinth.installWithDeps(instanceId, version.id, gameVersion, loader, progress), blocked: [] }
+  }
+}
+
+async function installPicked() {
+  const instanceId = config.value?.instanceId
+  if (busy.value || !instanceId || !picked.value.length) return
+  const targets = [...picked.value]
+  const targetGame = gameVersionValue.value
+  const targetLoader = loaderValue.value
   batchBusy.value = true
   const taskId = activity.startTask(t('activity.installingMods', { n: targets.length }))
   let done = 0
+  let hasBlocked = false
 
   try {
-    for (const { hit, provider: source } of targets) {
-      const fromCf = source === 'curseforge'
+    for (const [index, entry] of targets.entries()) {
+      const { hit, provider: source } = entry
+      startDownload(hit.title, index + 1, targets.length)
       try {
-        const list = await (fromCf ? curseforge : modrinth).versions(
+        const list = await providers[source].versions(
           hit.project_id,
-          loaderFacetFor(kind.value, loaderValue.value) || undefined,
-          gameVersionValue.value ? [gameVersionValue.value] : undefined,
+          versionLoaders(source, targetLoader),
+          targetGame ? [targetGame] : undefined,
         )
-        const version = list[0]
-        if (!version) continue
-
-        if (fromCf) {
-          const res = await curseforge.installWithDeps(cfg.instanceId, version.project_id, version.id, gameVersionValue.value, loaderValue.value)
-          installedIds.value = new Set([...installedIds.value, ...res.added.map(i => i.project_id)])
-          rememberInstalled(res.added)
-          if (res.blocked.length) blockedModal.open(cfg.instanceId)
-        } else {
-          const added = await modrinth.installWithDeps(cfg.instanceId, version.id, gameVersionValue.value, loaderValue.value)
-          installedIds.value = new Set([...installedIds.value, ...added.map(i => i.project_id)])
-          rememberInstalled(added)
-        }
-        done++
+        const version = newestVersion(list)
+        if (!version) throw new Error(t('modrinth.noVersions'))
+        const result = await installProject(source, instanceId, version, targetGame, targetLoader, downloadChannel())
+        hasBlocked ||= !!result.blocked.length
+        removePick(entry.key)
+        if (result.added.length) done++
       } catch (e) {
         toast.add({ title: `${hit.title}: ${errorText(e)}`, color: 'error' })
       }
     }
 
-    if (done) {
-      toast.add({ title: t('modrinth.installedMany', { n: done }), color: 'success' })
-      emit('installed', undefined)
-    }
-    picked.value = []
+    if (done) toast.add({ title: t('modrinth.installedMany', { n: done }), color: 'success' })
+    if (hasBlocked) blockedModal.open(instanceId)
   } finally {
+    await loadInstalled()
+    emit('installed', undefined)
     activity.endTask(taskId)
     batchBusy.value = false
+    installState.value = null
   }
 }
 
@@ -695,9 +794,9 @@ function onBrowserKey(e: KeyboardEvent) {
     return
   }
   if (e.key === 'Escape') {
-    if (typing) return
-    if (picked.value.length) picked.value = []
-    else if (selected.value) selected.value = null
+    if (typing || busy.value) return
+    if (showPicked.value) showPicked.value = false
+    else if (selected.value) clearDetail()
     else close()
   }
 }
@@ -710,6 +809,14 @@ watch([query, sort, gameVersion, loader, selectedCategories], () => {
   clearTimeout(debounce)
   debounce = setTimeout(() => runSearch(false), 300)
 }, { deep: true })
+watch([gameVersion, loader], () => {
+  if (selected.value) selectHit(selected.value)
+})
+onBeforeUnmount(() => {
+  clearTimeout(debounce)
+  detailSeq++
+  searchSeq++
+})
 
 function toggleCategory(name: string) {
   selectedCategories.value = selectedCategories.value.includes(name)
@@ -717,151 +824,143 @@ function toggleCategory(name: string) {
     : [...selectedCategories.value, name]
 }
 
-function togglePick(projectId: string) {
-  if (picked.value.includes(projectId)) {
-    picked.value = picked.value.filter(id => id !== projectId)
-    return
-  }
-  const hit = hits.value.find(h => h.project_id === projectId)
-  if (hit) pickedHits.set(projectId, { hit, provider: provider.value })
-  picked.value = [...picked.value, projectId]
+function isPicked(hit: ModrinthHit) {
+  const key = contentKey(provider.value, hit.project_id)
+  return picked.value.some(entry => entry.key === key)
 }
-watch(picked, (ids) => {
-  for (const id of pickedHits.keys()) if (!ids.includes(id)) pickedHits.delete(id)
-})
+
+function clearPicked() {
+  picked.value = []
+  showPicked.value = false
+}
+
+function removePick(key: string) {
+  picked.value = picked.value.filter(entry => entry.key !== key)
+  if (!picked.value.length) showPicked.value = false
+}
+
+function togglePick(hit: ModrinthHit) {
+  if (busy.value) return
+  const key = contentKey(provider.value, hit.project_id)
+  if (isPicked(hit)) removePick(key)
+  else picked.value.push({ key, hit, provider: provider.value })
+}
 
 const canPick = computed(() => mode.value === 'install' && !!config.value?.instanceId)
+let detailSeq = 0
 
-async function selectHit(hit: ModrinthHit) {
-  rememberRecent(hit)
-  selected.value = hit
+function clearDetail() {
+  detailSeq++
+  selected.value = null
   versions.value = []
-  showAllVersions.value = false
+  detailAuthor.value = null
+  galleryIndex.value = null
+}
+
+async function loadVersions(hit: ModrinthHit, source: ContentProvider, isCurrent: () => boolean) {
+  versions.value = []
   loadingVersions.value = true
+  try {
+    const list = await providers[source].versions(
+      hit.project_id,
+      versionLoaders(source),
+      gameVersionValue.value ? [gameVersionValue.value] : undefined,
+    )
+    if (isCurrent()) versions.value = list
+  } catch (e) {
+    if (isCurrent()) toast.add({ title: errorText(e), color: 'error' })
+  } finally {
+    if (isCurrent()) loadingVersions.value = false
+  }
+}
+
+function selectHit(hit: ModrinthHit) {
+  const source = provider.value
+  rememberRecent(hit, source)
+  selected.value = hit
+  const seq = ++detailSeq
+  const isCurrent = () => seq === detailSeq && provider.value === source
+  showAllVersions.value = false
+  detailAuthor.value = null
   bodyHtml.value = ''
   gallery.value = []
   galleryIndex.value = null
   detailTab.value = 'description'
   loadingBody.value = true
 
-  const api = isCf.value ? curseforge : modrinth
-
-  api.project(hit.project_id)
-    .then((p) => {
-      gallery.value = p.gallery ?? []
-      return renderBody(p.body)
+  void providers[source].project(hit.project_id)
+    .then((project) => {
+      if (!isCurrent()) return
+      detailAuthor.value = project.author ?? null
+      gallery.value = project.gallery ?? []
+      return renderBody(project.body, isCurrent)
     })
-    .catch(() => { bodyHtml.value = '' })
-    .finally(() => { loadingBody.value = false })
+    .catch(() => { if (isCurrent()) bodyHtml.value = '' })
+    .finally(() => { if (isCurrent()) loadingBody.value = false })
 
-  try {
-    versions.value = await api.versions(
-      hit.project_id,
-      loaderFacetFor(kind.value, loaderValue.value) || undefined,
-      gameVersionValue.value ? [gameVersionValue.value] : undefined,
-    )
-  } catch (e) {
-    toast.add({ title: errorText(e), color: 'error' })
-  } finally {
-    loadingVersions.value = false
-  }
+  void loadVersions(hit, source, isCurrent)
 }
 
 async function doInstall(version: ModrinthVersion) {
   const cfg = config.value
-  if (!cfg) return
-  const name = selected.value?.title ?? ''
-  const prevInstalled = selectedInstalled.value
+  const hit = selected.value
+  if (!cfg || !hit || busy.value) return
+  const source = provider.value
+  const targetGame = gameVersionValue.value
+  const targetLoader = loaderValue.value
+  const name = hit.title
+  startDownload(name)
   installing.value = version.id
   const taskId = activity.startTask(
     cfg.mode === 'createModpack' ? t('activity.installingModpack', { name }) : t('activity.installingMod', { name }),
   )
   try {
     if (cfg.mode === 'createModpack') {
-      modpackProgress.value = { current: 0, total: 0 }
       let instance
-      if (isCf.value) {
-        instance = await curseforge.installModpack(version.project_id, version.id, null)
+      if (source === 'curseforge') {
+        instance = await curseforge.installModpack(version.project_id, version.id, null, downloadChannel())
+      } else if (source === 'spectra') {
+        instance = await spectra.installModpack(version.project_id, version.id, downloadChannel())
       } else {
         const file = version.files.find(f => f.primary) ?? version.files[0]
         if (!file) throw new Error(t('modrinth.noFile'))
-        instance = await modrinth.installModpack(
-          file.url,
-          null,
-          selected.value?.icon_url ?? null,
-          selected.value?.project_id ?? null,
-          version.id,
-        )
+        instance = await modrinth.installModpack(file, null, hit.icon_url, hit.project_id, version.id, downloadChannel())
       }
       await instances.load()
       toast.add({ title: t('modrinth.installed', { name: instance.name }), color: 'success' })
       emit('installed', instance)
       close()
     } else if (cfg.instanceId) {
-      if (isCf.value) {
-        const res = await curseforge.installWithDeps(
-          cfg.instanceId,
-          version.project_id,
-          version.id,
-          gameVersionValue.value,
-          loaderValue.value,
-        )
-        installedIds.value = new Set([...installedIds.value, ...res.added.map(i => i.project_id)])
-        rememberInstalled(res.added)
-        await removeReplacedJar(cfg.instanceId, prevInstalled, res.added)
-        const deps = res.added.filter(i => i.dependency).length
-        toast.add({
-          title: deps > 0 ? t('modrinth.installedWithDeps', { name, n: deps }) : t('modrinth.installed', { name }),
-          color: 'success',
-        })
-        if (res.blocked.length) blockedModal.open(cfg.instanceId)
-      } else {
-        const added = await modrinth.installWithDeps(
-          cfg.instanceId,
-          version.id,
-          gameVersionValue.value,
-          loaderValue.value,
-        )
-        installedIds.value = new Set([...installedIds.value, ...added.map(i => i.project_id)])
-        rememberInstalled(added)
-        await removeReplacedJar(cfg.instanceId, prevInstalled, added)
-        const deps = added.filter(i => i.dependency).length
+      const result = await installProject(source, cfg.instanceId, version, targetGame, targetLoader, downloadChannel())
+      const deps = result.added.filter(i => i.dependency).length
+      if (result.added.length) {
         toast.add({
           title: deps > 0 ? t('modrinth.installedWithDeps', { name, n: deps }) : t('modrinth.installed', { name }),
           color: 'success',
         })
       }
-      emit('installed', undefined)
+      if (result.blocked.length) blockedModal.open(cfg.instanceId)
     }
   } catch (e) {
     toast.add({ title: errorText(e), color: 'error' })
   } finally {
+    if (cfg.mode === 'install') {
+      await loadInstalled()
+      emit('installed', undefined)
+    }
     activity.endTask(taskId)
     installing.value = null
-    modpackProgress.value = null
-  }
-}
-
-function rememberInstalled(items: InstalledItem[]) {
-  const next = new Map(installedItems.value)
-  for (const it of items) next.set(it.project_id, it)
-  installedItems.value = next
-}
-
-async function removeReplacedJar(instanceId: string, prev: InstalledItem | null, added: InstalledItem[]) {
-  if (!prev) return
-  const fresh = added.find(a => a.project_id === prev.project_id)
-  if (fresh && fresh.filename !== prev.filename) {
-    try {
-      await invoke('delete_mod', { instanceId, filename: prev.filename })
-    } catch {  }
+    installState.value = null
   }
 }
 
 function openProjectPage(hit: ModrinthHit) {
-  const url = isCf.value
-    ? `https://www.curseforge.com/projects/${hit.project_id}`
-    : `https://modrinth.com/project/${hit.slug || hit.project_id}`
+  const id = encodeURIComponent(hit.project_id)
+  const url = {
+    curseforge: `https://www.curseforge.com/projects/${id}`,
+    modrinth: `https://modrinth.com/project/${encodeURIComponent(hit.slug || hit.project_id)}`,
+    spectra: `https://usespectra.app/project/${id}`,
+  }[provider.value]
   openUrl(url).catch(() => {  })
 }
 
@@ -869,16 +968,13 @@ async function doUninstall() {
   const cfg = config.value
   const hit = selected.value
   const item = selectedInstalled.value
-  if (!cfg?.instanceId || !hit || !item) return
+  if (!cfg?.instanceId || !hit || !item || busy.value) return
   const name = item.name || hit.title
   uninstalling.value = true
   const taskId = activity.startTask(t('activity.uninstallingMod', { name }))
   try {
     await invoke('delete_mod', { instanceId: cfg.instanceId, filename: item.filename })
-    installedIds.value = new Set([...installedIds.value].filter(id => id !== hit.project_id))
-    const next = new Map(installedItems.value)
-    next.delete(hit.project_id)
-    installedItems.value = next
+    await loadInstalled()
     toast.add({ title: t('modrinth.uninstalled', { name }), color: 'success' })
     emit('installed', undefined)
   } catch (e) {
@@ -898,7 +994,7 @@ function versionTypeColor(type: string) {
 async function applyConfig() {
   if (!config.value) return
   loadPrefs()
-  picked.value = []
+  clearPicked()
   const cfg = config.value
   provider.value = 'modrinth'
   curseforge.enabled().then(v => (cfEnabled.value = v)).catch(() => (cfEnabled.value = false))
@@ -908,9 +1004,9 @@ async function applyConfig() {
   loader.value = usesLoaderFilter(cfg.kind) ? (cfg.loader ?? ANY) : ANY
   selectedCategories.value = []
   showFilters.value = false
-  selected.value = null
-  versions.value = []
+  clearDetail()
   hits.value = []
+  installedItems.value = new Map()
   loadInstalled()
 
   if (!mcVersions.value.length) {
@@ -925,29 +1021,27 @@ async function applyConfig() {
 watch(config, applyConfig, { immediate: true, deep: true })
 
 function loadCategories() {
-  const k = config.value?.kind ?? 'mod'
+  const source = provider.value
+  const k = kind.value
   categories.value = []
-  const p = isCf.value ? curseforge.categories(k) : modrinth.categories(searchProjectType(k))
-  p.then(c => (categories.value = c)).catch(() => { categories.value = [] })
+  const request = source === 'modrinth'
+    ? modrinth.categories(searchProjectType(k))
+    : providers[source].categories(k)
+  request.then((results) => {
+    if (provider.value === source && kind.value === k) categories.value = results
+  }).catch(() => {})
 }
 
 watch(provider, () => {
-  selected.value = null
-  versions.value = []
+  clearDetail()
   hits.value = []
+  totalHits.value = 0
+  if (provider.value === 'spectra' && sort.value === 'follows') sort.value = 'relevance'
   selectedCategories.value = []
   showFilters.value = false
   loadCategories()
   runSearch(false)
 })
-
-let unlisten: UnlistenFn | null = null
-onMounted(async () => {
-  unlisten = await listen<{ current: number; total: number }>('modrinth://modpack-progress', (e) => {
-    modpackProgress.value = { current: e.payload.current, total: e.payload.total }
-  })
-})
-onBeforeUnmount(() => unlisten?.())
 
 </script>
 

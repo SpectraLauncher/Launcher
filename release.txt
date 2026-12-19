@@ -1,3 +1,16 @@
+## Changes (v1.3.0)
+
+### ✨ Features & Improvements
+- **Decoration checkout** lets you buy decorations from the launcher wardrobe, use promo codes and equip purchases once payment is confirmed.
+- **Spectra is now a content provider** alongside Modrinth and CurseForge. Browse, install and update Spectra projects with support for sharing, cloud sync and restore points.
+- **Download progress in Content** shows what is downloading for individual projects, batches and modpacks.
+- **Selected content list** lets you review and remove projects from multiple providers before installing them together.
+- **Local mod warning** lets you confirm or cancel before installing or updating a shared pack that includes local `.jar` mods.
+
+### 🐛 Bug Fixes
+- Content searches show errors with a retry button, and switching projects keeps the preview on the right project.
+- Modpack updates keep the existing files if the new pack fails to download or open.
+
 ## Changes (v1.2.1)
 
 ### 🐛 Bug Fixes

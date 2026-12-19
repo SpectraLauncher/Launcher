@@ -1,12 +1,17 @@
 export type ModrinthProjectType = 'mod' | 'modpack' | 'resourcepack' | 'shader'
 
 export type ContentKind = 'mod' | 'modpack' | 'resourcepack' | 'shader' | 'datapack'
+export type ContentProvider = 'modrinth' | 'curseforge' | 'spectra'
+
+export type ContentInstallProgress =
+  | { kind: 'file', filename: string, current: number, total: number | null }
+  | { kind: 'pack', filename: string | null, current: number, total: number }
 
 export type ModrinthSortIndex = 'relevance' | 'downloads' | 'follows' | 'newest' | 'updated'
 
 export interface ModrinthSearchParams {
   query: string
-  project_type: ModrinthProjectType
+  project_type: ContentKind
   loaders?: string[]
   game_versions?: string[]
   categories?: string[]
@@ -86,6 +91,7 @@ export interface ModrinthProjectFull {
   body: string
   icon_url: string | null
   gallery: ModrinthGalleryItem[]
+  author?: string | null
 }
 
 export interface ModUpdate {
@@ -114,4 +120,5 @@ export interface InstalledItem {
   loaders: string[]
   dependency: boolean
   installed_at: string
+  provider?: ContentProvider
 }

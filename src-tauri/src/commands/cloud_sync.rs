@@ -72,6 +72,8 @@ struct PortableInstance {
     created_at: String,
     modpack_project_id: Option<String>,
     modpack_version_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    modpack_provider: Option<String>,
 }
 
 impl From<&Instance> for PortableInstance {
@@ -81,6 +83,7 @@ impl From<&Instance> for PortableInstance {
             loader: i.loader.clone(), group: i.group.clone(), created_at: i.created_at.clone(),
             modpack_project_id: i.modpack_project_id.clone(),
             modpack_version_id: i.modpack_version_id.clone(),
+            modpack_provider: i.modpack_provider.clone(),
         }
     }
 }
@@ -465,6 +468,7 @@ fn apply_archive(path: &Path, local: &mut LocalState) -> AppResult<()> {
         instance.created_at = profile.created_at.clone();
         instance.modpack_project_id = profile.modpack_project_id.clone();
         instance.modpack_version_id = profile.modpack_version_id.clone();
+        instance.modpack_provider = profile.modpack_provider.clone();
         instance.icon = cloud_icon.then(|| "icon.png".to_string());
         std::fs::create_dir_all(paths::instance_game_dir(id))?;
         if !same_profile {
@@ -640,6 +644,7 @@ async fn restore_item(id: &str, item: &InstalledItem) -> AppResult<()> {
     let source = match item.provider.as_str() {
         "modrinth" => Some(modrinth::installed_file_url(item).await?),
         "curseforge" => curseforge::installed_file_url(id, item).await?,
+        "spectra" => Some(super::spectra_content::installed_file_url(item).await?),
         _ => None,
     };
     let Some((url, sha1)) = source else { return Ok(()) };

@@ -39,6 +39,7 @@ export interface Instance {
   post_exit?: string
   modpack_project_id?: string | null
   modpack_version_id?: string | null
+  modpack_provider?: string | null
 }
 
 export interface EnvVar {
@@ -207,6 +208,7 @@ export interface UnresolvedFile {
 export interface SharePreview {
   modrinth: number
   curseforge: number
+  spectra?: number
   unresolved: UnresolvedFile[]
   unresolved_bytes: number
 }
@@ -234,7 +236,7 @@ export interface ModEntry {
   icon_url: string | null
   icon_path: string | null
   project_id: string | null
-  provider: 'local' | 'modrinth' | 'curseforge'
+  provider: 'local' | 'modrinth' | 'curseforge' | 'spectra'
   modified: number
   cloud: boolean
 }

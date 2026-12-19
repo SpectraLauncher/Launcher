@@ -230,7 +230,7 @@ pub async fn restore_snapshot(
                 .await
                 .map(|_| ())
         } else {
-            modrinth::install_with_deps(&id, &item.version_id, &mc, &loader, &pinned)
+            modrinth::install_target(&id, &modrinth::InstallTarget::from_item(item), &mc, &loader, &pinned, None)
                 .await
                 .map(|_| ())
         };

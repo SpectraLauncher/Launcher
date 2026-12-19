@@ -112,8 +112,7 @@ function install(n: SpectraNotification) {
 const update = (n: SpectraNotification) => run(`upd-${n.id}`, async () => {
   const target = instanceFor(n.shareCode)
   if (!target) return install(n)
-  await updatePack(target, n.shareCode!)
-  notifications.dismiss(n.id)
+  if (await updatePack(target, n.shareCode!)) notifications.dismiss(n.id)
 })
 
 function ago(ms: number) {

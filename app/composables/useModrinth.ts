@@ -1,9 +1,11 @@
-import { invoke } from '@tauri-apps/api/core'
+import { invoke, type Channel } from '@tauri-apps/api/core'
 import type { Instance } from '~/types/launcher'
 import type {
   ModrinthSearchParams,
   ModrinthSearchResponse,
   ModrinthVersion,
+  ModrinthVersionFile,
+  ContentInstallProgress,
   ModrinthCategory,
   ModrinthProjectType,
   ModrinthProjectFull,
@@ -33,12 +35,14 @@ export const useModrinth = () => {
     versionId: string,
     gameVersion?: string,
     loader?: string,
+    progress?: Channel<ContentInstallProgress>,
   ) =>
     invoke<InstalledItem[]>('modrinth_install_with_deps', {
       instanceId,
       versionId,
       gameVersion: gameVersion ?? null,
       loader: loader ?? null,
+      progress: progress ?? null,
     })
 
   const getInstalled = (instanceId: string) =>
@@ -65,18 +69,22 @@ export const useModrinth = () => {
     })
 
   const installModpack = (
-    url: string,
+    file: ModrinthVersionFile,
     nameOverride?: string | null,
     iconUrl?: string | null,
     projectId?: string | null,
     versionId?: string | null,
+    progress?: Channel<ContentInstallProgress>,
   ) =>
     invoke<Instance>('modrinth_install_modpack', {
-      url,
+      url: file.url,
+      filename: file.filename,
+      size: file.size,
       nameOverride: nameOverride ?? null,
       iconUrl: iconUrl ?? null,
       projectId: projectId ?? null,
       versionId: versionId ?? null,
+      progress: progress ?? null,
     })
 
   const checkModpackUpdate = (instanceId: string) =>

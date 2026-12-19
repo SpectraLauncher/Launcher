@@ -86,6 +86,7 @@ pub fn allowed(method: &str, path: &str) -> bool {
             | ("GET", ["api", "cosmetics", "looks"])
             | ("GET", ["api", "catalog", "decorations"])
             | ("GET" | "PUT", ["api", "catalog", "decorations", "wardrobe"])
+            | ("POST", ["api", "catalog", "decorations", "checkout"])
             | ("POST", ["api", "me", "activity" | "minecraft"])
             | ("GET", ["api", "auth", "get-session"])
             | ("POST", ["api", "auth", "sign-out"])
@@ -121,6 +122,9 @@ async fn call_with_agent(method: &str, path: &str, body: Option<Value>, agent: O
     if let Some(body) = body {
         req = req.json(&body);
     }
+    if path == "/api/catalog/decorations/checkout" || path == "/api/catalog/decorations/wardrobe" {
+        req = req.timeout(std::time::Duration::from_secs(30));
+    }
 
     let resp = req.send().await.map_err(|e| AppError::network(format!("network error: {e}")))?;
     let status = resp.status();
@@ -131,6 +135,14 @@ async fn call_with_agent(method: &str, path: &str, body: Option<Value>, agent: O
             let _ = save_token(None);
         }
         let message = message_of(&text).unwrap_or_else(|| format!("request failed ({status})"));
+        if path == "/api/catalog/decorations/checkout" {
+            match status {
+                reqwest::StatusCode::UNAUTHORIZED => return Err(AppError::auth(message)),
+                reqwest::StatusCode::FORBIDDEN => return Err(AppError::new("premium", message)),
+                reqwest::StatusCode::TOO_MANY_REQUESTS => return Err(AppError::busy(message)),
+                _ => {}
+            }
+        }
         // Saved elsewhere since it was read: the caller reloads instead of retrying.
         if status == reqwest::StatusCode::CONFLICT { return Err(AppError::new("conflict", message)); }
         if status == reqwest::StatusCode::NOT_FOUND { return Err(AppError::not_found(message)); }
@@ -354,6 +366,7 @@ mod tests {
             ("GET", "/api/catalog/decorations"),
             ("GET", "/api/catalog/decorations/wardrobe"),
             ("PUT", "/api/catalog/decorations/wardrobe"),
+            ("POST", "/api/catalog/decorations/checkout"),
             ("POST", "/api/me/activity"),
             ("POST", "/api/me/minecraft"),
             ("GET", "/api/auth/get-session"),
@@ -383,6 +396,10 @@ mod tests {
             ("POST", "/api/cosmetics/looks"),
             ("GET", "/api/cosmetics/session"),
             ("POST", "/api/catalog/decorations/publish"),
+            ("GET", "/api/catalog/decorations/checkout"),
+            ("PUT", "/api/catalog/decorations/checkout"),
+            ("POST", "/api/catalog/decorations/checkout/confirm"),
+            ("POST", "/api/payments/paddle"),
             ("DELETE", "/api/catalog/decorations/wardrobe"),
             ("GET", "/api/catalog/decorations/files/aa/bundle.spectra-cosmetic"),
             // traversal and near misses

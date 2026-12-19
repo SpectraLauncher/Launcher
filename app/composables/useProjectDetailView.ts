@@ -23,14 +23,14 @@ export function useProjectDetailView() {
     galleryIndex.value = (galleryIndex.value + delta + n) % n
   }
 
-  async function renderBody(md: string) {
+  async function renderBody(md: string, isCurrent = () => true) {
     if (!md) {
       bodyHtml.value = ''
       return
     }
     const raw = marked.parse(md, { async: false }) as string
     const DOMPurify = (await import('dompurify')).default
-    bodyHtml.value = DOMPurify.sanitize(raw, { ADD_ATTR: ['target'] })
+    if (isCurrent()) bodyHtml.value = DOMPurify.sanitize(raw, { ADD_ATTR: ['target'] })
   }
 
   function onGalleryKey(e: KeyboardEvent) {

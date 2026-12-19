@@ -46,7 +46,7 @@
             :variant="filter === f ? 'soft' : 'ghost'"
             :aria-pressed="filter === f"
             :label="$t(`skins.cosmetics.filters.${f}`)"
-            @click="filter = f"
+            @click="() => { filter = f }"
           />
         </div>
       </div>
@@ -64,7 +64,7 @@
             :disabled="locked"
             :aria-expanded="editing === wornIn(slot)"
             :label="$t('skins.cosmetics.options.customize', { name: customizable(slot)!.title })"
-            @click="editing === wornIn(slot) ? close() : (editing = wornIn(slot)!)"
+            @click="toggleOptions(slot)"
           />
         </div>
         <DecorationOptions
@@ -78,27 +78,27 @@
           @save="save"
           @close="close"
         />
-        <div role="radiogroup" :aria-labelledby="`slot-${slot}`" class="grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-3">
-          <button type="button" role="radio" :aria-checked="!wornIn(slot)" :disabled="locked" :class="[CARD, wornIn(slot) ? CARD_OFF : CARD_ON]" @click="wear(slot, null)">
+        <div role="group" :aria-labelledby="`slot-${slot}`" class="grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-3">
+          <button type="button" :aria-pressed="!wornIn(slot)" :disabled="locked" :class="[CARD, wornIn(slot) ? CARD_OFF : CARD_ON]" @click="wear(slot, null)">
             <span class="flex aspect-square w-full items-center justify-center"><UIcon name="i-lucide-ban" class="size-7 text-dimmed" /></span>
             <span class="w-full truncate text-[13px] text-toned">{{ $t('skins.cosmetics.none') }}</span>
           </button>
           <div v-for="c in shown(slot)" :key="c.id" class="group relative">
             <button
               type="button"
-              role="radio"
-              :aria-checked="worn.includes(c.id)"
-              :aria-description="forSale(c) ? $t('skins.cosmetics.buy', { price: price(c) }) : undefined"
-              :disabled="locked && !forSale(c)"
+              :aria-pressed="forSale(c) ? undefined : worn.includes(c.id)"
+              :aria-haspopup="forSale(c) ? 'dialog' : undefined"
+              :aria-label="forSale(c) ? $t('skins.cosmetics.buy', { name: c.title, price: price(c) }) : undefined"
+              :disabled="locked || (forSale(c) && loading)"
               :class="[CARD, 'size-full', worn.includes(c.id) ? CARD_ON : CARD_OFF]"
-              @click="forSale(c) ? emit('buy', c) : wear(slot, c.id)"
+              @click="forSale(c) ? purchase = c : wear(slot, c.id)"
             >
               <img v-if="pictures[c.id]" :src="pictures[c.id]" alt="" class="aspect-square w-full object-contain" draggable="false">
               <span v-else class="aspect-square w-full rounded-lg" :class="{ 'animate-pulse bg-elevated': pictures[c.id] === undefined }" />
               <span class="w-full truncate text-[13px] font-medium text-highlighted" :title="c.title">{{ c.title }}</span>
               <UIcon v-if="worn.includes(c.id) && !forSale(c)" name="i-lucide-circle-check" class="absolute top-2 right-2 size-4.5 text-primary" />
-              <span v-if="forSale(c)" class="absolute top-2 right-2 flex items-center gap-1 rounded-md bg-elevated px-1.5 py-0.5 text-[11px] font-medium text-toned" :title="$t('skins.cosmetics.buy', { price: price(c) })">
-                <UIcon name="i-lucide-lock" class="size-3" />{{ price(c) }}
+              <span v-if="forSale(c)" class="absolute top-2 right-2 flex items-center gap-1 rounded-md bg-elevated px-1.5 py-0.5 text-xs font-medium text-highlighted tabular-nums" :title="$t('skins.cosmetics.buy', { name: c.title, price: price(c) })">
+                <UIcon name="i-lucide-shopping-bag" class="size-3" />{{ price(c) }}
               </span>
             </button>
             <button
@@ -115,6 +115,16 @@
           </div>
         </div>
       </section>
+      <DecorationCheckout
+        v-model="purchase"
+        :picture="purchase && pictures[purchase.id]"
+        :price="purchase ? price(purchase) : ''"
+        :owned="owned"
+        :offline="offline"
+        :loading="loading || saving"
+        @refresh="emit('retry')"
+        @wear="wearPurchased"
+      />
     </template>
   </div>
 </template>
@@ -143,16 +153,24 @@ const emit = defineEmits<{
   preview: [id: string, settings: DecorationSettings | null]
   retry: []
   signIn: []
-  buy: [item: WardrobeItem]
 }>()
 
 const CARD = 'relative flex flex-col items-center gap-2 rounded-xl border p-3 text-center transition-colors disabled:cursor-not-allowed'
 const CARD_ON = 'border-primary bg-primary/10'
 const CARD_OFF = 'border-default bg-muted enabled:hover:border-(--ui-border-accented) enabled:hover:bg-elevated'
 
-/** Paid and not bought: the card opens the website to buy it instead of wearing it. */
-const forSale = (item: WardrobeItem) => Boolean(item.priceMinor) && !props.owned.includes(item.id)
-const price = (item: WardrobeItem) => new Intl.NumberFormat(undefined, { style: 'currency', currency: 'EUR' }).format((item.priceMinor ?? 0) / 100)
+const purchase = ref<WardrobeItem | null>(null)
+watch(() => props.signedIn, signedIn => { if (!signedIn) purchase.value = null })
+const { locale } = useI18n()
+const currency = computed(() => new Intl.NumberFormat(locale.value, { style: 'currency', currency: 'EUR' }))
+const forSale = (item: WardrobeItem) => (item.priceMinor ?? 0) > 0 && !props.owned.includes(item.id)
+const price = (item: WardrobeItem) => currency.value.format((item.priceMinor ?? 0) / 100)
+
+function wearPurchased(item: WardrobeItem) {
+  if (!props.owned.includes(item.id) || locked.value) return
+  if (filter.value === 'forSale') filter.value = 'all'
+  wear(item.slot, item.id)
+}
 
 /** Saving needs the website; offline the wardrobe only shows the last copy. */
 const locked = computed(() => props.offline || props.saving)
@@ -172,6 +190,11 @@ function customizable(slot: CosmeticSlot) {
   return item && isConfigurable(item) ? item : undefined
 }
 const editing = ref<string | null>(null)
+function toggleOptions(slot: CosmeticSlot) {
+  const id = wornIn(slot)
+  if (editing.value === id) close()
+  else if (id) editing.value = id
+}
 function close() {
   if (editing.value) emit('preview', editing.value, null)
   editing.value = null

@@ -643,6 +643,13 @@
     "screenshotDeleted": "截图已删除"
   },
   "modrinth": {
+    "contentProvider": "内容来源",
+    "pickProject": "选择 {name}",
+    "removePicked": "从所选项目中移除 {name}",
+    "installProgress": "安装进度",
+    "preparingInstall": "正在准备下载…",
+    "finishingInstall": "正在完成安装…",
+    "installPosition": "第 {current} 个项目，共 {total} 个",
     "title": {
       "mod": "浏览模组",
       "modpack": "浏览整合包",
@@ -657,7 +664,7 @@
       "newest": "最新",
       "updated": "更新时间"
     },
-    "searchPlaceholder": "在 Modrinth 中搜索...",
+    "searchPlaceholder": "在 {provider} 中搜索…",
     "anyVersion": "任意版本",
     "anyLoader": "任意加载器",
     "filters": "筛选",
@@ -708,6 +715,7 @@
       "provider": "来源"
     },
     "provider": {
+      "spectra": "Spectra",
       "local": "本地",
       "modrinth": "Modrinth",
       "curseforge": "CurseForge"
@@ -829,7 +837,27 @@
         "stardust_aura": "星尘光环",
         "stardust_trail": "星尘轨迹"
       },
-      "buy": "在 Spectra 网站上以 {price} 购买",
+      "buy": "花费 {price} 购买{name}",
+      "checkout": {
+        "linkFailed": "绑定失败。请检查此 Minecraft 档案是否已绑定其他 Spectra 账号。",
+        "title": "购买装饰",
+        "account": "Spectra 账号 · {name}",
+        "haveCode": "有优惠码？",
+        "promo": "Spectra 优惠码",
+        "explain": "付款前可在单独打开的 Paddle 窗口中查看实付金额。",
+        "promoHint": "Spectra 会在下一步验证优惠码。即使金额为 0 欧元，也需要在 Paddle 中完成购买。",
+        "pay": "前往付款",
+        "premium": "请将 Spectra 账号与拥有 Minecraft 的 Microsoft 账号绑定，然后再购买装饰。",
+        "link": "绑定 Minecraft 账号",
+        "waiting": "正在等待付款确认。确认后，装饰将出现在你的衣橱中。",
+        "browser": "在浏览器中打开",
+        "check": "检查购买状态",
+        "resume": "继续付款",
+        "received": "装饰已添加到你的衣橱。",
+        "invalid": "此优惠码无法使用。请检查或移除后重试。",
+        "failed": "无法发起购买。请检查网络连接，稍后再试。",
+        "openFailed": "无法打开付款窗口。请继续付款或在浏览器中打开。"
+      },
       "signedOut": "登录 Spectra 以选择装饰。你的装扮保存在账户中，并在每个游戏中显示。",
       "signIn": "登录",
       "unavailable": "你的账户暂时还不能使用装饰。",
@@ -937,6 +965,12 @@
     "upload": "上传图标"
   },
   "share": {
+    "localMods": {
+      "title": "未经验证的本地模组",
+      "message": "此整合包包含发送者附带的本地 .jar 模组。启动 Minecraft 时，这些文件可以在你的电脑上运行代码。请仅在信任发送者和这些文件的情况下继续。",
+      "install": "安装整合包",
+      "update": "更新整合包"
+    },
     "title": "分享“{name}”",
     "intro": "生成一个短代码，任何人都能用它克隆这个实例。模组以 Modrinth/CurseForge 链接的形式传输，而不是文件。",
     "codeLabel": "分享代码",

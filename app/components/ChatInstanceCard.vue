@@ -63,7 +63,7 @@ async function update() {
   busy.value = true
   error.value = ''
   try {
-    await updatePack(local.value, props.share.code)
+    if (!await updatePack(local.value, props.share.code)) return
     // From the chat window: the library in the main one shows the new version too.
     await contentWindow.announce({ instanceId: local.value?.id })
   } catch (e) {

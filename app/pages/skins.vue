@@ -221,7 +221,6 @@
               @preview="previewOptions"
               @retry="loadCosmetics"
               @sign-in="spectra.login()"
-              @buy="buyCosmetic"
             />
           </div>
         </div>
@@ -369,20 +368,6 @@ async function loadCosmetics() {
     if (load === loads) cosmeticsLoading.value = false
   }
 }
-
-/** Bought in the browser: read the wardrobe again when the launcher gets focus back. */
-let buying = false
-function buyCosmetic(item: WardrobeItem) {
-  buying = true
-  void openExternal(`${SPECTRA_SITE}/decorations/${encodeURIComponent(item.slug ?? item.id)}`).catch(() => {})
-}
-function boughtMaybe() {
-  if (!buying) return
-  buying = false
-  loadCosmetics()
-}
-onMounted(() => window.addEventListener('focus', boughtMaybe))
-onBeforeUnmount(() => window.removeEventListener('focus', boughtMaybe))
 
 function wear(next: string[], slot: CosmeticSlot) {
   // Wings, tails and capes are behind the player.

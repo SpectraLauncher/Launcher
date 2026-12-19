@@ -309,6 +309,7 @@ const blockedModal = useBlockedModsModal()
 const instances = useInstancesStore()
 const modrinth = useModrinth()
 const curseforge = useCurseforge()
+const spectra = useSpectraContent()
 const activity = useActivityCenter()
 
 const mods = ref<Entry[]>([])
@@ -381,6 +382,8 @@ async function applyVersion(mod: Entry, versionId: string) {
         actions: [{ label: t('logs.openLink'), onClick: () => openUrl(b.url) }],
       })
     }
+  } else if (mod.provider === 'spectra' && mod.project_id) {
+    added = await spectra.installWithDeps(props.instanceId, mod.project_id, versionId, filterGv.value?.[0], filterLoaders.value?.[0])
   } else {
     added = await modrinth.installWithDeps(props.instanceId, versionId, filterGv.value?.[0], filterLoaders.value?.[0])
   }
@@ -437,9 +440,8 @@ async function openVersions(mod: Entry) {
   modVersions.value = []
   loadingVersions.value = true
   try {
-    modVersions.value = mod.provider === 'curseforge'
-      ? await curseforge.versions(mod.project_id, filterLoaders.value, filterGv.value)
-      : await modrinth.versions(mod.project_id, filterLoaders.value, filterGv.value)
+    const sources = { curseforge, modrinth, spectra, local: modrinth }
+    modVersions.value = await sources[mod.provider].versions(mod.project_id, filterLoaders.value, filterGv.value)
   } catch (e) {
     toast.add({ title: errorText(e), color: 'error' })
   } finally {
@@ -468,6 +470,8 @@ function openModPage(mod: Entry) {
   if (!mod.project_id) return
   if (mod.provider === 'curseforge') {
     openUrl(`https://www.curseforge.com/projects/${mod.project_id}`)
+  } else if (mod.provider === 'spectra') {
+    openUrl(`https://usespectra.app/project/${encodeURIComponent(mod.project_id)}`)
   } else {
     openUrl(`https://modrinth.com/project/${mod.project_id}`)
   }

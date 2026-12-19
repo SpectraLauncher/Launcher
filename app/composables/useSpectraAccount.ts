@@ -81,8 +81,10 @@ export const useSpectraAccount = () => {
   }
 
   async function linkMinecraft() {
-    const linked = await invoke<{ username: string } | null>('spectra_link_minecraft').catch(() => null)
-    if (linked && user.value) user.value = { ...user.value, mcUsername: linked.username }
+    const accountId = user.value?.id
+    const linked = await invoke<{ uuid: string, username: string } | null>('spectra_link_minecraft').catch(() => null)
+    if (!user.value || accountId !== user.value.id) return null
+    if (linked) user.value = { ...user.value, mcUuid: linked.uuid, mcUsername: linked.username }
     return linked
   }
 

@@ -3,6 +3,8 @@ use std::io::{Cursor, Read, Write};
 use std::path::{Component, Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use tauri::ipc::{Channel, JavaScriptChannelId};
+use super::content_progress::{ContentProgress, PackProgress};
 use tauri::{AppHandle, Emitter};
 
 use crate::commands::instances;
@@ -610,13 +612,16 @@ pub struct CfInstallResult {
 
 #[tauri::command]
 pub async fn curseforge_install_with_deps(
+    webview: tauri::Webview,
     instance_id: String,
     project_id: String,
     file_id: String,
     game_version: Option<String>,
     loader: Option<String>,
+    progress: Option<JavaScriptChannelId>,
 ) -> AppResult<CfInstallResult> {
-    install_with_deps(&instance_id, &project_id, &file_id, &game_version, &loader, &Default::default()).await
+    let progress = progress.map(|id| id.channel_on(webview));
+    install_with_progress(&instance_id, &project_id, &file_id, &game_version, &loader, &Default::default(), progress.as_ref()).await
 }
 
 /// `pinned`: see `modrinth::install_with_deps`.
@@ -627,6 +632,18 @@ pub(crate) async fn install_with_deps(
     game_version: &Option<String>,
     loader: &Option<String>,
     pinned: &std::collections::HashSet<String>,
+) -> AppResult<CfInstallResult> {
+    install_with_progress(instance_id, project_id, file_id, game_version, loader, pinned, None).await
+}
+
+async fn install_with_progress(
+    instance_id: &str,
+    project_id: &str,
+    file_id: &str,
+    game_version: &Option<String>,
+    loader: &Option<String>,
+    pinned: &std::collections::HashSet<String>,
+    progress: Option<&Channel<ContentProgress>>,
 ) -> AppResult<CfInstallResult> {
     let mut index = read_content_index(instance_id);
     let mut visited: std::collections::HashSet<String> =
@@ -645,6 +662,7 @@ pub(crate) async fn install_with_deps(
         &mut index,
         &mut added,
         &mut blocked,
+        progress,
     )
     .await;
 
@@ -675,6 +693,7 @@ fn install_rec<'a>(
     index: &'a mut crate::commands::modrinth::ContentIndex,
     added: &'a mut Vec<InstalledItem>,
     blocked: &'a mut Vec<BlockedMod>,
+    progress: Option<&'a Channel<ContentProgress>>,
 ) -> std::pin::Pin<Box<dyn std::future::Future<Output = AppResult<()>> + Send + 'a>> {
     Box::pin(async move {
         if is_dependency && visited.contains(project_id) {
@@ -700,7 +719,7 @@ fn install_rec<'a>(
 
         match &file.download_url {
             Some(url) if !url.is_empty() => {
-                let bytes = download(url).await?;
+                let bytes = download_with_progress(url, progress, &file.file_name, Some(file.file_length)).await?;
                 std::fs::write(dir.join(safe_name(&file.file_name)), &bytes)
                     .map_err(|e| format!("write file: {e}"))?;
             }
@@ -754,7 +773,7 @@ fn install_rec<'a>(
             }
             if let Some(dep_file) = resolve_latest_file(&dep_pid, loader, game_version).await? {
                 install_rec(
-                    instance_id, &dep_pid, &dep_file, true, game_version, loader, visited, index, added, blocked,
+                    instance_id, &dep_pid, &dep_file, true, game_version, loader, visited, index, added, blocked, progress,
                 )
                 .await?;
             }
@@ -1235,19 +1254,22 @@ pub async fn curseforge_import_modpack_file(
 #[tauri::command]
 pub async fn curseforge_install_modpack(
     app: AppHandle,
+    webview: tauri::Webview,
     project_id: String,
     file_id: String,
     name_override: Option<String>,
+    progress: Option<JavaScriptChannelId>,
 ) -> AppResult<Instance> {
+    let progress = progress.map(|id| id.channel_on(webview));
     let file = fetch_file(&project_id, &file_id).await?;
     let url = file
         .download_url
         .filter(|u| !u.is_empty())
         .ok_or("this modpack file is not available for third-party download")?;
-    let bytes = download(&url).await?;
+    let bytes = download_with_progress(&url, progress.as_ref(), &file.file_name, Some(file.file_length)).await?;
     let cf_mod = fetch_mod(&project_id).await.ok();
     let icon_url = cf_mod.and_then(|m| logo_url(&m.logo));
-    install_modpack_bytes(&app, bytes, name_override, icon_url).await
+    install_pack_with_progress(&app, bytes, name_override, icon_url, progress.as_ref()).await
 }
 
 pub(crate) async fn install_modpack_bytes(
@@ -1255,6 +1277,16 @@ pub(crate) async fn install_modpack_bytes(
     bytes: Vec<u8>,
     name_override: Option<String>,
     icon_url: Option<String>,
+) -> AppResult<Instance> {
+    install_pack_with_progress(app, bytes, name_override, icon_url, None).await
+}
+
+async fn install_pack_with_progress(
+    app: &AppHandle,
+    bytes: Vec<u8>,
+    name_override: Option<String>,
+    icon_url: Option<String>,
+    progress: Option<&Channel<ContentProgress>>,
 ) -> AppResult<Instance> {
     let (manifest, raw_manifest) = parse_cf_manifest(&bytes)?;
 
@@ -1337,17 +1369,20 @@ pub(crate) async fn install_modpack_bytes(
     }
 
     let total = jobs.len() as u64;
+    let pack_progress = std::sync::Arc::new(PackProgress::new(progress, total));
     let sem = std::sync::Arc::new(tokio::sync::Semaphore::new(10));
     let done = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
     let mut set = tokio::task::JoinSet::new();
     for job in jobs {
         let sem = sem.clone();
         let done = done.clone();
+        let pack_progress = pack_progress.clone();
         let app = app.clone();
         let id = instance.id.clone();
         let name = instance.name.clone();
         set.spawn(async move {
             let _permit = sem.acquire_owned().await.ok()?;
+            pack_progress.started(&job.item.filename);
             let ok = match download(&job.url).await {
                 Ok(data) => std::fs::write(&job.dest, &data).is_ok(),
                 Err(e) => {
@@ -1355,6 +1390,7 @@ pub(crate) async fn install_modpack_bytes(
                     false
                 }
             };
+            pack_progress.finished(&job.item.filename);
             let current = done.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
             let _ = app.emit("modrinth://modpack-progress", ModpackProgress { instance_id: id, current, total, name });
             ok.then_some(job.item)
@@ -1757,12 +1793,18 @@ fn cf_add_overrides(
 }
 
 async fn download(url: &str) -> AppResult<Vec<u8>> {
+    download_with_progress(url, None, "", None).await
+}
+
+async fn download_with_progress(
+    url: &str,
+    progress: Option<&Channel<ContentProgress>>,
+    filename: &str,
+    size: Option<u64>,
+) -> AppResult<Vec<u8>> {
     crate::commands::modrinth::https_only(url)?;
     let resp = http().get(url).send().await.map_err(|e| e.to_string())?;
-    if !resp.status().is_success() {
-        return Err(AppError::network(format!("download failed ({}): {url}", resp.status())));
-    }
-    Ok(resp.bytes().await.map_err(|e| e.to_string())?.to_vec())
+    super::content_progress::download_body(resp, url, progress, filename, size).await
 }
 
 fn safe_name(name: &str) -> String {

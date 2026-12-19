@@ -1,9 +1,11 @@
 use std::collections::{HashMap, HashSet};
-use std::io::{Read, Write};
+use std::io::{Cursor, Read, Seek, Write};
+use std::path::Path;
 
 use futures_util::TryStreamExt;
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, WebviewWindow};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 use crate::commands::modrinth::InstalledItem;
 use crate::commands::{curseforge, import, instances, modrinth};
@@ -46,6 +48,7 @@ pub struct UnresolvedFile {
 pub struct SharePreview {
     pub modrinth: usize,
     pub curseforge: usize,
+    pub spectra: usize,
     pub unresolved: Vec<UnresolvedFile>,
     pub unresolved_bytes: u64,
 }
@@ -133,7 +136,8 @@ pub async fn share_preview(id: String) -> AppResult<SharePreview> {
     let (unresolved, unresolved_bytes) = scan_unresolved(&id, &items);
     Ok(SharePreview {
         curseforge: items.iter().filter(|i| i.provider == "curseforge").count(),
-        modrinth: items.iter().filter(|i| i.provider != "curseforge").count(),
+        modrinth: items.iter().filter(|i| i.provider == "modrinth").count(),
+        spectra: items.iter().filter(|i| i.provider == "spectra").count(),
         unresolved,
         unresolved_bytes,
     })
@@ -436,7 +440,12 @@ fn extract_message(body: &str) -> Option<String> {
 }
 
 #[tauri::command]
-pub async fn import_share(app: AppHandle, code: String) -> AppResult<ShareImportResult> {
+pub async fn import_share(
+    app: AppHandle,
+    window: WebviewWindow,
+    code: String,
+    warning: LocalModsWarning,
+) -> AppResult<Option<ShareImportResult>> {
     if code.to_lowercase().contains("curseforge.com") {
         return Err("That's a CurseForge profile link. Spectra can't redeem those — \
                     ask the sender to use the CurseForge app's \"Export profile\" \
@@ -445,9 +454,14 @@ pub async fn import_share(app: AppHandle, code: String) -> AppResult<ShareImport
     }
 
     let code = normalize_code(&code)?;
-    let (manifest, bytes) = fetch_pack(&code, true).await?;
-    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes))
-        .map_err(|e| format!("open pack: {e}"))?;
+    let DownloadedShare { manifest, mut archive, revision } = fetch_pack(&code).await?;
+    let revision = match revision {
+        Some(revision) => Some(revision),
+        None => revision_of(&code).await.ok(),
+    };
+    if !confirm_local_mods(&window, &mut archive, warning).await? {
+        return Ok(None);
+    }
 
     let instance = instances::make_instance(
         manifest.name.clone(),
@@ -474,8 +488,7 @@ pub async fn import_share(app: AppHandle, code: String) -> AppResult<ShareImport
         if entry.is_dir() {
             continue;
         }
-        let Some(rel) = entry.name().strip_prefix("overrides/").map(str::to_string) else { continue };
-        if super::cosmetics_managed::is_private_path(&rel) { continue; }
+        let Some(rel) = override_path(entry.name()).map(str::to_string) else { continue };
         let dest = import::join_safe(&game_dir, &rel)?;
         if let Some(parent) = dest.parent() {
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
@@ -504,7 +517,7 @@ pub async fn import_share(app: AppHandle, code: String) -> AppResult<ShareImport
                 .await
                 .map(|_| ())
         } else {
-            modrinth::install_with_deps(&instance.id, &item.version_id, &mc, &loader, &pinned)
+            modrinth::install_target(&instance.id, &modrinth::InstallTarget::from_item(item), &mc, &loader, &pinned, None)
                 .await
                 .map(|_| ())
         };
@@ -528,12 +541,13 @@ pub async fn import_share(app: AppHandle, code: String) -> AppResult<ShareImport
         );
     }
 
-    if let Ok(revision) = revision_of(&code).await {
+    if let Some(revision) = revision {
         instance.share_origin = Some(origin_for(&code, revision, &manifest.items));
         let _ = store::write_json(&paths::instance_config_file(&instance.id), &instance);
+        record_share_import(&code, revision).await;
     }
 
-    Ok(ShareImportResult { instance, installed, failed, needs_curseforge })
+    Ok(Some(ShareImportResult { instance, installed, failed, needs_curseforge }))
 }
 
 fn normalize_code(raw: &str) -> AppResult<String> {
@@ -587,18 +601,72 @@ struct ShareMeta {
     revision: u32,
 }
 
-/// `identify` sends the account along, which tells the owner this person now
-/// has that revision. Looking at a pack only to compare it must not say that.
-async fn fetch_pack(code: &str, identify: bool) -> AppResult<(ShareManifest, Vec<u8>)> {
-    let client = crate::http();
-    let mut req = client
-        .get(format!("{SHARE_API}/{code}"))
-        .query(&[("url", "1")])
-        .header("origin", crate::commands::spectra::ORIGIN);
-    if let Some(token) = crate::commands::spectra::stored_token().filter(|_| identify) {
-        req = req.bearer_auth(token);
+fn override_path(name: &str) -> Option<&str> {
+    name.strip_prefix("overrides/")
+        .filter(|rel| !super::cosmetics_managed::is_private_path(rel))
+}
+
+fn has_local_mods(archive: &mut zip::ZipArchive<impl Read + Seek>) -> AppResult<bool> {
+    // Older packs may omit these files from the manifest, but the overrides still install them.
+    for i in 0..archive.len() {
+        let entry = archive.by_index_raw(i).map_err(|e| e.to_string())?;
+        if entry.is_dir() {
+            continue;
+        }
+        let Some(rel) = override_path(entry.name()) else { continue };
+        let path = import::join_safe(Path::new(""), rel)?;
+        let in_mods = path.iter().next().is_some_and(|part| part.eq_ignore_ascii_case("mods"));
+        let is_jar = path.file_name().and_then(|name| name.to_str()).is_some_and(|name| {
+            let name = name.to_ascii_lowercase();
+            name.ends_with(".jar") || name.ends_with(".jar.disabled")
+        });
+        if in_mods && is_jar {
+            return Ok(true);
+        }
     }
-    let resp = req.send().await.map_err(|e| format!("download failed: {e}"))?;
+    Ok(false)
+}
+
+#[derive(Deserialize)]
+pub struct LocalModsWarning {
+    title: String,
+    message: String,
+    confirm: String,
+    cancel: String,
+}
+
+async fn confirm_local_mods(
+    window: &WebviewWindow,
+    archive: &mut zip::ZipArchive<Cursor<Vec<u8>>>,
+    warning: LocalModsWarning,
+) -> AppResult<bool> {
+    if !has_local_mods(archive)? {
+        return Ok(true);
+    }
+    let (send, receive) = tokio::sync::oneshot::channel();
+    window.dialog().message(warning.message)
+        .parent(window)
+        .title(warning.title)
+        .kind(MessageDialogKind::Warning)
+        .buttons(MessageDialogButtons::OkCancelCustom(warning.confirm, warning.cancel))
+        .show(move |confirmed| { let _ = send.send(confirmed); });
+    receive.await.map_err(|_| AppError::from("could not show the local mods warning"))
+}
+
+struct DownloadedShare {
+    manifest: ShareManifest,
+    archive: zip::ZipArchive<Cursor<Vec<u8>>>,
+    revision: Option<u32>,
+}
+
+async fn fetch_pack(code: &str) -> AppResult<DownloadedShare> {
+    // Account attribution only happens after the downloaded revision is applied.
+    let client = crate::http();
+    let resp = client
+        .get(format!("{SHARE_API}/{code}"))
+        .query(&[("url", "1"), ("preview", "1")])
+        .header("origin", crate::commands::spectra::ORIGIN)
+        .send().await.map_err(|e| format!("download failed: {e}"))?;
     if !resp.status().is_success() {
         return Err("this code does not exist or has expired".into());
     }
@@ -606,6 +674,7 @@ async fn fetch_pack(code: &str, identify: bool) -> AppResult<(ShareManifest, Vec
     #[derive(Deserialize)]
     struct Address {
         url: String,
+        revision: Option<u32>,
     }
 
     let json = resp
@@ -614,7 +683,7 @@ async fn fetch_pack(code: &str, identify: bool) -> AppResult<(ShareManifest, Vec
         .and_then(|v| v.to_str().ok())
         .is_some_and(|t| t.contains("json"));
 
-    let bytes = if json {
+    let (bytes, revision) = if json {
         let address: Address = resp.json().await.map_err(|e| format!("bad server reply: {e}"))?;
         let stored = client
             .get(address.url)
@@ -624,12 +693,12 @@ async fn fetch_pack(code: &str, identify: bool) -> AppResult<(ShareManifest, Vec
         if !stored.status().is_success() {
             return Err(AppError::network(format!("storage refused the download ({})", stored.status())));
         }
-        stored.bytes().await.map_err(|e| e.to_string())?.to_vec()
+        (stored.bytes().await.map_err(|e| e.to_string())?.to_vec(), address.revision)
     } else {
-        resp.bytes().await.map_err(|e| e.to_string())?.to_vec()
+        (resp.bytes().await.map_err(|e| e.to_string())?.to_vec(), None)
     };
 
-    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes.clone()))
+    let mut archive = zip::ZipArchive::new(Cursor::new(bytes))
         .map_err(|e| format!("open pack: {e}"))?;
     let manifest: ShareManifest = {
         let mut f = archive
@@ -642,7 +711,22 @@ async fn fetch_pack(code: &str, identify: bool) -> AppResult<(ShareManifest, Vec
     if manifest.format != FORMAT {
         return Err("not a Spectra share pack".into());
     }
-    Ok((manifest, bytes))
+    Ok(DownloadedShare { manifest, archive, revision })
+}
+
+async fn record_share_import(code: &str, revision: u32) {
+    let mut req = crate::http()
+        .get(format!("{SHARE_API}/{code}"))
+        .query(&[("url", "1"), ("revision", &revision.to_string())])
+        .header("origin", crate::commands::spectra::ORIGIN);
+    if let Some(token) = crate::commands::spectra::stored_token() {
+        req = req.bearer_auth(token);
+    }
+    match req.send().await {
+        Ok(resp) if resp.status().is_success() => {}
+        Ok(resp) => log::warn!("share: could not record revision {revision} of {code}: {}", resp.status()),
+        Err(e) => log::warn!("share: could not record revision {revision} of {code}: {e}"),
+    }
 }
 
 pub(crate) struct SyncPlan<'a> {
@@ -674,15 +758,26 @@ pub(crate) fn plan_sync<'a>(
 }
 
 #[tauri::command]
-pub async fn sync_share(app: AppHandle, id: String, code: String) -> AppResult<ShareSyncResult> {
+pub async fn sync_share(
+    app: AppHandle,
+    window: WebviewWindow,
+    id: String,
+    code: String,
+    warning: LocalModsWarning,
+) -> AppResult<Option<ShareSyncResult>> {
     let code = normalize_code(&code)?;
+
+    let DownloadedShare { manifest, mut archive, revision } = fetch_pack(&code).await?;
+    let revision = match revision {
+        Some(revision) => revision,
+        None => revision_of(&code).await?,
+    };
+    if !confirm_local_mods(&window, &mut archive, warning).await? {
+        return Ok(None);
+    }
 
     let mut instance: Instance =
         store::read_json(&paths::instance_config_file(&id))?.ok_or("instance not found")?;
-
-    let revision = revision_of(&code).await?;
-
-    let (manifest, bytes) = fetch_pack(&code, true).await?;
 
     crate::commands::snapshots::snapshot_before(&app, &id, "before update").await;
 
@@ -707,8 +802,6 @@ pub async fn sync_share(app: AppHandle, id: String, code: String) -> AppResult<S
     }
 
     let game_dir = paths::instance_game_dir(&id);
-    let mut archive =
-        zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| format!("open pack: {e}"))?;
 
     if let Ok(mut entry) = archive.by_name(ICON) {
         let mut buf = Vec::new();
@@ -724,8 +817,7 @@ pub async fn sync_share(app: AppHandle, id: String, code: String) -> AppResult<S
         if entry.is_dir() {
             continue;
         }
-        let Some(rel) = entry.name().strip_prefix("overrides/").map(str::to_string) else { continue };
-        if super::cosmetics_managed::is_private_path(&rel) { continue; }
+        let Some(rel) = override_path(entry.name()).map(str::to_string) else { continue };
         if KEEP_ON_SYNC.iter().any(|k| rel.eq_ignore_ascii_case(k)) {
             continue;
         }
@@ -757,7 +849,7 @@ pub async fn sync_share(app: AppHandle, id: String, code: String) -> AppResult<S
                 .await
                 .map(|_| ())
         } else {
-            modrinth::install_with_deps(&id, &item.version_id, &mc, &loader, &pinned)
+            modrinth::install_target(&id, &modrinth::InstallTarget::from_item(item), &mc, &loader, &pinned, None)
                 .await
                 .map(|_| ())
         };
@@ -784,7 +876,8 @@ pub async fn sync_share(app: AppHandle, id: String, code: String) -> AppResult<S
     instance.share_origin = Some(origin_for(&code, revision, &manifest.items));
     store::write_json(&paths::instance_config_file(&id), &instance)?;
 
-    Ok(ShareSyncResult { revision, installed, removed, failed, needs_curseforge })
+    record_share_import(&code, revision).await;
+    Ok(Some(ShareSyncResult { revision, installed, removed, failed, needs_curseforge }))
 }
 
 #[derive(Serialize, Debug)]
@@ -854,8 +947,11 @@ pub async fn share_changes(id: String, code: String) -> AppResult<ShareDiff> {
     let code = normalize_code(&code)?;
     let instance: Instance =
         store::read_json(&paths::instance_config_file(&id))?.ok_or("instance not found")?;
-    let revision = revision_of(&code).await?;
-    let (manifest, _) = fetch_pack(&code, false).await?;
+    let DownloadedShare { manifest, revision, .. } = fetch_pack(&code).await?;
+    let revision = match revision {
+        Some(revision) => revision,
+        None => revision_of(&code).await?,
+    };
     let ours = modrinth::read_content_index(&id).items;
     let base = instance.share_origin.as_ref().filter(|o| o.code == code);
     Ok(ShareDiff { revision, changes: diff_items(base, &ours, &manifest.items) })
@@ -874,8 +970,11 @@ pub async fn share_resolve(
     take: Vec<String>,
 ) -> AppResult<ShareSyncResult> {
     let code = normalize_code(&code)?;
-    let revision = revision_of(&code).await?;
-    let (manifest, _) = fetch_pack(&code, false).await?;
+    let DownloadedShare { manifest, revision, .. } = fetch_pack(&code).await?;
+    let revision = match revision {
+        Some(revision) => revision,
+        None => revision_of(&code).await?,
+    };
 
     crate::commands::snapshots::snapshot_before(&app, &id, "before merge").await;
 
@@ -910,7 +1009,7 @@ pub async fn share_resolve(
                 .await
                 .map(|_| ())
         } else {
-            modrinth::install_with_deps(&id, &item.version_id, &mc, &loader, &pinned)
+            modrinth::install_target(&id, &modrinth::InstallTarget::from_item(item), &mc, &loader, &pinned, None)
                 .await
                 .map(|_| ())
         };
@@ -945,9 +1044,43 @@ pub fn take_pending_share(state: tauri::State<'_, crate::AppState>) -> Option<St
 
 #[cfg(test)]
 mod tests {
-    use super::{code_from_url, diff_items, origin_for, plan_sync};
+    use super::{code_from_url, diff_items, has_local_mods, origin_for, plan_sync};
     use crate::commands::modrinth::{install_with_deps, remove_replaced, ContentIndex, InstalledItem};
     use std::collections::HashSet;
+    use std::io::{Cursor, Write};
+
+    fn archive_with_files(files: &[&str]) -> zip::ZipArchive<Cursor<Vec<u8>>> {
+        let mut archive = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        for &path in files {
+            archive.start_file(path, zip::write::SimpleFileOptions::default()).unwrap();
+            archive.write_all(b"test").unwrap();
+        }
+        zip::ZipArchive::new(archive.finish().unwrap()).unwrap()
+    }
+
+    #[test]
+    fn detects_local_jars_even_without_a_manifest_entry() {
+        for path in [
+            "overrides/mods/custom.jar",
+            "overrides/./Mods/custom.JAR",
+            "overrides/mods/1.21/custom.jar.disabled",
+        ] {
+            let mut archive = archive_with_files(&[path]);
+            assert!(has_local_mods(&mut archive).unwrap(), "{path}");
+        }
+    }
+
+    #[test]
+    fn ignores_files_that_are_not_installed_as_local_mods() {
+        let mut archive = archive_with_files(&[
+            "mods/outside-overrides.jar",
+            "overrides/mods/readme.txt",
+            "overrides/mods/archive.jar.backup",
+            "overrides/resourcepacks/resource.jar",
+            "overrides/config/config.jar",
+        ]);
+        assert!(!has_local_mods(&mut archive).unwrap());
+    }
 
     fn item(project: &str, version: &str) -> InstalledItem {
         InstalledItem {
