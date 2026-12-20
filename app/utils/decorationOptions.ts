@@ -55,6 +55,12 @@ const SIDED_SLOTS = ['companion', 'arms']
 export function decorationCapabilities(item: WardrobeItem): DecorationCapabilities {
   if (item.slot === 'cloak') return FIXED
   const builtin = BUILTIN[item.builtinId || item.id]
+  if (builtin && item.channels?.length) {
+    const outline = item.allowOutline ?? builtin.outline
+    const sides: DecorationSide[] = item.side && SIDED_SLOTS.includes(item.slot) ? [item.side, item.side === 'left' ? 'right' : 'left'] : builtin.sides
+    const colors = item.channels.map((channel, index): Channel => ({ id: (item.builtinId || item.id) === 'wisp' && index === 0 ? 'glow' : `color_${index}`, label: channel.label, layer: 'tint', default: channel.default }))
+    return { ...builtin, height: item.slot !== 'particles', variants: item.variants ?? [], sides, outline, colors: [...colors, ...(outline ? [OUTLINE] : [])] }
+  }
   if ((item.builtinId || item.id) === 'wisp' && !item.channels?.length) return { ...builtin!, height: true, colors: [{ ...builtin!.colors[0]!, layer: 'glow' }] }
   if (builtin) return { ...builtin, height: item.slot !== 'particles' }
   if (item.slot === 'particles') return FIXED
