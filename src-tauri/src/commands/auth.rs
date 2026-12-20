@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex};
 use lyceris::auth::microsoft;
 use tauri::{AppHandle, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
-use crate::models::{Account, AccountKind, AccountsFile};
+use crate::models::{Account, AccountKind, AccountsFile, PublicAccount, PublicAccountsFile};
 use crate::{paths, store};
 use crate::error::{AppError, AppResult};
 
@@ -25,11 +25,15 @@ impl From<microsoft::MinecraftAccount> for Account {
 }
 
 fn load_accounts() -> AppResult<AccountsFile> {
-    Ok(store::read_json_private::<AccountsFile>(&paths::accounts_file())?.unwrap_or_default())
+    Ok(store::read_json_private(&paths::accounts_file(), has_credentials)?.unwrap_or_default())
+}
+
+fn has_credentials(file: &AccountsFile) -> bool {
+    file.accounts.iter().any(|a| !a.access_token.is_empty() || !a.refresh_token.is_empty())
 }
 
 fn save_accounts(file: &AccountsFile) -> AppResult<()> {
-    store::write_json_private(&paths::accounts_file(), file)
+    store::write_json_private(&paths::accounts_file(), file, has_credentials(file))
 }
 
 fn upsert_account(file: &mut AccountsFile, account: Account) {
@@ -47,7 +51,7 @@ pub fn auth_get_login_url() -> AppResult<String> {
 }
 
 #[tauri::command]
-pub async fn auth_login(app: AppHandle) -> AppResult<Account> {
+pub async fn auth_login(app: AppHandle) -> AppResult<PublicAccount> {
     let url = microsoft::create_link().map_err(|e| e.to_string())?;
     let parsed: tauri::Url = url.parse().map_err(|e| format!("invalid auth url: {e}"))?;
 
@@ -111,24 +115,28 @@ pub async fn auth_login(app: AppHandle) -> AppResult<Account> {
         .map_err(|e| e.to_string())?
         .into();
 
-    let mut file = load_accounts()?;
-    upsert_account(&mut file, account.clone());
-    save_accounts(&file)?;
-    Ok(account)
+    save_login(account).await
 }
 
 #[tauri::command]
-pub async fn auth_login_with_code(code: String) -> AppResult<Account> {
+pub async fn auth_login_with_code(code: String) -> AppResult<PublicAccount> {
     let client = crate::http();
     let account: Account = microsoft::authenticate(code, &client)
         .await
         .map_err(|e| e.to_string())?
         .into();
 
-    let mut file = load_accounts()?;
-    upsert_account(&mut file, account.clone());
-    save_accounts(&file)?;
-    Ok(account)
+    save_login(account).await
+}
+
+async fn save_login(account: Account) -> AppResult<PublicAccount> {
+    let _guard = account_lock().lock().await;
+    crate::blocking(move || {
+        let mut file = load_accounts()?;
+        upsert_account(&mut file, account.clone());
+        save_accounts(&file)?;
+        Ok(account.into())
+    }).await
 }
 
 fn validate_username(name: &str) -> AppResult<()> {
@@ -143,8 +151,9 @@ fn validate_username(name: &str) -> AppResult<()> {
 }
 
 #[tauri::command]
-pub async fn auth_login_offline(username: String) -> AppResult<Account> {
-    crate::blocking(move || offline_account(username)).await
+pub async fn auth_login_offline(username: String) -> AppResult<PublicAccount> {
+    let _guard = account_lock().lock().await;
+    crate::blocking(move || offline_account(username).map(Into::into)).await
 }
 
 fn offline_account(username: String) -> AppResult<Account> {
@@ -172,12 +181,18 @@ fn offline_account(username: String) -> AppResult<Account> {
 }
 
 #[tauri::command]
-pub async fn list_accounts() -> AppResult<AccountsFile> {
-    crate::blocking(load_accounts).await
+pub async fn list_accounts() -> AppResult<PublicAccountsFile> {
+    let _guard = account_lock().lock().await;
+    let file = crate::blocking(load_accounts).await?;
+    Ok(PublicAccountsFile {
+        accounts: file.accounts.into_iter().map(Into::into).collect(),
+        active_uuid: file.active_uuid,
+    })
 }
 
 #[tauri::command]
 pub async fn set_active_account(uuid: String) -> AppResult<()> {
+    let _guard = account_lock().lock().await;
     crate::blocking(move || {
         let mut file = load_accounts()?;
         if !file.accounts.iter().any(|a| a.uuid == uuid) {
@@ -191,6 +206,7 @@ pub async fn set_active_account(uuid: String) -> AppResult<()> {
 
 #[tauri::command]
 pub async fn remove_account(uuid: String) -> AppResult<()> {
+    let _guard = account_lock().lock().await;
     crate::blocking(move || {
         let mut file = load_accounts()?;
         file.accounts.retain(|a| a.uuid != uuid);
@@ -202,7 +218,7 @@ pub async fn remove_account(uuid: String) -> AppResult<()> {
     .await
 }
 
-fn refresh_lock() -> &'static tokio::sync::Mutex<()> {
+fn account_lock() -> &'static tokio::sync::Mutex<()> {
     static LOCK: std::sync::OnceLock<tokio::sync::Mutex<()>> = std::sync::OnceLock::new();
     LOCK.get_or_init(Default::default)
 }
@@ -221,9 +237,9 @@ fn token_still_valid(exp: u64, now: u64) -> bool {
 const TOKEN_MARGIN_SECS: u64 = 900;
 
 pub async fn refresh_active_account() -> AppResult<Account> {
-    let _guard = refresh_lock().lock().await;
+    let _guard = account_lock().lock().await;
 
-    let mut file = load_accounts()?;
+    let mut file = crate::blocking(load_accounts).await?;
     let active_uuid = file
         .active_uuid
         .clone()
@@ -255,13 +271,13 @@ pub async fn refresh_active_account() -> AppResult<Account> {
     let refreshed: Account = attempt.map_err(|e| explain_refresh_failure(&current, e))?.into();
 
     upsert_account(&mut file, refreshed.clone());
-    save_accounts(&file)?;
+    crate::blocking(move || save_accounts(&file)).await?;
     Ok(refreshed)
 }
 
 #[tauri::command]
-pub async fn auth_refresh_active() -> AppResult<Account> {
-    refresh_active_account().await
+pub async fn auth_refresh_active() -> AppResult<PublicAccount> {
+    refresh_active_account().await.map(Into::into)
 }
 
 fn is_transient(e: &lyceris::error::Error) -> bool {
@@ -295,6 +311,26 @@ Remove the account and add it again."
 #[cfg(test)]
 mod token_tests {
     use super::{token_still_valid, TOKEN_MARGIN_SECS};
+    use crate::models::{Account, PublicAccount, PublicAccountsFile};
+
+    #[test]
+    fn public_accounts_serialize_only_profile_fields() {
+        let account = Account {
+            uuid: "demo".into(),
+            username: "Player".into(),
+            access_token: "private-access".into(),
+            refresh_token: "private-refresh".into(),
+            ..Default::default()
+        };
+        let file = PublicAccountsFile {
+            accounts: vec![PublicAccount::from(account)],
+            active_uuid: Some("demo".into()),
+        };
+        assert_eq!(serde_json::to_value(file).unwrap(), serde_json::json!({
+            "accounts": [{ "kind": "microsoft", "uuid": "demo", "username": "Player" }],
+            "active_uuid": "demo",
+        }));
+    }
 
     #[test]
     fn only_a_comfortably_live_token_skips_the_refresh() {

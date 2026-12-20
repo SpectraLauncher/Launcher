@@ -228,7 +228,7 @@ export default defineNuxtPlugin(() => {
         if (index >= 0) instances[index] = structuredClone(args.instance)
         return null
       }
-      case 'list_accounts': return { accounts: [{ kind: 'microsoft', uuid: 'u1', username: 'makotopd', xuid: '', access_token: '', refresh_token: '', exp: 0, client_id: '' }, { kind: 'offline', uuid: '37304a44-f099-416a-a758-c14c062c8122', username: 'TestPlayer', xuid: '', access_token: '', refresh_token: '', exp: 0, client_id: '' }], active_uuid: 'u1' }
+      case 'list_accounts': return { accounts: [{ kind: 'microsoft', uuid: 'u1', username: 'makotopd' }, { kind: 'offline', uuid: '37304a44-f099-416a-a758-c14c062c8122', username: 'TestPlayer' }], active_uuid: 'u1' }
       case 'list_content': return args?.kind === 'mod' ? loadMods() : []
       case 'list_mods': return loadMods()
       case 'get_instance_icon_path': return ICONS[args?.id] ?? null

@@ -1,3 +1,10 @@
+## Changes (v1.3.2)
+
+### 🔒 Security
+- Microsoft sign-in tokens stay in the launcher's backend. The account screens receive only profile details.
+- Microsoft and Spectra sign-in credentials use Windows DPAPI, macOS Keychain, or Linux Secret Service. Existing credentials move to protected storage when the launcher reads them. On Linux, an unlocked Secret Service provider is required for sign-in.
+- Shared pack uploads include a checksum so Spectra can verify the archive before making it available to friends.
+
 ## Changes (v1.3.1)
 
 ### 🐛 Bug Fixes

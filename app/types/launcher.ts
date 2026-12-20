@@ -53,11 +53,6 @@ export interface Account {
   kind: AccountKind
   uuid: string
   username: string
-  xuid: string
-  access_token: string
-  refresh_token: string
-  exp: number
-  client_id: string
 }
 
 export interface AccountsFile {

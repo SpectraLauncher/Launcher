@@ -135,6 +135,12 @@ Already use Prism, CurseForge or the Modrinth app? You can **import** your exist
 
 > 💡 First launch of a new instance can take a minute while files and Java download. Later launches are much faster.
 
+On Linux, Microsoft and Spectra sign-in require an unlocked Secret Service
+provider in your desktop session, such as GNOME Keyring or KWallet with its
+Secret Service interface enabled. macOS uses the login Keychain, and Windows
+uses DPAPI. Existing credentials move to protected storage when the launcher
+next reads them.
+
 ---
 
 ## ❓ Help & troubleshooting

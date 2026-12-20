@@ -1,9 +1,11 @@
 use std::collections::{HashMap, HashSet};
 use std::io::{Cursor, Read, Seek, Write};
 use std::path::Path;
+use std::sync::{Arc, Mutex};
 
 use futures_util::TryStreamExt;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Emitter, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
@@ -288,6 +290,8 @@ async fn upload_to_storage(
         url: String,
         #[serde(rename = "uploadUrl")]
         upload_url: String,
+        #[serde(rename = "uploadId")]
+        upload_id: Option<String>,
     }
 
     let ticket: Ticket = {
@@ -320,7 +324,10 @@ async fn upload_to_storage(
     let handle = app.clone();
     let mut sent = 0u64;
     let mut last_emit = 0u64;
+    let checksum = Arc::new(Mutex::new(Sha256::new()));
+    let stream_checksum = Arc::clone(&checksum);
     let stream = tokio_util::io::ReaderStream::new(file).map_ok(move |chunk| {
+        stream_checksum.lock().unwrap_or_else(|e| e.into_inner()).update(&chunk);
         sent += chunk.len() as u64;
         if sent - last_emit >= 2 * 1024 * 1024 || sent == size {
             last_emit = sent;
@@ -342,11 +349,17 @@ async fn upload_to_storage(
     }
 
     emit_progress(app, "finishing", 0, 0);
+    let hash = checksum.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let sha256 = format!("{:x}", hash.finalize());
+    let mut completion = serde_json::json!({ "size": size, "sha256": sha256 });
+    if let Some(upload_id) = &ticket.upload_id {
+        completion["uploadId"] = serde_json::json!(upload_id);
+    }
     let done = client
         .post(format!("{SHARE_API}/{}/complete", ticket.code))
         .header("origin", crate::commands::spectra::ORIGIN)
         .bearer_auth(token)
-        .json(&serde_json::json!({ "size": size }))
+        .json(&completion)
         .send()
         .await
         .map_err(|e| format!("could not finish the share: {e}"))?;

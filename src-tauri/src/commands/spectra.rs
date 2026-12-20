@@ -28,7 +28,7 @@ struct AccountFile {
 }
 
 pub fn stored_token() -> Option<String> {
-    store::read_json_private::<AccountFile>(&paths::spectra_account_file())
+    store::read_json_private(&paths::spectra_account_file(), |file: &AccountFile| file.token.is_some())
         .ok()
         .flatten()
         .and_then(|f| f.token)
@@ -36,7 +36,8 @@ pub fn stored_token() -> Option<String> {
 }
 
 fn save_token(token: Option<String>) -> AppResult<()> {
-    store::write_json_private(&paths::spectra_account_file(), &AccountFile { token })
+    let has_token = token.is_some();
+    store::write_json_private(&paths::spectra_account_file(), &AccountFile { token }, has_token)
 }
 
 fn client() -> &'static reqwest::Client {
@@ -287,11 +288,12 @@ pub async fn redeem_login(app: AppHandle, token: String) {
             .ok_or_else(|| "the site did not return a session".to_string())).map_err(Into::into)
     });
 
+    let result = match result {
+        Ok(session_token) => crate::blocking(move || save_token(Some(session_token))).await,
+        Err(e) => Err(e),
+    };
     match result {
-        Ok(session_token) => {
-            if let Err(e) = save_token(Some(session_token)) {
-                log::error!("could not store the Spectra session: {e}");
-            }
+        Ok(()) => {
             crate::commands::chat::account_changed();
             let _ = app.emit("spectra://account", ());
         }

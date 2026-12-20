@@ -121,7 +121,7 @@ pub enum AccountKind {
     Offline,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[derive(Clone, Serialize, Deserialize, Default)]
 pub struct Account {
     #[serde(default)]
     pub kind: AccountKind,
@@ -139,11 +139,30 @@ pub struct Account {
     pub client_id: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[derive(Clone, Serialize, Deserialize, Default)]
 pub struct AccountsFile {
     #[serde(default)]
     pub accounts: Vec<Account>,
     #[serde(default)]
+    pub active_uuid: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct PublicAccount {
+    pub kind: AccountKind,
+    pub uuid: String,
+    pub username: String,
+}
+
+impl From<Account> for PublicAccount {
+    fn from(account: Account) -> Self {
+        Self { kind: account.kind, uuid: account.uuid, username: account.username }
+    }
+}
+
+#[derive(Serialize)]
+pub struct PublicAccountsFile {
+    pub accounts: Vec<PublicAccount>,
     pub active_uuid: Option<String>,
 }
 
