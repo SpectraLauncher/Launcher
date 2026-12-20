@@ -1,3 +1,8 @@
+## Changes (v1.3.1)
+
+### 🐛 Bug Fixes
+- **LAN play on macOS**: When Minecraft tries to find or join a world on your local network, Spectra now explains why it needs access in the macOS permission prompt.
+
 ## Changes (v1.3.0)
 
 ### ✨ Features & Improvements
