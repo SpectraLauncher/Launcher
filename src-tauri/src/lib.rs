@@ -313,6 +313,7 @@ pub fn run() {
             commands::modrinth::get_removable_dependencies,
             commands::modrinth::check_conflicts,
             commands::modrinth::modrinth_install_modpack,
+            commands::modgrade::modgrade_pack_decision,
             commands::modrinth::import_file,
             commands::modrinth::export_mrpack,
             commands::modrinth::check_modpack_update,

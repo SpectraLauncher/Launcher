@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{Cursor, Read, Write};
 use std::path::{Component, Path, PathBuf};
 
@@ -7,7 +7,7 @@ use tauri::{AppHandle, Emitter};
 use tauri::ipc::{Channel, JavaScriptChannelId};
 
 use super::content_progress::{ContentProgress, PackProgress};
-use super::spectra_content;
+use super::{modgrade, spectra_content};
 use crate::commands::instances;
 use crate::models::{Instance, Loader};
 use crate::{paths, store};
@@ -1057,6 +1057,27 @@ struct MrFile {
 struct MrHashes {
     #[serde(default)]
     sha1: Option<String>,
+    #[serde(default)]
+    sha512: Option<String>,
+}
+
+fn mrpack_checksums(file: &MrFile) -> Result<(String, String), String> {
+    let hashes = file.hashes.as_ref();
+    let digest = |value: Option<&String>, len, algorithm| {
+        value.filter(|value| value.len() == len && value.bytes().all(|byte| byte.is_ascii_hexdigit()))
+            .cloned()
+            .ok_or_else(|| format!("{} has no valid {algorithm} in its modpack index", file.path))
+    };
+    Ok((
+        digest(hashes.and_then(|h| h.sha1.as_ref()), 40, "SHA-1")?,
+        digest(hashes.and_then(|h| h.sha512.as_ref()), 128, "SHA-512")?,
+    ))
+}
+
+fn verify_mrpack_download(bytes: &[u8], sha1: &str, sha512: &str) -> bool {
+    use sha2::Digest;
+    format!("{:x}", sha2::Sha512::digest(bytes)).eq_ignore_ascii_case(sha512)
+        && format!("{:x}", sha1::Sha1::digest(bytes)).eq_ignore_ascii_case(sha1)
 }
 
 #[derive(Deserialize)]
@@ -1086,8 +1107,9 @@ pub async fn modrinth_install_modpack(
     size: Option<u64>,
     progress: Option<JavaScriptChannelId>,
 ) -> AppResult<Instance> {
+    let window = webview.label().to_owned();
     let progress = progress.map(|id| id.channel_on(webview));
-    install_remote_pack(&app, RemotePack {
+    install_remote_pack(&app, &window, RemotePack {
         url: &url,
         filename: filename.as_deref().unwrap_or("modpack.mrpack"),
         size,
@@ -1112,12 +1134,14 @@ pub(super) struct RemotePack<'a> {
 
 pub(super) async fn install_remote_pack(
     app: &AppHandle,
+    window: &str,
     pack: RemotePack<'_>,
     progress: Option<&Channel<ContentProgress>>,
 ) -> AppResult<Instance> {
     let http = client()?;
     let pack_bytes = download_with_progress(&http, pack.url, progress, pack.filename, pack.size).await?;
     let (raw_index, index) = parse_mrpack(&pack_bytes)?;
+    let excluded = review_mrpack(app, window, pack.filename, &pack_bytes, &index).await?;
 
     let mc_version = index
         .dependencies
@@ -1144,13 +1168,23 @@ pub(super) async fn install_remote_pack(
     instance.modpack_provider = pack.provider;
     let _ = store::write_json(&paths::instance_config_file(&instance.id), &instance);
 
-    apply_mrpack_files(app, &http, &instance.id, &pack_bytes, &index, &raw_index, &instance.name, progress).await?;
+    apply_mrpack_files(app, &http, &instance.id, &pack_bytes, &index, &raw_index, &instance.name, progress, &excluded).await?;
     Ok(instance)
 }
 
 #[tauri::command]
 pub async fn import_file(
     app: AppHandle,
+    webview: tauri::Webview,
+    path: String,
+    name_override: Option<String>,
+) -> AppResult<Instance> {
+    import_file_in_window(&app, webview.label(), path, name_override).await
+}
+
+pub(super) async fn import_file_in_window(
+    app: &AppHandle,
+    window: &str,
     path: String,
     name_override: Option<String>,
 ) -> AppResult<Instance> {
@@ -1161,6 +1195,8 @@ pub async fn import_file(
     }
 
     if let Ok((raw_index, index)) = parse_mrpack(&pack_bytes) {
+        let filename = Path::new(&path).file_name().and_then(|name| name.to_str()).unwrap_or("modpack.mrpack");
+        let excluded = review_mrpack(app, window, filename, &pack_bytes, &index).await?;
         let mc_version = index
             .dependencies
             .get("minecraft")
@@ -1172,13 +1208,13 @@ pub async fn import_file(
             .unwrap_or_else(|| index.name.clone());
         let http = client()?;
         let instance = instances::make_instance(name, mc_version, loader, None, None)?;
-        apply_mrpack_files(&app, &http, &instance.id, &pack_bytes, &index, &raw_index, &instance.name, None).await?;
+        apply_mrpack_files(app, &http, &instance.id, &pack_bytes, &index, &raw_index, &instance.name, None, &excluded).await?;
         return Ok(instance);
     }
 
     if zip_has_curseforge_manifest(&pack_bytes) {
         if crate::commands::curseforge::cf_enabled() {
-            return crate::commands::curseforge::install_modpack_bytes(&app, pack_bytes, name_override, None).await;
+            return crate::commands::curseforge::install_modpack_bytes(app, pack_bytes, name_override, None).await;
         }
         return Err("This is a CurseForge modpack — add a CurseForge API key to import it.".into());
     }
@@ -1426,6 +1462,105 @@ fn parse_mrpack(pack_bytes: &[u8]) -> AppResult<(String, MrIndex)> {
     Ok((raw, index))
 }
 
+#[derive(Default)]
+struct PackExclusions {
+    downloads: HashSet<usize>,
+    overrides: HashSet<usize>,
+    detected_paths: Vec<(String, String)>,
+}
+
+struct PackReport {
+    whole_pack: bool,
+    incomplete: bool,
+    files: Vec<modgrade::WarningFile>,
+    excluded: PackExclusions,
+}
+
+fn client_download(file: &MrFile) -> bool {
+    !file.downloads.is_empty() && file.env.as_ref().and_then(|env| env.client.as_deref()) != Some("unsupported")
+}
+
+fn client_override(name: &str) -> Option<&str> {
+    name.strip_prefix("overrides/").or_else(|| name.strip_prefix("client-overrides/"))
+        .filter(|path| !super::cosmetics_managed::is_private_path(path))
+}
+
+fn inspect_pack(filename: &str, pack_bytes: &[u8], index: &MrIndex, feed: &modgrade::Feed) -> AppResult<PackReport> {
+    use sha1::Digest;
+    let mut report = PackReport {
+        whole_pack: false, incomplete: false, files: Vec::new(), excluded: PackExclusions::default(),
+    };
+    if let Some(finding) = feed.get(&format!("{:x}", sha1::Sha1::digest(pack_bytes))) {
+        report.whole_pack = true;
+        report.files.push(modgrade::WarningFile::new(filename, finding));
+    }
+
+    for (position, file) in index.files.iter().enumerate().filter(|(_, file)| client_download(file)) {
+        let sha1 = file.hashes.as_ref().and_then(|hashes| hashes.sha1.as_deref());
+        let Some(sha1) = sha1.map(str::to_ascii_lowercase) else { continue };
+        if let Some(finding) = feed.get(&sha1) {
+            report.excluded.downloads.insert(position);
+            report.files.push(modgrade::WarningFile::new(file.path.clone(), finding));
+            report.excluded.detected_paths.push((file.path.clone(), sha1));
+        }
+    }
+    if feed.is_empty() {
+        return Ok(report);
+    }
+
+    // Hash only files the client could extract. Streaming keeps this pass from
+    // buffering another copy of a large archive's uncompressed contents.
+    let mut archive = zip::ZipArchive::new(Cursor::new(pack_bytes)).map_err(|e| format!("open mrpack: {e}"))?;
+    let mut remaining = 768 * 1024 * 1024_u64;
+    let mut buffer = [0; 32 * 1024];
+    for position in 0..archive.len() {
+        let entry = archive.by_index(position).map_err(|e| e.to_string())?;
+        if entry.is_dir() { continue; }
+        let Some(path) = client_override(entry.name()).map(str::to_owned) else { continue };
+        if entry.size() > remaining {
+            report.incomplete = true;
+            continue;
+        }
+        let mut reader = entry.take(remaining + 1);
+        let mut digest = sha1::Sha1::new();
+        loop {
+            let count = reader.read(&mut buffer).map_err(|e| e.to_string())?;
+            if count == 0 { break; }
+            if count as u64 > remaining {
+                report.incomplete = true;
+                return Ok(report);
+            }
+            remaining -= count as u64;
+            digest.update(&buffer[..count]);
+        }
+        let sha1 = format!("{:x}", digest.finalize());
+        if let Some(finding) = feed.get(&sha1) {
+            report.excluded.overrides.insert(position);
+            report.files.push(modgrade::WarningFile::new(path.clone(), finding));
+            report.excluded.detected_paths.push((path, sha1));
+        }
+    }
+    Ok(report)
+}
+
+async fn review_mrpack(app: &AppHandle, window: &str, filename: &str, pack_bytes: &[u8], index: &MrIndex) -> AppResult<PackExclusions> {
+    let Some(feed) = modgrade::feed().await else {
+        let _ = app.emit_to(window, "modgrade://pack-check", "unavailable");
+        return Ok(PackExclusions::default());
+    };
+    let report = inspect_pack(filename, pack_bytes, index, &feed)?;
+    if report.incomplete {
+        let _ = app.emit_to(window, "modgrade://pack-check", "incomplete");
+    }
+    if report.files.is_empty() || !modgrade::ask(app, window, report.whole_pack, report.files).await? {
+        return Ok(PackExclusions::default());
+    }
+    if report.whole_pack {
+        return Err(AppError::new("cancelled", "Modpack installation cancelled"));
+    }
+    Ok(report.excluded)
+}
+
 async fn apply_mrpack_files(
     app: &AppHandle,
     http: &reqwest::Client,
@@ -1435,21 +1570,22 @@ async fn apply_mrpack_files(
     raw_index: &str,
     name: &str,
     progress: Option<&Channel<ContentProgress>>,
+    excluded: &PackExclusions,
 ) -> AppResult<()> {
     let game_dir = paths::instance_game_dir(instance_id);
 
-    let downloadable: Vec<&MrFile> = index
-        .files
-        .iter()
-        .filter(|f| !f.downloads.is_empty() && f.env.as_ref().and_then(|e| e.client.as_deref()) != Some("unsupported"))
+    let downloadable: Vec<&MrFile> = index.files.iter().enumerate()
+        .filter(|(index, file)| client_download(file) && !excluded.downloads.contains(index))
+        .map(|(_, file)| file)
         .collect();
+    let checksums = downloadable.iter().map(|file| mrpack_checksums(file)).collect::<Result<Vec<_>, _>>()?;
     let total = downloadable.len() as u64;
     let pack_progress = std::sync::Arc::new(PackProgress::new(progress, total));
 
     let sem = std::sync::Arc::new(tokio::sync::Semaphore::new(10));
     let done = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
     let mut set = tokio::task::JoinSet::new();
-    for file in &downloadable {
+    for (file, (expected_sha1, expected_sha512)) in downloadable.into_iter().zip(checksums) {
         let Some(src) = file.downloads.first().cloned() else { continue };
         let dest = join_safe(&game_dir, &file.path)?;
         let path_label = file.path.clone();
@@ -1466,12 +1602,12 @@ async fn apply_mrpack_files(
                 std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
             }
             pack_progress.started(&path_label);
-            match download_direct(&http, &src).await {
-                Ok(bytes) => {
-                    std::fs::write(&dest, &bytes).map_err(|e| format!("write {path_label}: {e}"))?;
-                }
-                Err(e) => log::warn!("modpack file failed ({path_label}): {e}"),
+            let bytes = download_direct(&http, &src).await
+                .map_err(|e| format!("download {path_label}: {e}"))?;
+            if !verify_mrpack_download(&bytes, &expected_sha1, &expected_sha512) {
+                return Err(format!("{path_label} did not match its modpack checksums"));
             }
+            std::fs::write(&dest, &bytes).map_err(|e| format!("write {path_label}: {e}"))?;
             pack_progress.finished(&path_label);
             let current = done.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
             let _ = app.emit(
@@ -1482,21 +1618,36 @@ async fn apply_mrpack_files(
         });
     }
     while let Some(res) = set.join_next().await {
-        if let Ok(Err(e)) = res {
-            return Err((e).into());
-        }
+        res.map_err(|e| format!("modpack download task failed: {e}"))??;
     }
 
     let mut archive =
         zip::ZipArchive::new(Cursor::new(pack_bytes)).map_err(|e| format!("open mrpack: {e}"))?;
-    extract_overrides(&mut archive, &game_dir)?;
+    extract_overrides(&mut archive, &game_dir, &excluded.overrides)?;
 
-    let _ = std::fs::write(paths::instance_dir(instance_id).join("modrinth.index.json"), raw_index);
+    let installed_index = installed_pack_index(raw_index, &excluded.downloads)?;
+    let _ = std::fs::write(paths::instance_dir(instance_id).join("modrinth.index.json"), installed_index);
 
-    if let Err(e) = index_modpack_content(http, instance_id, &index.files).await {
+    if let Err(e) = index_modpack_content(http, instance_id, &index.files.iter().enumerate()
+        .filter(|(index, file)| client_download(file) && !excluded.downloads.contains(index))
+        .map(|(_, file)| file).collect::<Vec<_>>()).await {
         log::warn!("modpack content index failed: {e}");
     }
     Ok(())
+}
+
+fn installed_pack_index(raw: &str, excluded: &HashSet<usize>) -> AppResult<String> {
+    if excluded.is_empty() { return Ok(raw.to_owned()); }
+    let mut index: serde_json::Value = serde_json::from_str(raw)?;
+    if let Some(files) = index.get_mut("files").and_then(serde_json::Value::as_array_mut) {
+        let mut pos = 0;
+        files.retain(|_| {
+            let keep = !excluded.contains(&pos);
+            pos += 1;
+            keep
+        });
+    }
+    Ok(serde_json::to_string(&index)?)
 }
 
 #[derive(Serialize)]
@@ -1541,7 +1692,7 @@ pub async fn check_modpack_update(instance_id: String) -> AppResult<Option<Modpa
 }
 
 #[tauri::command]
-pub async fn update_modpack(app: AppHandle, instance_id: String) -> AppResult<()> {
+pub async fn update_modpack(app: AppHandle, webview: tauri::Webview, instance_id: String) -> AppResult<()> {
     crate::commands::snapshots::snapshot_before(&app, &instance_id, "before modpack update").await;
 
     let mut instance: Instance =
@@ -1561,11 +1712,38 @@ pub async fn update_modpack(app: AppHandle, instance_id: String) -> AppResult<()
 
     let pack_bytes = download(&http, &file.url).await?;
     let (raw_index, index) = parse_mrpack(&pack_bytes)?;
+    let excluded = review_mrpack(&app, webview.label(), &file.filename, &pack_bytes, &index).await?;
     delete_pack_files(&instance_id);
-    apply_mrpack_files(&app, &http, &instance_id, &pack_bytes, &index, &raw_index, &instance.name, None).await?;
+    apply_mrpack_files(&app, &http, &instance_id, &pack_bytes, &index, &raw_index, &instance.name, None, &excluded).await?;
+    remove_existing_detections(&paths::instance_game_dir(&instance_id), &excluded.detected_paths)?;
 
     instance.modpack_version_id = Some(latest.id);
     store::write_json(&paths::instance_config_file(&instance_id), &instance)?;
+    Ok(())
+}
+
+fn remove_existing_detections(game_dir: &Path, detected: &[(String, String)]) -> AppResult<()> {
+    use sha1::{Digest, Sha1};
+
+    if detected.is_empty() { return Ok(()); }
+    let root = game_dir.canonicalize()?;
+    for (path, sha1) in detected {
+        let path = join_safe(game_dir, path)?;
+        let metadata = match path.symlink_metadata() {
+            Ok(metadata) => metadata,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(error) => return Err(error.into()),
+        };
+        if !metadata.is_file() || !path.canonicalize()?.starts_with(&root) { continue; }
+        let mut digest = Sha1::new();
+        {
+            let mut file = std::fs::File::open(&path)?;
+            std::io::copy(&mut file, &mut digest)?;
+        }
+        if format!("{:x}", digest.finalize()) == *sha1 {
+            std::fs::remove_file(path)?;
+        }
+    }
     Ok(())
 }
 
@@ -1588,53 +1766,66 @@ fn delete_pack_files(instance_id: &str) {
     }
 }
 
+fn modrinth_cdn_version(download: &str) -> Option<String> {
+    let url = reqwest::Url::parse(download).ok()?;
+    if url.scheme() != "https" || url.host_str() != Some("cdn.modrinth.com") || url.port().is_some()
+        || !url.username().is_empty() || url.password().is_some()
+    {
+        return None;
+    }
+    let segments = url.path_segments()?.collect::<Vec<_>>();
+    let ["data", project, "versions", version, filename] = segments.as_slice() else { return None };
+    let public_id = |id: &str| id.len() == 8 && id.bytes().all(|byte| byte.is_ascii_alphanumeric());
+    (public_id(project) && public_id(version) && !filename.is_empty()).then(|| (*version).to_owned())
+}
+
 async fn index_modpack_content(
     http: &reqwest::Client,
     instance_id: &str,
-    files: &[MrFile],
+    files: &[&MrFile],
 ) -> AppResult<()> {
-    let mut by_hash: std::collections::HashMap<String, &MrFile> = std::collections::HashMap::new();
-    for f in files {
-        if let Some(h) = f.hashes.as_ref().and_then(|h| h.sha1.clone()) {
-            by_hash.insert(h, f);
-        }
-    }
-    if by_hash.is_empty() {
+    // The CDN path carries public IDs. Verify the API's metadata against the
+    // manifest locally, keeping file digests out of requests.
+    let candidates: Vec<(&MrFile, String)> = files.iter().filter_map(|file| {
+        let version = file.downloads.iter().find_map(|url| modrinth_cdn_version(url))?;
+        Some((*file, version))
+    }).collect();
+    if candidates.is_empty() {
         return Ok(());
     }
 
-    let hashes: Vec<&String> = by_hash.keys().collect();
-    let resp = send(
-        http.post(format!("{API}/version_files"))
-            .json(&serde_json::json!({ "hashes": hashes, "algorithm": "sha1" })),
-    )
-    .await?;
-    if !resp.status().is_success() {
-        return Err(AppError::network(format!("version_files: {}", resp.status())));
+    let ids: Vec<&str> = candidates.iter().map(|(_, id)| id.as_str())
+        .collect::<HashSet<_>>().into_iter().collect();
+    let mut versions = HashMap::new();
+    for batch in ids.chunks(100) {
+        let response = send(http.get(format!("{API}/versions"))
+            .query(&[("ids", serde_json::to_string(batch)?)]))
+            .await?.error_for_status()?;
+        let rows: Vec<Version> = response.json().await?;
+        versions.extend(rows.into_iter().map(|row| (row.id.clone(), row)));
     }
-    let versions: std::collections::HashMap<String, Version> =
-        resp.json().await.map_err(|e| e.to_string())?;
 
-    let project_ids: Vec<String> = versions
-        .values()
-        .map(|v| v.project_id.clone())
-        .collect::<std::collections::HashSet<_>>()
-        .into_iter()
-        .collect();
-    let ids_json = serde_json::to_string(&project_ids).map_err(|e| e.to_string())?;
-    let projects: Vec<ProjectInfo> = send(
-        http.get(format!("{API}/projects")).query(&[("ids", ids_json)]),
-    )
-    .await?
-    .json()
-    .await
-    .map_err(|e| e.to_string())?;
-    let proj_by_id: std::collections::HashMap<String, ProjectInfo> =
-        projects.into_iter().map(|p| (p.id.clone(), p)).collect();
+    let project_ids: Vec<&str> = versions.values().map(|v| v.project_id.as_str())
+        .collect::<HashSet<_>>().into_iter().collect();
+    let mut proj_by_id = HashMap::new();
+    for batch in project_ids.chunks(100) {
+        let response = send(http.get(format!("{API}/projects"))
+            .query(&[("ids", serde_json::to_string(batch)?)]))
+            .await?.error_for_status()?;
+        let projects: Vec<ProjectInfo> = response.json().await?;
+        proj_by_id.extend(projects.into_iter().map(|project| (project.id.clone(), project)));
+    }
 
     let mut index = read_content_index(instance_id);
-    for (hash, version) in &versions {
-        let Some(file) = by_hash.get(hash) else { continue };
+    for (file, id) in candidates {
+        let Some(version) = versions.get(&id) else { continue };
+        let Ok((sha1, sha512)) = mrpack_checksums(file) else { continue };
+        if !version.files.iter().any(|entry| {
+            entry.hashes.sha1.as_deref().is_some_and(|hash| hash.eq_ignore_ascii_case(&sha1))
+                && entry.hashes.sha512.as_deref().is_some_and(|hash| hash.eq_ignore_ascii_case(&sha512))
+        }) {
+            continue;
+        }
         let filename = safe_name(&file.path);
         let project = proj_by_id.get(&version.project_id);
         let kind = match project {
@@ -1781,18 +1972,16 @@ fn loader_from_deps(deps: &HashMap<String, String>) -> Loader {
 fn extract_overrides(
     archive: &mut zip::ZipArchive<Cursor<&Vec<u8>>>,
     game_dir: &Path,
+    excluded: &HashSet<usize>,
 ) -> AppResult<()> {
     for i in 0..archive.len() {
+        if excluded.contains(&i) { continue; }
         let mut entry = archive.by_index(i).map_err(|e| e.to_string())?;
         if entry.is_dir() {
             continue;
         }
         let name = entry.name().to_string();
-        let rel = name
-            .strip_prefix("overrides/")
-            .or_else(|| name.strip_prefix("client-overrides/"));
-        let Some(rel) = rel else { continue };
-        if super::cosmetics_managed::is_private_path(rel) { continue; }
+        let Some(rel) = client_override(&name) else { continue; };
 
         let dest = join_safe(game_dir, rel)?;
         if let Some(parent) = dest.parent() {
@@ -1861,6 +2050,96 @@ mod https_tests {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn mrpack_modgrade_checks_archive_downloads_and_client_overrides() {
+        use super::{extract_overrides, inspect_pack, installed_pack_index, modgrade, parse_mrpack, remove_existing_detections};
+        use sha1::Digest;
+        use std::io::{Cursor, Write};
+
+        let hash = |body: &[u8]| format!("{:x}", sha1::Sha1::digest(body));
+        let download_sha1 = hash(b"download fixture");
+        let bundled = b"bundled fixture";
+        let inside = serde_json::json!({
+            "name": "Fixture", "versionId": "1.0", "dependencies": {"minecraft": "1.21.1"},
+            "files": [
+                {"path":"mods/detected.jar","hashes":{"sha1":download_sha1},"downloads":["https://example.test/a"]},
+                {"path":"mods/server.jar","hashes":{"sha1":download_sha1},"downloads":["https://example.test/b"],
+                 "env":{"client":"unsupported"}},
+                {"path":"mods/clean.jar","downloads":["https://example.test/c"]}
+            ],
+        });
+        let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        for (path, body) in [
+            ("modrinth.index.json", inside.to_string().as_bytes()),
+            ("overrides/mods/bundled.jar", bundled.as_slice()),
+            ("server-overrides/mods/bundled.jar", bundled.as_slice()),
+            ("client-overrides/config/safe.txt", b"safe".as_slice()),
+        ] {
+            zip.start_file(path, zip::write::SimpleFileOptions::default()).unwrap();
+            zip.write_all(body).unwrap();
+        }
+        let bytes = zip.finish().unwrap().into_inner();
+        let finding = modgrade::Finding {
+            title: "Test entry".into(),
+            description: None,
+            url: "https://modgrade.com/minecraft/mods/example".into(),
+        };
+        let mut feed: modgrade::Feed = [(download_sha1, finding.clone()), (hash(bundled), finding.clone())].into();
+        let (raw, index) = parse_mrpack(&bytes).unwrap();
+        let report = inspect_pack("fixture.mrpack", &bytes, &index, &feed).unwrap();
+        assert!(!report.whole_pack);
+        assert_eq!(report.files.iter().map(|file| file.path.as_str()).collect::<Vec<_>>(),
+            ["mods/detected.jar", "mods/bundled.jar"]);
+
+        let saved = installed_pack_index(&raw, &report.excluded.downloads).unwrap();
+        let saved: serde_json::Value = serde_json::from_str(&saved).unwrap();
+        assert_eq!(saved["versionId"], inside["versionId"]);
+        assert_eq!(saved["files"], serde_json::json!([inside["files"][1], inside["files"][2]]));
+        let destination = std::env::temp_dir().join(format!("spectra-mrpack-{}", uuid::Uuid::new_v4()));
+        let mut archive = zip::ZipArchive::new(Cursor::new(&bytes)).unwrap();
+        extract_overrides(&mut archive, &destination, &report.excluded.overrides).unwrap();
+        assert!(!destination.join("mods/bundled.jar").exists());
+        assert_eq!(std::fs::read(destination.join("config/safe.txt")).unwrap(), b"safe");
+        std::fs::create_dir_all(destination.join("mods")).unwrap();
+        std::fs::write(destination.join("mods/bundled.jar"), bundled).unwrap();
+        std::fs::write(destination.join("mods/detected.jar"), b"different contents").unwrap();
+        remove_existing_detections(&destination, &report.excluded.detected_paths).unwrap();
+        assert!(!destination.join("mods/bundled.jar").exists());
+        assert!(destination.join("mods/detected.jar").is_file());
+        std::fs::remove_dir_all(&destination).unwrap();
+
+        feed.insert(hash(&bytes), finding);
+        let package_match = inspect_pack("fixture.mrpack", &bytes, &index, &feed).unwrap();
+        assert!(package_match.whole_pack);
+        assert_eq!(package_match.files[0].path, "fixture.mrpack");
+    }
+
+    #[test]
+    fn mrpack_content_metadata_uses_public_cdn_ids() {
+        let get = super::modrinth_cdn_version;
+        assert_eq!(get("https://cdn.modrinth.com/data/AABBCCDD/versions/EEFFGGHH/example.jar").as_deref(), Some("EEFFGGHH"));
+        assert!(get("https://example.test/data/AABBCCDD/versions/EEFFGGHH/example.jar").is_none());
+        assert!(get("https://cdn.modrinth.com/data/AABBCCDD/versions/0123456789012345678901234567890123456789/example.jar").is_none());
+    }
+
+    #[test]
+    fn mrpack_download_needs_both_matching_digests() {
+        use sha2::Digest;
+        let body = b"benign modpack fixture";
+        let sha1 = format!("{:x}", sha1::Sha1::digest(body));
+        let sha512 = format!("{:x}", sha2::Sha512::digest(body));
+        assert!(super::verify_mrpack_download(body, &sha1.to_uppercase(), &sha512));
+        assert!(!super::verify_mrpack_download(body, &"0".repeat(40), &sha512));
+        assert!(!super::verify_mrpack_download(body, &sha1, &"0".repeat(128)));
+    }
+
+    #[test]
+    fn mrpack_index_rejects_missing_or_malformed_checksums() {
+        let file: super::MrFile = serde_json::from_value(serde_json::json!({
+            "path": "mods/example.jar", "downloads": [], "hashes": {"sha1": "0".repeat(40)}
+        })).unwrap();
+        assert!(super::mrpack_checksums(&file).unwrap_err().contains("SHA-512"));
+    }
     use super::{installed_by_other_provider, ContentIndex, InstalledItem};
 
     fn item(name: &str, provider: &str) -> InstalledItem {

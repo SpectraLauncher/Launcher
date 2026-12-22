@@ -23,6 +23,7 @@ pub mod forge_compat;
 pub mod neo_compat;
 pub(crate) mod cosmetics_managed;
 pub mod meta;
+pub mod modgrade;
 pub mod modrinth;
 pub mod mods;
 pub mod ping;

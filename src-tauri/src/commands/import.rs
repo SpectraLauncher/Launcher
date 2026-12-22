@@ -129,6 +129,7 @@ pub struct DropResult {
 #[tauri::command]
 pub async fn import_dropped(
     app: AppHandle,
+    webview: tauri::Webview,
     instance_id: Option<String>,
     paths: Vec<String>,
 ) -> AppResult<DropResult> {
@@ -138,7 +139,7 @@ pub async fn import_dropped(
         let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
 
         if ext == "mrpack" || (ext == "zip" && is_instance_archive(&path)) {
-            match crate::commands::modrinth::import_file(app.clone(), p.clone(), None).await {
+            match crate::commands::modrinth::import_file_in_window(&app, webview.label(), p, None).await {
                 Ok(inst) => result.instances.push(inst),
                 Err(_) => result.skipped += 1,
             }

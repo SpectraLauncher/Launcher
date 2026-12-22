@@ -1,4 +1,17 @@
 {
+  "modgradePack": {
+    "title": "ModGrade wykrył zagrożenie",
+    "wholePack": "Na liście wykryć jest cały plik paczki. Możesz anulować instalację albo świadomie kontynuować.",
+    "files": "Te pliki są na liście potwierdzonych wykryć ModGrade. Możesz je pominąć i zainstalować resztę paczki.",
+    "report": "Raport ModGrade",
+    "remove": "Usuń z instalacji",
+    "ignore": "Zignoruj i kontynuuj",
+    "cancel": "Anuluj instalację",
+    "unavailable": "Lista wykryć ModGrade jest niedostępna. Instalacja trwa bez tego sprawdzenia.",
+    "incomplete": "Archiwum przekroczyło limit skanowania. ModGrade sprawdził tylko część zawartości.",
+    "expired": "Ostrzeżenie wygasło. Spróbuj ponownie zainstalować paczkę.",
+    "reportUnavailable": "Nie udało się otworzyć raportu ModGrade."
+  },
   "nav": {
     "home": "Biblioteka",
     "worlds": "Światy",

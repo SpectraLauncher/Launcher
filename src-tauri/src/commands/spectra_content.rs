@@ -475,9 +475,11 @@ pub async fn spectra_content_install_modpack(
         return Err(AppError::invalid("Spectra project is not a modpack"));
     }
     let file = modrinth::primary_file(&version).ok_or("Spectra modpack has no file")?;
+    let window = webview.label().to_owned();
     let progress = progress.map(|id| id.channel_on(webview));
     modrinth::install_remote_pack(
         &app,
+        &window,
         RemotePack {
             url: &file.url,
             filename: &file.filename,

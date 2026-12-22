@@ -1,3 +1,10 @@
+## Changes (v1.3.3)
+
+### 🔒 Security
+- **ModGrade checks for modpacks** compare SHA-1 fingerprints locally when you import, install or update an `.mrpack`, including packs from outside Spectra. The launcher downloads ModGrade's detection list without sending it your files or fingerprints.
+- **Modpack warnings** show the affected files and link to the ModGrade report. You can leave those files out or continue with them. If the entire pack matches a detection, you can cancel the installation.
+- The launcher verifies both SHA-1 and SHA-512 before saving files downloaded by an `.mrpack`.
+
 ## Changes (v1.3.2)
 
 ### 🔒 Security

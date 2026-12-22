@@ -85,6 +85,8 @@
       </div>
     </div>
 
+    <ModGradePackWarning />
+
     <template v-if="!isContentWindow">
       <AddonMains />
       <CrashReportModal />

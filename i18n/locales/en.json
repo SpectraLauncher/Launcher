@@ -1,4 +1,17 @@
 {
+  "modgradePack": {
+    "title": "ModGrade detected a threat",
+    "wholePack": "The entire pack file matches a detection. You can cancel installation or continue at your own risk.",
+    "files": "These files match confirmed ModGrade detections. You can leave them out and install the rest of the pack.",
+    "report": "ModGrade report",
+    "remove": "Remove from installation",
+    "ignore": "Ignore and continue",
+    "cancel": "Cancel installation",
+    "unavailable": "The ModGrade detection list is unavailable. Installation will continue without this check.",
+    "incomplete": "The archive exceeded the scan limit. The ModGrade check covered only part of its contents.",
+    "expired": "This warning expired. Try installing the pack again.",
+    "reportUnavailable": "Could not open the ModGrade report."
+  },
   "nav": {
     "home": "Library",
     "worlds": "Worlds",
