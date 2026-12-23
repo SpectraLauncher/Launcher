@@ -4,7 +4,7 @@ import { cosmeticShift, type CosmeticLook } from './cosmeticLook'
 import { bakeTints, channelMap } from './bedrock'
 import { holdPlayerVisibility } from './playerVisibility'
 
-export const COSMETICS_VERSION = '0.7.2'
+export const COSMETICS_VERSION = '0.7.3'
 
 export const COSMETICS = [
   { id: 'crystal_crown', slot: 'head' },
