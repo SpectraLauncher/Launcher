@@ -28,6 +28,7 @@ fn load(id: &str) -> Option<Placement> {
     serde_json::from_slice(&std::fs::read(file(id)).ok()?).ok()
 }
 
+#[cfg(windows)]
 fn save(id: &str, placement: &Placement) {
     if let Ok(bytes) = serde_json::to_vec(placement) {
         let _ = std::fs::write(file(id), bytes);
