@@ -289,6 +289,15 @@ struct ProfileCapesResponse {
     capes: Vec<ProfileCape>,
 }
 
+/// Mojang hands out texture links as plain http, which the launcher's content
+/// security policy blocks. The same files are served over https.
+fn https_url(url: String) -> String {
+    match url.strip_prefix("http://") {
+        Some(rest) => format!("https://{rest}"),
+        None => url,
+    }
+}
+
 #[tauri::command]
 pub async fn get_player_capes() -> AppResult<Vec<Cape>> {
     let account = refresh_active_account().await?;
@@ -307,7 +316,7 @@ pub async fn get_player_capes() -> AppResult<Vec<Cape>> {
     let p: ProfileCapesResponse = resp.json().await.map_err(|e| e.to_string())?;
     Ok(p.capes
         .into_iter()
-        .map(|c| Cape { id: c.id, url: c.url, alias: c.alias, active: c.state.eq_ignore_ascii_case("ACTIVE") })
+        .map(|c| Cape { id: c.id, url: https_url(c.url), alias: c.alias, active: c.state.eq_ignore_ascii_case("ACTIVE") })
         .collect())
 }
 
@@ -527,6 +536,17 @@ mod default_skin_tests {
         assert_eq!(extract_defaults_from(&empty, &out), 0);
 
         std::fs::remove_dir_all(&root).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod cape_tests {
+    use super::https_url;
+
+    #[test]
+    fn cape_textures_load_over_https() {
+        assert_eq!(https_url("http://textures.minecraft.net/texture/ab".into()), "https://textures.minecraft.net/texture/ab");
+        assert_eq!(https_url("https://textures.minecraft.net/texture/ab".into()), "https://textures.minecraft.net/texture/ab");
     }
 }
 

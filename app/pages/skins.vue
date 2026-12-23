@@ -446,6 +446,8 @@ async function loadCapes() {
     capes.value = []
     return
   }
+  // Signing in and opening the page can both ask at once, and Mojang limits how often.
+  if (capesLoading.value) return
   capesLoading.value = true
   try {
     capes.value = await invoke<Cape[]>('get_player_capes')
@@ -679,11 +681,12 @@ let unlistenDrop: UnlistenFn | null = null
 onMounted(async () => {
   if (!account.accounts.length) await account.load()
 
+  // Not after the skins: one that fails to load would leave the capes out too.
   loadCosmetics()
+  loadCapes()
   await loadDefaults()
   await loadSaved()
   await initPlayerSkin()
-  await loadCapes()
 
   unlistenDrop = await getCurrentWebview().onDragDropEvent((event) => {
     const p = event.payload
