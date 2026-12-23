@@ -86,7 +86,7 @@
       <div class="flex w-full items-center gap-3">
         <ModalHint>{{ $t('iconEditor.hint') }}</ModalHint>
         <div class="ml-auto flex shrink-0 gap-2">
-          <UButton icon="i-lucide-x" variant="ghost" color="neutral" :label="$t('common.cancel')" @click="open = false" />
+          <UButton icon="i-lucide-x" variant="ghost" color="neutral" :label="$t('common.cancel')" @click="() => { open = false }" />
           <UButton icon="i-lucide-save" :loading="saving" :label="$t('iconEditor.save')" @click="save" />
         </div>
       </div>

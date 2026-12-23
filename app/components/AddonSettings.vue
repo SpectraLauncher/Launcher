@@ -53,7 +53,7 @@
               :variant="openSettings === a.id ? 'soft' : 'ghost'"
               :title="t('addons.openSettings')"
               :aria-label="t('addons.openSettings')"
-              @click="openSettings = openSettings === a.id ? null : a.id"
+              @click="() => { openSettings = openSettings === a.id ? null : a.id }"
             />
             <UButton
               v-if="a.source === 'folder' && devMode"
@@ -118,7 +118,7 @@
             :variant="view === 'grid' ? 'subtle' : 'ghost'"
             :title="t('addons.viewGrid')"
             :aria-label="t('addons.viewGrid')"
-            @click="view = 'grid'"
+            @click="() => { view = 'grid' }"
           />
           <UButton
             size="xs"
@@ -128,7 +128,7 @@
             :variant="view === 'list' ? 'subtle' : 'ghost'"
             :title="t('addons.viewList')"
             :aria-label="t('addons.viewList')"
-            @click="view = 'list'"
+            @click="() => { view = 'list' }"
           />
         </div>
       </div>

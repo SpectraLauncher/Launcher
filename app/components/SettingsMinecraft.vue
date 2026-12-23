@@ -28,13 +28,13 @@
         <UInput v-model="gameArgs" placeholder="--demo" class="w-72" :ui="{ base: 'font-mono text-xs' }" :aria-label="$t(SETTINGS.default_game_args.title)" />
       </SettingsRow>
       <SettingsRow id="default_env_vars" :keys="['default_env_vars']" wip>
-        <UButton icon="i-lucide-plus" size="sm" color="neutral" variant="soft" :label="$t('instSettings.addEnv')" @click="s.default_env_vars.push({ key: '', value: '' })" />
+        <UButton icon="i-lucide-plus" size="sm" color="neutral" variant="soft" :label="$t('instSettings.addEnv')" @click="() => { s!.default_env_vars.push({ key: '', value: '' }) }" />
         <template v-if="s.default_env_vars.length" #below>
           <div class="space-y-2">
             <div v-for="(e, i) in s.default_env_vars" :key="i" class="flex gap-2">
               <UInput v-model="e.key" placeholder="KEY" class="flex-1" :ui="{ base: 'font-mono text-xs' }" :aria-label="$t('settings.game.envKey')" />
               <UInput v-model="e.value" placeholder="value" class="flex-1" :ui="{ base: 'font-mono text-xs' }" :aria-label="$t('settings.game.envValue')" />
-              <UButton icon="i-lucide-x" color="neutral" variant="ghost" square :aria-label="$t('common.remove')" :title="$t('common.remove')" @click="s.default_env_vars.splice(i, 1)" />
+              <UButton icon="i-lucide-x" color="neutral" variant="ghost" square :aria-label="$t('common.remove')" :title="$t('common.remove')" @click="() => { s!.default_env_vars.splice(i, 1) }" />
             </div>
           </div>
         </template>

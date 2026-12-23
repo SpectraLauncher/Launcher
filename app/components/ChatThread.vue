@@ -124,7 +124,7 @@
       <p v-if="answering" class="flex items-center gap-2 pb-2 pl-1 text-[13px] text-muted">
         <UIcon name="i-lucide-corner-up-left" class="size-3.5 shrink-0" />
         <span class="min-w-0 flex-1 truncate"><span class="font-medium text-toned">{{ label(answering) }}</span> {{ answering.body }}</span>
-        <UButton icon="i-lucide-x" color="neutral" variant="ghost" size="xs" square :aria-label="$t('chat.cancelReply')" :title="$t('chat.cancelReply')" @click="answering = null" />
+        <UButton icon="i-lucide-x" color="neutral" variant="ghost" size="xs" square :aria-label="$t('chat.cancelReply')" :title="$t('chat.cancelReply')" @click="() => { answering = null }" />
       </p>
       <div class="flex items-end gap-1">
         <UPopover v-model:open="emojiOpen" :content="{ side: 'top', align: 'start' }">
@@ -133,7 +133,7 @@
             <EmojiPicker @pick="insert" />
           </template>
         </UPopover>
-        <UButton icon="i-lucide-package-plus" color="neutral" variant="ghost" square :aria-label="$t('chat.sendInstance')" :title="$t('chat.sendInstance')" @click="choosing = true" />
+        <UButton icon="i-lucide-package-plus" color="neutral" variant="ghost" square :aria-label="$t('chat.sendInstance')" :title="$t('chat.sendInstance')" @click="() => { choosing = true }" />
         <UTextarea
           ref="input"
           v-model="draft"

@@ -48,7 +48,7 @@
     <div v-if="removing" class="shrink-0 border-b border-default px-5 py-4" role="alertdialog" aria-labelledby="remove-question" @keydown.esc.stop="removing = false">
       <p id="remove-question" class="text-sm wrap-anywhere text-toned">{{ $t('spectra.removeConfirm', { name }) }}</p>
       <div class="mt-3 flex flex-wrap gap-2">
-        <UButton ref="keep" color="neutral" variant="soft" :label="$t('common.cancel')" @click="removing = false" />
+        <UButton ref="keep" color="neutral" variant="soft" :label="$t('common.cancel')" @click="() => { removing = false }" />
         <UButton color="error" :label="$t('spectra.removeFriend')" :loading="busy" @click="removeFriend" />
       </div>
     </div>

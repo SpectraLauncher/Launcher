@@ -46,7 +46,7 @@
           class="!mt-2"
           :loading="updater.status.value === 'checking'"
           :label="updater.status.value === 'uptodate' ? $t('update.uptodate') : $t('update.check')"
-          @click="updater.checkForUpdates(false)"
+          @click="() => { updater.checkForUpdates(false) }"
         />
       </div>
     </aside>

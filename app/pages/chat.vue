@@ -11,7 +11,7 @@
       <template v-if="side">
         <header class="flex shrink-0 items-center gap-2 border-b border-default py-3 pr-3 pl-5">
           <h2 class="flex-1 text-[15px] font-semibold text-highlighted">{{ $t(side === 'group' ? 'chat.newGroup' : 'spectra.addFriend') }}</h2>
-          <UButton icon="i-lucide-x" color="neutral" variant="ghost" size="sm" square :aria-label="$t('common.close')" :title="$t('common.close')" @click="side = null" />
+          <UButton icon="i-lucide-x" color="neutral" variant="ghost" size="sm" square :aria-label="$t('common.close')" :title="$t('common.close')" @click="() => { side = null }" />
         </header>
         <div class="flex min-h-0 w-full max-w-xl flex-1 flex-col">
           <ChatPicker v-if="side === 'group'" @done="c => pick({ kind: 'group', id: c.id })" @cancel="side = null" />

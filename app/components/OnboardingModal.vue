@@ -103,10 +103,10 @@
           <div v-if="problem" class="onboarding-error" role="alert"><p>{{ problem }}</p><UButton v-if="!settings" size="xs" color="neutral" variant="soft" :loading="loadingSettings" :label="t('onboarding.retry')" @click="loadSettings" /></div>
           <footer class="onboarding-footer">
             <div class="flex flex-wrap gap-1">
-              <UButton v-if="step > 0" color="neutral" variant="ghost" :disabled="busy" :label="t('create.back')" @click="step--" />
+              <UButton v-if="step > 0" color="neutral" variant="ghost" :disabled="busy" :label="t('create.back')" @click="() => { step-- }" />
               <UButton color="neutral" variant="ghost" :disabled="busy || loadingSettings" :label="t('onboarding.skip')" @click="skipSetup" />
             </div>
-            <UButton v-if="step < stepEntries.length - 1" :disabled="busy" :label="t('onboarding.next')" trailing-icon="i-lucide-arrow-right" @click="step++" />
+            <UButton v-if="step < stepEntries.length - 1" :disabled="busy" :label="t('onboarding.next')" trailing-icon="i-lucide-arrow-right" @click="() => { step++ }" />
             <UButton v-else :loading="saving" :disabled="busy || loadingSettings || !settings" icon="i-lucide-check" :label="t('onboarding.openLauncher')" @click="complete" />
           </footer>
         </div>

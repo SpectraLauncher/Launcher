@@ -180,9 +180,9 @@
             <div v-for="(e, i) in form.env_vars" :key="i" class="flex gap-2">
               <UInput v-model="e.key" placeholder="KEY" class="flex-1" />
               <UInput v-model="e.value" placeholder="value" class="flex-1" />
-              <UButton icon="i-lucide-x" color="neutral" variant="ghost" square @click="form.env_vars.splice(i, 1)" />
+              <UButton icon="i-lucide-x" color="neutral" variant="ghost" square @click="() => { form!.env_vars.splice(i, 1) }" />
             </div>
-            <UButton icon="i-lucide-plus" size="xs" variant="soft" :label="$t('instSettings.addEnv')" @click="form.env_vars.push({ key: '', value: '' })" />
+            <UButton icon="i-lucide-plus" size="xs" variant="soft" :label="$t('instSettings.addEnv')" @click="() => { form!.env_vars.push({ key: '', value: '' }) }" />
             <p class="text-xs text-muted">{{ $t('instSettings.envNote') }}</p>
           </fieldset>
         </div>

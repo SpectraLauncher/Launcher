@@ -11,7 +11,7 @@
     <p v-if="decorationProblem && !loading && !problem" class="character-fallback" role="status">{{ t('onboarding.decorationUnavailable') }}</p>
     <div v-if="loaded" class="character-replay">
       <UButton v-if="greeting && !reducedMotion" color="neutral" variant="soft" size="xs" icon="i-lucide-hand" :disabled="waving || motionPaused" :label="t('onboarding.waveAgain')" @click="wave" />
-      <UButton v-if="!reducedMotion" color="neutral" variant="soft" size="xs" :icon="motionPaused ? 'i-lucide-play' : 'i-lucide-pause'" :aria-label="t(motionPaused ? 'onboarding.playPreview' : 'onboarding.pausePreview')" @click="motionPaused = !motionPaused" />
+      <UButton v-if="!reducedMotion" color="neutral" variant="soft" size="xs" :icon="motionPaused ? 'i-lucide-play' : 'i-lucide-pause'" :aria-label="t(motionPaused ? 'onboarding.playPreview' : 'onboarding.pausePreview')" @click="() => { motionPaused = !motionPaused }" />
     </div>
     <p v-if="loaded" class="character-rotate-hint">{{ t('onboarding.dragCharacter') }}</p>
   </div>

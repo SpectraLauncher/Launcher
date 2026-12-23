@@ -86,7 +86,7 @@
               <UButton icon="i-lucide-download" size="xs" color="neutral" variant="soft" :label="$t('content.download')" @click="downloadShot(lightbox.shot)" />
               <UButton icon="i-lucide-folder-open" size="xs" color="neutral" variant="soft" :label="$t('content.openLocation')" @click="revealShot(lightbox.shot)" />
               <UButton icon="i-lucide-trash-2" size="xs" color="error" variant="soft" :label="$t('common.remove')" @click="deleteShot(lightbox.instance.id, lightbox.shot)" />
-              <UButton icon="i-lucide-x" size="xs" color="neutral" variant="ghost" square @click="lightboxIndex = null" />
+              <UButton icon="i-lucide-x" size="xs" color="neutral" variant="ghost" square @click="() => { lightboxIndex = null }" />
             </div>
           </div>
 

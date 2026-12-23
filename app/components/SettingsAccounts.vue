@@ -15,7 +15,7 @@
         <p v-else class="text-sm text-muted">{{ $t('settings.accounts.noAccounts') }}</p>
         <div class="mt-5 flex flex-wrap gap-2">
           <UButton icon="i-lucide-log-in" :label="$t('settings.accounts.addMicrosoft')" :loading="signingIn" @click="signIn" />
-          <UButton icon="i-lucide-plus" color="neutral" variant="soft" :label="$t('settings.accounts.offline')" @click="adding = true" />
+          <UButton icon="i-lucide-plus" color="neutral" variant="soft" :label="$t('settings.accounts.offline')" @click="() => { adding = true }" />
           <UButton v-if="active?.kind === 'microsoft'" icon="i-lucide-shirt" color="neutral" variant="soft" :label="$t('settings.accounts.skins')" to="/skins" />
         </div>
         <p v-if="error" role="alert" class="mt-3 text-[13px] wrap-anywhere text-error">{{ error }}</p>
@@ -72,7 +72,7 @@
       </template>
       <template #footer>
         <div class="flex w-full justify-end gap-2">
-          <UButton color="neutral" variant="ghost" :label="$t('common.cancel')" @click="adding = false" />
+          <UButton color="neutral" variant="ghost" :label="$t('common.cancel')" @click="() => { adding = false }" />
           <UButton type="submit" form="offline-account" icon="i-lucide-plus" :label="$t('settings.accounts.add')" :disabled="!valid" :loading="busy" />
         </div>
       </template>

@@ -576,7 +576,7 @@ watch(() => account.isSignedIn.value, () => {
         <p v-else class="mt-3 text-sm text-muted">{{ $t('share.conflict.none') }}</p>
 
         <div class="mt-3 flex justify-end gap-2">
-          <UButton size="sm" color="neutral" variant="ghost" :label="$t('common.cancel')" @click="conflict = null" />
+          <UButton size="sm" color="neutral" variant="ghost" :label="$t('common.cancel')" @click="() => { conflict = null }" />
           <UButton
             size="sm"
             icon="i-lucide-upload"

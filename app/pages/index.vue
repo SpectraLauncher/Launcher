@@ -208,7 +208,7 @@
       <div class="flex w-full items-center gap-3">
         <ModalHint>{{ $t('library.groupHint') }}</ModalHint>
         <div class="ml-auto flex shrink-0 gap-2">
-          <UButton variant="ghost" color="neutral" :label="$t('common.cancel')" @click="createGroupOpen = false" />
+          <UButton variant="ghost" color="neutral" :label="$t('common.cancel')" @click="() => { createGroupOpen = false }" />
           <UButton :label="$t('common.add')" :disabled="!newGroupName.trim()" @click="confirmCreateGroup" />
         </div>
       </div>

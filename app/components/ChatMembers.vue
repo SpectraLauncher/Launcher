@@ -10,7 +10,7 @@
 
     <p v-if="error" role="alert" class="mb-3 text-[13px] text-error">{{ error }}</p>
 
-    <UButton v-if="chat.members.length < CHAT_MEMBERS_MAX" color="neutral" variant="soft" icon="i-lucide-user-plus" :label="$t('chat.addPeople')" @click="adding = true" />
+    <UButton v-if="chat.members.length < CHAT_MEMBERS_MAX" color="neutral" variant="soft" icon="i-lucide-user-plus" :label="$t('chat.addPeople')" @click="() => { adding = true }" />
 
     <ul class="mt-3">
       <li v-for="m in chat.members" :key="m.id" class="flex items-center gap-3 border-t border-default py-2.5 first:border-t-0">

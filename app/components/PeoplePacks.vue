@@ -4,7 +4,7 @@
     <template v-if="sending">
       <div class="mb-3 flex items-center gap-2">
         <h3 class="flex-1 text-[15px] font-semibold text-highlighted">{{ $t('spectra.sendTo', { name: personLabel(person) }) }}</h3>
-        <UButton color="neutral" variant="ghost" size="sm" :label="$t('common.cancel')" @click="sending = false" />
+        <UButton color="neutral" variant="ghost" size="sm" :label="$t('common.cancel')" @click="() => { sending = false }" />
       </div>
       <p v-if="loadError" role="alert" class="flex flex-col items-start gap-3 text-[13px] text-error">
         {{ loadError }}
@@ -44,7 +44,7 @@
     <template v-else>
       <div class="mb-2 flex items-center gap-2">
         <h3 class="flex-1 text-[15px] font-semibold text-highlighted">{{ $t('spectra.sharedPacks') }}</h3>
-        <UButton color="neutral" variant="soft" size="sm" icon="i-lucide-send" :label="$t('spectra.sendPack')" @click="sending = true" />
+        <UButton color="neutral" variant="soft" size="sm" icon="i-lucide-send" :label="$t('spectra.sendPack')" @click="() => { sending = true }" />
       </div>
       <div v-if="loading" aria-hidden="true">
         <div v-for="n in 3" :key="n" class="flex items-center gap-3 border-t border-default py-3 first:border-t-0">

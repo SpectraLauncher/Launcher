@@ -1,7 +1,7 @@
 <template>
   <div class="flex min-h-0 flex-1 flex-col">
     <div class="flex shrink-0 items-center gap-2 py-3 pr-3 pl-5">
-      <UButton icon="i-lucide-arrow-left" color="neutral" variant="ghost" size="sm" square class="-ml-2" :disabled="!!progress" :aria-label="$t('chat.backToChat')" :title="$t('chat.backToChat')" @click="chosen ? chosen = null : emit('cancel')" />
+      <UButton icon="i-lucide-arrow-left" color="neutral" variant="ghost" size="sm" square class="-ml-2" :disabled="!!progress" :aria-label="$t('chat.backToChat')" :title="$t('chat.backToChat')" @click="() => { chosen ? chosen = null : emit('cancel') }" />
       <h3 class="min-w-0 flex-1 truncate text-[15px] font-semibold text-highlighted">{{ chosen?.name ?? $t('chat.sendInstance') }}</h3>
     </div>
 

@@ -51,7 +51,7 @@
               square
               :title="$t('instance.tabs.settings')"
               :aria-label="$t('instance.tabs.settings')"
-              @click="settingsOpen = true"
+              @click="() => { settingsOpen = true }"
             />
             <UDropdownMenu :items="menuItems">
               <UButton icon="i-lucide-ellipsis" color="neutral" variant="soft" size="lg" square aria-label="…" />
@@ -285,7 +285,7 @@
     </template>
     <template #footer>
       <div class="flex w-full justify-end gap-2">
-        <UButton variant="ghost" color="neutral" :label="$t('common.cancel')" @click="prelaunchOpen = false" />
+        <UButton variant="ghost" color="neutral" :label="$t('common.cancel')" @click="() => { prelaunchOpen = false }" />
         <UButton color="warning" :label="$t('prelaunch.launchAnyway')" @click="confirmLaunch" />
       </div>
     </template>

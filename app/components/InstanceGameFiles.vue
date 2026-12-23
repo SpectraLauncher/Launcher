@@ -10,7 +10,7 @@
           icon="i-lucide-plus"
           size="xs"
           :label="$t('content.addServer')"
-          @click="addServerOpen = true"
+          @click="() => { addServerOpen = true }"
         />
         <UButton
           icon="i-lucide-refresh-cw"
@@ -202,7 +202,7 @@
       </template>
       <template #footer>
         <div class="flex w-full justify-end gap-2">
-          <UButton variant="ghost" color="neutral" :label="$t('common.cancel')" @click="addServerOpen = false" />
+          <UButton variant="ghost" color="neutral" :label="$t('common.cancel')" @click="() => { addServerOpen = false }" />
           <UButton :label="$t('common.add')" :loading="addingServer" :disabled="!newServer.ip.trim()" @click="addServer" />
         </div>
       </template>
@@ -220,7 +220,7 @@
               <UButton icon="i-lucide-download" size="xs" color="neutral" variant="soft" :label="$t('content.download')" @click="downloadShot(lightbox)" />
               <UButton icon="i-lucide-folder-open" size="xs" color="neutral" variant="soft" :label="$t('content.openLocation')" @click="revealShot(lightbox)" />
               <UButton icon="i-lucide-trash-2" size="xs" color="error" variant="soft" :label="$t('common.remove')" @click="deleteScreenshot(lightbox)" />
-              <UButton icon="i-lucide-x" size="xs" color="neutral" variant="ghost" square @click="lightbox = null" />
+              <UButton icon="i-lucide-x" size="xs" color="neutral" variant="ghost" square @click="() => { lightbox = null }" />
             </div>
           </div>
 
