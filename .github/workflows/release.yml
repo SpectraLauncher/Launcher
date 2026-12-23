@@ -11,6 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
       should_release: ${{ steps.check.outputs.should_release }}
       body: ${{ steps.notes.outputs.body }}
     steps:
@@ -19,10 +20,18 @@ jobs:
         with:
           fetch-depth: 0
 
+      # 1.4.0 is a stable release. 1.4.0-1, 1.4.0-2… are Ultraviolet betas of it; plain
+      # numbers, because the Windows .msi takes nothing else after the dash.
       - name: Read version from tauri.conf.json
         id: version
         run: |
           VERSION=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)?$ ]]; then
+            echo "::error::Version $VERSION must look like 1.4.0 (stable) or 1.4.0-1 (Ultraviolet)"
+            exit 1
+          fi
+          if [[ "$VERSION" == *-* ]]; then PRERELEASE=true; else PRERELEASE=false; fi
+          echo "prerelease=$PRERELEASE" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Detected version: v$VERSION"
 
@@ -94,7 +103,7 @@ jobs:
           # Pinned: the Linux packages work on systems at least as new as the one
           # they are built on, so a newer image would quietly drop older distros.
           - platform: 'ubuntu-24.04'
-            args: ''
+            args: '--bundles deb,rpm,appimage'
 
     runs-on: ${{ matrix.platform }}
     steps:
@@ -152,6 +161,13 @@ jobs:
       - name: Install frontend dependencies
         run: pnpm install
 
+      # The pinned CLI writes a beta into the .rpm as 1.4.0-1, which rpm takes for newer
+      # than 1.4.0 and then refuses the stable update. From 2.13 on it writes 1.4.0~1.
+      # Drop this step once package.json is on 2.13 or later.
+      - name: Use a Tauri CLI that versions beta .rpm files correctly
+        if: matrix.platform == 'ubuntu-24.04' && needs.prepare.outputs.prerelease == 'true'
+        run: pnpm add -D @tauri-apps/cli@2.13.1
+
       - name: Build and release
         uses: tauri-apps/tauri-action@v0
         env:
@@ -162,10 +178,10 @@ jobs:
           DISCORD_CLIENT_ID: ${{ secrets.DISCORD_CLIENT_ID }}
         with:
           tagName: v${{ needs.prepare.outputs.version }}
-          releaseName: 'Spectra Launcher v${{ needs.prepare.outputs.version }}'
+          releaseName: "Spectra Launcher v${{ needs.prepare.outputs.version }}${{ needs.prepare.outputs.prerelease == 'true' && ' (Ultraviolet)' || '' }}"
           releaseBody: ${{ needs.prepare.outputs.body }}
           releaseDraft: true
-          prerelease: false
+          prerelease: ${{ needs.prepare.outputs.prerelease }}
           args: ${{ matrix.args }}
 
   publish:
@@ -178,5 +194,36 @@ jobs:
       - name: Publish the draft, once every platform has uploaded
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v${{ needs.prepare.outputs.version }}
+          KIND: ${{ needs.prepare.outputs.prerelease == 'true' && '--prerelease' || '--latest' }}
+        run: gh release edit "$TAG" --draft=false "$KIND"
+
+      # Ultraviolet launchers read latest.json from the fixed "ultraviolet" release.
+      # Stable versions go there too, so testers get 1.4.0 after its betas; a stable
+      # fix older than the current beta does not.
+      - name: Point the Ultraviolet channel at the newest version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v${{ needs.prepare.outputs.version }}
         run: |
-          gh release edit "v${{ needs.prepare.outputs.version }}"             --draft=false --latest --repo "$GITHUB_REPOSITORY"
+          gh release download "$TAG" --pattern latest.json --dir new
+          if gh release view ultraviolet >/dev/null 2>&1; then
+            gh release download ultraviolet --pattern latest.json --dir old || true
+          else
+            gh release create ultraviolet --prerelease --title "Ultraviolet channel" \
+              --notes "The launcher reads this file to find Ultraviolet (beta) updates. To install Spectra, pick a versioned release."
+          fi
+          NEWER=$(node -e '
+            const read = dir => { try { return JSON.parse(require("fs").readFileSync(dir + "/latest.json")).version } catch { return "0.0.0-0" } }
+            const parts = v => { const [core, beta] = v.split("-"); return [...core.split("."), beta ?? Infinity].map(Number) }
+            const [a, b] = [parts(read("new")), parts(read("old"))]
+            const i = a.findIndex((n, k) => n !== b[k])
+            console.log(i >= 0 && a[i] > b[i])
+          ')
+          if [ "$NEWER" = true ]; then
+            gh release upload ultraviolet new/latest.json --clobber
+          else
+            echo "The channel already offers a newer version."
+          fi

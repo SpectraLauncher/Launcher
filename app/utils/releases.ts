@@ -4,7 +4,7 @@ export function parseReleases(text: string): { version: string, body: string }[]
     .split(/^##\s+/m)
     .map((part) => {
       const [head = '', ...rest] = part.split(/\r?\n/)
-      return { version: /v(\d+\.\d+\.\d+)/.exec(head)?.[1] ?? '', body: rest.join('\n').trim() }
+      return { version: /v(\d+\.\d+\.\d+(?:-\d+)?)/.exec(head)?.[1] ?? '', body: rest.join('\n').trim() }
     })
     .filter(r => r.version && r.body)
 }

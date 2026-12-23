@@ -222,6 +222,7 @@ pub fn run() {
             commands::addons::take_pending_addon,
             commands::images::get_image_thumbnail,
             commands::settings::get_settings,
+            commands::update::check_update,
             commands::settings::save_settings,
             commands::settings::get_system_memory_mb,
             commands::instances::list_instances,

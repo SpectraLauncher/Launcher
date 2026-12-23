@@ -21,7 +21,7 @@ export default defineNuxtPlugin(() => {
     default_memory_mb: 6144, theme: 'dark', default_fullscreen: false, default_java_args: [], default_env_vars: [],
     track_playtime: true, share_activity: false, discord_rpc: true, crash_reports: true, anonymous_stats: false,
     snapshot_before_updates: true, snapshot_keep: 5, addon_dev_mode: false, open_console_on_launch: false, remember_game_window: true,
-    default_game_args: [], start_maximized: false, while_playing: 'keep', close_to_background: false, tray_icon: false, debug_log: false,
+    default_game_args: [], start_maximized: false, while_playing: 'keep', close_to_background: false, tray_icon: false, debug_log: false, update_channel: 'stable',
   }
   const initialSettings = { ...structuredClone(settings), default_memory_mb: 4096 }
 
@@ -276,6 +276,7 @@ export default defineNuxtPlugin(() => {
       case 'import_player_skin': return { id: 's1', name: 'Explorer', model: 'classic', active: true, created_at: ago(20) }
       case 'get_player_capes': return capeList
       case 'set_active_cape': if (new URLSearchParams(location.search).has('nowear')) throw { code: 'network', message: 'network error' }; capeList.forEach((c) => { c.active = c.id === args?.capeId }); return null
+      case 'check_update': return null
       case 'get_default_settings': return structuredClone(initialSettings)
       case 'save_settings': Object.assign(settings, args?.settings); return null
       case 'get_launcher_paths': return { data_root: 'C:\\Users\\makoto\\AppData\\Roaming\\SpectraLauncher', runtimes: 'C:\\Users\\makoto\\AppData\\Roaming\\SpectraLauncher\\runtimes' }

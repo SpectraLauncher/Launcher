@@ -532,6 +532,12 @@
       "trayDesc": "在系统托盘或菜单栏中显示 Spectra。",
       "trayOpen": "打开 Spectra",
       "trayQuit": "退出",
+      "channel": "更新渠道",
+      "channelDesc": "Ultraviolet 会最先获得新功能，但可能不稳定。它使用相同的实例和账号，请备份重要的世界。切换回稳定版后，启动器会等待下一个稳定版本。",
+      "channels": {
+        "stable": "稳定版",
+        "ultraviolet": "Ultraviolet（测试版）"
+      },
       "folder": "启动器文件夹"
     },
     "storage": {

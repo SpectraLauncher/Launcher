@@ -532,6 +532,12 @@
       "trayDesc": "Spectra im Infobereich oder in der Menüleiste anzeigen.",
       "trayOpen": "Spectra öffnen",
       "trayQuit": "Beenden",
+      "channel": "Update-Kanal",
+      "channelDesc": "Ultraviolet bekommt Neuerungen zuerst, sie können aber fehlerhaft sein. Es nutzt dieselben Instanzen und Konten, sichere also wichtige Welten. Nach dem Zurückwechseln wartet der Launcher auf die nächste stabile Version.",
+      "channels": {
+        "stable": "Stabil",
+        "ultraviolet": "Ultraviolet (beta)"
+      },
       "folder": "Launcher-Ordner"
     },
     "storage": {

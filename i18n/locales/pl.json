@@ -545,6 +545,12 @@
       "trayDesc": "Pokazuj Spectrę w zasobniku systemowym lub na pasku menu.",
       "trayOpen": "Otwórz Spectrę",
       "trayQuit": "Zakończ",
+      "channel": "Kanał aktualizacji",
+      "channelDesc": "Ultraviolet dostaje nowości jako pierwszy, ale mogą one nie działać poprawnie. Używa tych samych instancji i kont, więc zrób kopię ważnych światów. Po powrocie launcher poczeka na następną wersję stabilną.",
+      "channels": {
+        "stable": "Stabilny",
+        "ultraviolet": "Ultraviolet (beta)"
+      },
       "folder": "Folder launchera"
     },
     "storage": {

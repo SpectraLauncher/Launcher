@@ -39,6 +39,9 @@
           @update:model-value="(on: boolean) => { s!.tray_icon = on }"
         />
       </SettingsRow>
+      <SettingsRow id="update_channel" :keys="['update_channel']">
+        <USelect v-model="s.update_channel" :items="channels" class="w-52" :aria-label="$t(SETTINGS.update_channel.title)" />
+      </SettingsRow>
     </SettingsGroup>
 
     <SettingsGroup :title="$t('settings.heads.folders')">
@@ -62,10 +65,12 @@ const { settings: s, save } = useSettings()
 const sponsor = useSponsor()
 const telemetry = useTelemetry()
 const updateTray = useTray()
+const updater = useAutoUpdate()
 const toast = useToast()
 
 const playing = computed(() => (['keep', 'minimize', 'hide'] as const).map(value => ({ value, label: t(`settings.launcher.playing.${value}`) })))
 const closed = computed(() => (['quit', 'background'] as const).map(value => ({ value, label: t(`settings.launcher.closed.${value}`) })))
+const channels = computed(() => (['stable', 'ultraviolet'] as const).map(value => ({ value, label: t(`settings.launcher.channels.${value}`) })))
 const closing = computed({
   get: () => (s.value?.close_to_background ? 'background' : 'quit'),
   set: (value: string) => { if (s.value) s.value.close_to_background = value === 'background' },
@@ -76,6 +81,12 @@ watch(() => [s.value?.tray_icon, s.value?.close_to_background], async (_, before
   if (before[0] === undefined) return
   await save()
   await updateTray()
+})
+// The check reads the channel from the saved file too.
+watch(() => s.value?.update_channel, async (_, before) => {
+  if (before === undefined) return
+  await save()
+  await updater.checkForUpdates(true)
 })
 watch(() => s.value?.anonymous_stats, (on, before) => {
   if (on !== undefined && before !== undefined) telemetry.setEnabled(on)

@@ -52,6 +52,7 @@ export const SETTINGS = {
   open_console_on_launch: { section: 'launcher', icon: 'i-lucide-square-terminal', title: 'settings.defaults.consoleOnLaunch', desc: 'settings.defaults.consoleOnLaunchDesc' },
   close_to_background: { section: 'launcher', icon: 'i-lucide-moon', title: 'settings.launcher.whenClosed', desc: 'settings.launcher.whenClosedDesc' },
   tray_icon: { section: 'launcher', icon: 'i-lucide-panel-top', title: 'settings.launcher.tray', desc: 'settings.launcher.trayDesc' },
+  update_channel: { section: 'launcher', icon: 'i-lucide-flask-conical', title: 'settings.launcher.channel', desc: 'settings.launcher.channelDesc' },
   folder: { section: 'launcher', icon: 'i-lucide-folder', title: 'settings.launcher.folder' },
 
   java_runtimes: { section: 'java', icon: 'i-lucide-coffee', title: 'settings.java.installed', desc: 'settings.java.autoHint' },

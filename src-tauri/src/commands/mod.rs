@@ -35,4 +35,5 @@ pub mod snapshots;
 pub mod spectra;
 pub mod storage;
 pub mod sync;
+pub mod update;
 pub mod window;

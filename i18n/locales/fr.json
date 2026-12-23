@@ -532,6 +532,12 @@
       "trayDesc": "Affiche Spectra dans la zone de notification ou la barre de menus.",
       "trayOpen": "Ouvrir Spectra",
       "trayQuit": "Quitter",
+      "channel": "Canal de mise à jour",
+      "channelDesc": "Ultraviolet reçoit les nouveautés en premier, mais elles peuvent être instables. Il utilise les mêmes instances et comptes : sauvegardez vos mondes importants. Après un retour, le launcher attend la prochaine version stable.",
+      "channels": {
+        "stable": "Stable",
+        "ultraviolet": "Ultraviolet (bêta)"
+      },
       "folder": "Dossier du launcher"
     },
     "storage": {

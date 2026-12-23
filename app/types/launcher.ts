@@ -90,6 +90,7 @@ export interface Settings {
   close_to_background: boolean
   tray_icon: boolean
   debug_log: boolean
+  update_channel: 'stable' | 'ultraviolet'
 }
 
 export interface SavedSkin {

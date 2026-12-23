@@ -243,6 +243,13 @@ pub struct Settings {
     pub tray_icon: bool,
     #[serde(default)]
     pub debug_log: bool,
+    /// Which versions the updater offers: stable or ultraviolet (betas).
+    #[serde(default = "default_update_channel")]
+    pub update_channel: String,
+}
+
+fn default_update_channel() -> String {
+    "stable".to_string()
 }
 
 fn default_while_playing() -> String {
@@ -300,6 +307,7 @@ impl Default for Settings {
             close_to_background: false,
             tray_icon: false,
             debug_log: false,
+            update_channel: default_update_channel(),
         }
     }
 }

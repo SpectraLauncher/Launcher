@@ -391,7 +391,15 @@ pub fn validate(manifest: &Manifest, files: &BTreeSet<String>) -> Result<(), Str
 }
 
 pub fn launcher_version() -> semver::Version {
-    semver::Version::parse(env!("CARGO_PKG_VERSION")).expect("package version is semver")
+    addon_facing(env!("CARGO_PKG_VERSION"))
+}
+
+/// A beta counts as the version it leads to: no plain range like `>=1.3.0` matches
+/// a pre-release, so every addon with one would stop working on Ultraviolet.
+fn addon_facing(version: &str) -> semver::Version {
+    let mut version = semver::Version::parse(version).expect("package version is semver");
+    version.pre = semver::Prerelease::EMPTY;
+    version
 }
 
 pub fn fits_launcher(range: Option<&str>, version: &semver::Version) -> bool {
@@ -1545,6 +1553,8 @@ mod tests {
         assert!(fits_launcher(Some(">=0.10.0"), &v("0.10.1")));
         assert!(fits_launcher(Some(">=0.9.0, <1.0.0"), &v("0.9.5")));
         assert!(!fits_launcher(Some("garbage"), &v("0.9.0")));
+        assert!(!fits_launcher(Some(">=1.3.0"), &v("1.4.0-1")));
+        assert!(fits_launcher(Some(">=1.3.0"), &addon_facing("1.4.0-1")));
     }
 
     #[test]

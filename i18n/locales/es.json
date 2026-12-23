@@ -532,6 +532,12 @@
       "trayDesc": "Muestra Spectra en la bandeja del sistema o la barra de menús.",
       "trayOpen": "Abrir Spectra",
       "trayQuit": "Salir",
+      "channel": "Canal de actualizaciones",
+      "channelDesc": "Ultraviolet recibe antes las novedades, pero pueden fallar. Usa las mismas instancias y cuentas, así que haz copia de tus mundos importantes. Al volver, el launcher espera a la siguiente versión estable.",
+      "channels": {
+        "stable": "Estable",
+        "ultraviolet": "Ultraviolet (beta)"
+      },
       "folder": "Carpeta del launcher"
     },
     "storage": {

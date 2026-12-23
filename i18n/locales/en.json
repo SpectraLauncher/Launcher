@@ -545,6 +545,12 @@
       "trayDesc": "Show Spectra in the system tray or menu bar.",
       "trayOpen": "Open Spectra",
       "trayQuit": "Quit",
+      "channel": "Update channel",
+      "channelDesc": "Ultraviolet gets new features first, but they can break. It uses the same instances and accounts, so back up the worlds you care about. After switching back, the launcher waits for the next stable version.",
+      "channels": {
+        "stable": "Stable",
+        "ultraviolet": "Ultraviolet (beta)"
+      },
       "folder": "Launcher folder"
     },
     "storage": {

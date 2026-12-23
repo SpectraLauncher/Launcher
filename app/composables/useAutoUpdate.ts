@@ -1,4 +1,5 @@
-import { check, type Update } from '@tauri-apps/plugin-updater'
+import { invoke } from '@tauri-apps/api/core'
+import { Update } from '@tauri-apps/plugin-updater'
 import { relaunch } from '@tauri-apps/plugin-process'
 
 export type UpdateStatus = 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'uptodate' | 'error'
@@ -32,7 +33,8 @@ export const useAutoUpdate = () => {
     status.value = 'checking'
     error.value = ''
     try {
-      const update = await check()
+      const found = await invoke<ConstructorParameters<typeof Update>[0] | null>('check_update')
+      const update = found && new Update(found)
       if (update) {
         pendingUpdate = update
         newVersion.value = update.version
