@@ -20,34 +20,57 @@
         </button>
       </div>
 
-      <UInput
-        v-model="search"
-        icon="i-lucide-search"
-        variant="soft"
-        :placeholder="$t('content.searchPlaceholder')"
-        class="ml-auto w-64"
-      />
-      <UButton
-        v-if="updateCount"
-        icon="i-lucide-circle-arrow-up"
-        color="primary"
-        variant="soft"
-        :loading="updatingAll"
-        :label="$t('mods.updateAll', { n: updateCount })"
-        @click="updateAll"
-      />
-      <UButton
-        v-if="blockedCount"
-        icon="i-lucide-file-warning"
-        color="warning"
-        variant="soft"
-        :label="$t('blocked.resolve', { n: blockedCount })"
-        @click="openBlocked"
-      />
-      <UButton icon="i-lucide-plus" color="neutral" variant="soft" :label="$t('modrinth.add')" @click="openBrowser" />
-      <UDropdownMenu :items="moreItems" :content="{ align: 'end' }">
-        <UButton icon="i-lucide-ellipsis" color="neutral" variant="ghost" square :loading="loading || linking" :aria-label="$t('content.refresh')" />
-      </UDropdownMenu>
+      <div class="flex grow items-center gap-2">
+        <UInput
+          v-model="search"
+          icon="i-lucide-search"
+          variant="soft"
+          :placeholder="$t('content.searchPlaceholder')"
+          class="w-40 grow"
+        />
+        <UPopover v-if="mods.length" :content="{ align: 'end' }">
+          <UButton
+            icon="i-lucide-list-filter"
+            :color="filtersOn ? 'primary' : 'neutral'"
+            variant="soft"
+            square
+            :aria-label="$t('modrinth.filters')"
+            :title="$t('modrinth.filters')"
+          />
+          <template #content>
+            <div class="w-64 space-y-3 p-3">
+              <UFormField :label="$t('content.side.label')">
+                <USelect v-model="side" :items="sideItems" class="w-full" />
+              </UFormField>
+              <UFormField :label="$t('export.author')">
+                <USelectMenu v-model="author" value-key="value" :items="authorItems" class="w-full" />
+              </UFormField>
+              <UButton v-if="filtersOn" size="xs" color="neutral" variant="ghost" icon="i-lucide-x" :label="$t('modrinth.clearPicked')" @click="clearFilters" />
+            </div>
+          </template>
+        </UPopover>
+        <UButton icon="i-lucide-plus" color="neutral" variant="soft" :label="$t('modrinth.add')" @click="openBrowser" />
+        <UButton
+          v-if="updateCount"
+          icon="i-lucide-circle-arrow-up"
+          color="primary"
+          variant="soft"
+          :loading="updatingAll"
+          :label="$t('mods.updateAll', { n: updateCount })"
+          @click="updatesOpen = true"
+        />
+        <UButton
+          v-if="blockedCount"
+          icon="i-lucide-file-warning"
+          color="warning"
+          variant="soft"
+          :label="$t('blocked.resolve', { n: blockedCount })"
+          @click="openBlocked"
+        />
+        <UDropdownMenu :items="moreItems" :content="{ align: 'end' }">
+          <UButton icon="i-lucide-ellipsis" color="neutral" variant="ghost" square :loading="loading || linking" :aria-label="$t('content.refresh')" />
+        </UDropdownMenu>
+      </div>
     </div>
 
     <p v-if="error" class="text-sm text-error">{{ error }}</p>
@@ -77,15 +100,15 @@
 
     <div v-else-if="!ofKind.length" class="flex flex-col items-center justify-center gap-3 py-16 text-center">
       <UIcon :name="kindIcon(browserKind)" class="size-10 text-neutral-600" />
-      <p class="max-w-sm text-sm text-muted">{{ kind === 'mod' || kind === 'all' ? $t('instance.modsHint') : $t('content.empty') }}</p>
+      <p class="max-w-sm text-sm text-muted">{{ $t(kind === 'mod' || kind === 'all' ? 'instance.modsHint' : kind === 'schematic' ? 'content.schematicsHint' : 'content.empty') }}</p>
       <UButton icon="i-lucide-package-search" :label="$t('modrinth.add')" @click="openBrowser" />
     </div>
 
-    <div v-else-if="!filtered.length" class="py-12 text-center text-sm text-muted">{{ $t('content.empty') }}</div>
+    <div v-else-if="!filtered.length" class="py-12 text-center text-sm text-muted">{{ $t('modrinth.noResults') }}</div>
 
     <template v-else>
       <div class="overflow-hidden rounded-xl border border-default">
-        <div class="grid grid-cols-[auto_2.75rem_minmax(0,1fr)_8rem_7rem_4rem_auto] items-center gap-3 border-b border-default bg-muted px-3 py-2 text-[11px] font-medium tracking-wide text-neutral-500 uppercase">
+        <div class="grid grid-cols-[auto_2.75rem_minmax(0,1fr)_8rem_7rem_6rem_auto] items-center gap-3 border-b border-default bg-muted px-3 py-2 text-[11px] font-medium tracking-wide text-neutral-500 uppercase">
           <span />
           <button type="button" class="flex items-center justify-center gap-1 transition hover:text-neutral-200" :class="{ 'text-primary': sortCol === 'state' }" @click="toggleSort('state')">
             {{ $t('mods.col.enabled') }}
@@ -110,10 +133,26 @@
           <span />
         </div>
 
+        <template v-for="row in paged" :key="row.group !== undefined ? `group/${row.group}` : `${row.mod.kind}/${row.mod.filename}`">
+        <div v-if="row.group !== undefined" class="flex items-center gap-3 border-b border-default/50 bg-muted/60 px-3 py-1.5 last:border-0">
+          <USwitch
+            v-if="row.group"
+            :model-value="row.mods.some(m => m.enabled)"
+            :aria-label="$t('mods.groups.toggle', { name: row.group })"
+            :title="$t('mods.groups.toggle', { name: row.group })"
+            @update:model-value="toggleGroup(row.mods, $event)"
+          />
+          <button type="button" class="flex min-w-0 flex-1 items-center gap-2 py-1 text-left text-[13px] font-semibold text-highlighted" :aria-expanded="!closed.has(row.group)" @click="toggleClosed(row.group)">
+            <UIcon name="i-lucide-chevron-down" class="size-4 shrink-0 text-muted transition-transform" :class="{ '-rotate-90': closed.has(row.group) }" />
+            <span class="truncate">{{ row.group || $t('mods.groups.rest') }}</span>
+            <span class="font-normal tabular-nums text-dimmed">{{ row.mods.length }}</span>
+          </button>
+          <UButton v-if="row.group" icon="i-lucide-pencil" color="neutral" variant="ghost" size="xs" :aria-label="`${$t('mods.groups.edit')}: ${row.group}`" :title="$t('mods.groups.edit')" @click="editGroup(row.group)" />
+        </div>
         <div
-          v-for="m in paged"
-          :key="`${m.kind}/${m.filename}`"
-          class="grid grid-cols-[auto_2.75rem_minmax(0,1fr)_8rem_7rem_4rem_auto] items-center gap-3 border-b border-default/50 px-3 py-2 transition last:border-0 hover:bg-muted"
+          v-for="m in row.mod ? [row.mod] : []"
+          :key="m.filename"
+          class="grid grid-cols-[auto_2.75rem_minmax(0,1fr)_8rem_7rem_6rem_auto] items-center gap-3 border-b border-default/50 px-3 py-2 transition last:border-0 hover:bg-muted"
           :class="{ 'opacity-55': !m.enabled }"
         >
           <div class="flex justify-center">
@@ -144,12 +183,13 @@
             </div>
             <div class="mt-0.5 flex items-center gap-1.5">
               <span
-                class="inline-flex items-center rounded-md px-1.5 py-0.5 text-[10px] font-medium"
+                class="inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium"
                 :class="providerBadgeClass(m.provider)"
               >
                 {{ $t(`mods.provider.${m.provider}`) }}
               </span>
-              <span v-if="kind === 'all'" class="text-[10px] text-neutral-500">{{ $t(kindLabel(m.kind)) }}</span>
+              <span v-if="kind === 'all'" class="shrink-0 text-[11px] text-neutral-500">{{ $t(kindLabel(m.kind)) }}</span>
+              <span v-if="m.author" class="truncate text-[11px] text-neutral-500" :title="m.author">· {{ m.author }}</span>
             </div>
           </div>
 
@@ -178,14 +218,25 @@
               @click="toggleCloud(m)"
             />
             <UButton
-              v-if="m.project_id && updates[m.project_id]"
+              v-if="hasUpdate(m)"
               icon="i-lucide-circle-arrow-up"
               color="primary"
               variant="soft"
               size="xs"
               :loading="updatingId === m.filename"
-              :title="$t('mods.updateTo', { v: updates[m.project_id]?.version_number ?? '' })"
+              :title="$t('mods.updateTo', { v: updates[m.project_id!]?.version_number ?? '' })"
               @click="updateMod(m)"
+            />
+            <UButton
+              v-if="m.project_id && m.kind === 'mod'"
+              :icon="isLocked(m) ? 'i-lucide-lock' : 'i-lucide-lock-open'"
+              :color="isLocked(m) ? 'primary' : 'neutral'"
+              :variant="isLocked(m) ? 'soft' : 'ghost'"
+              size="xs"
+              :aria-pressed="isLocked(m)"
+              :aria-label="$t('mods.lock')"
+              :title="$t(isLocked(m) ? 'mods.unlock' : 'mods.lock')"
+              @click="toggleLock(m)"
             />
             <UButton
               v-if="m.project_id && m.kind === 'mod'"
@@ -208,11 +259,12 @@
             />
           </div>
         </div>
+        </template>
       </div>
 
       <div class="flex items-center justify-between gap-3 pt-1">
         <p class="text-xs tabular-nums text-muted">{{ $t('content.count', { n: filtered.length }) }}</p>
-        <UPagination v-if="filtered.length > perPage" v-model:page="page" :total="filtered.length" :items-per-page="perPage" />
+        <UPagination v-if="rows.length > perPage" v-model:page="page" :total="rows.length" :items-per-page="perPage" />
       </div>
     </template>
 
@@ -252,10 +304,16 @@
       </template>
     </UModal>
 
-    <UModal v-model:open="depsOpen" :title="$t('mods.depsTitle', { name: depsTarget?.name ?? depsTarget?.filename ?? '' })" :ui="{ content: 'max-w-md' }">
+    <UModal v-model:open="depsOpen" :title="$t(needed.length ? 'mods.neededTitle' : 'mods.depsTitle', { name: depsTarget?.name ?? depsTarget?.filename ?? '' })" :ui="{ content: 'max-w-md' }">
       <template #body>
-        <p class="mb-3 text-sm text-muted">{{ $t('mods.depsDesc') }}</p>
-        <div class="max-h-[50vh] space-y-1.5 overflow-y-auto">
+        <div v-if="needed.length" class="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm" :class="{ 'mb-4': deps.length }">
+          <p class="font-medium text-warning">{{ $t('mods.needed') }}</p>
+          <ul class="mt-1 max-h-40 list-inside list-disc overflow-y-auto text-toned">
+            <li v-for="name in needed" :key="name">{{ name }}</li>
+          </ul>
+        </div>
+        <p v-if="deps.length" class="mb-3 text-sm text-muted">{{ $t('mods.depsDesc') }}</p>
+        <div v-if="deps.length" class="max-h-[50vh] space-y-1.5 overflow-y-auto">
           <label
             v-for="d in deps"
             :key="d.filename"
@@ -274,7 +332,11 @@
         </div>
       </template>
       <template #footer>
-        <div class="flex w-full justify-end gap-2">
+        <div v-if="!deps.length" class="flex w-full justify-end gap-2">
+          <UButton variant="ghost" color="neutral" :label="$t('common.cancel')" @click="depsOpen = false" />
+          <UButton color="error" icon="i-lucide-trash-2" :label="$t('mods.removeAnyway')" @click="keepDeps" />
+        </div>
+        <div v-else class="flex w-full justify-end gap-2">
           <UButton variant="ghost" color="neutral" :label="$t('mods.depsKeep')" @click="keepDeps" />
           <UButton
             color="error"
@@ -285,6 +347,16 @@
         </div>
       </template>
     </UModal>
+
+    <UpdateModsModal v-model:open="updatesOpen" :mods="updatable" :versions-of="versionsOf" @update="updatePicked" />
+    <ModGroupModal
+      v-model:open="groupOpen"
+      :group="groupEdited"
+      :names="lists.groups.map(g => g.name)"
+      :mods="mods.map(m => ({ key: keyOf(m), name: m.name ?? m.filename }))"
+      @save="saveGroup"
+      @remove="saveLists({ groups: lists.groups.filter(g => g !== groupEdited) })"
+    />
   </div>
 </template>
 
@@ -292,10 +364,10 @@
 import { invoke } from '@tauri-apps/api/core'
 import type { UnlistenFn } from '@tauri-apps/api/event'
 import { openExternal as openUrl } from '~/utils/openExternal'
-import type { ModEntry, Instance } from '~/types/launcher'
+import type { ModEntry, ModGroup, ModLists, Instance } from '~/types/launcher'
 import type { ModUpdate, ModrinthVersion, ContentKind } from '~/types/modrinth'
 
-const KINDS = ['mod', 'resourcepack', 'shader', 'datapack'] as const
+const KINDS = ['mod', 'resourcepack', 'shader', 'datapack', 'schematic'] as const
 type Kind = typeof KINDS[number]
 type Entry = ModEntry & { kind: Kind }
 
@@ -323,6 +395,7 @@ const KIND_META: Record<Kind, { label: string; icon: string }> = {
   resourcepack: { label: 'instance.tabs.resourcepacks', icon: 'i-lucide-image' },
   shader: { label: 'instance.tabs.shaders', icon: 'i-lucide-sparkles' },
   datapack: { label: 'instance.tabs.datapacks', icon: 'i-lucide-package' },
+  schematic: { label: 'instance.tabs.schematics', icon: 'i-lucide-ruler' },
 }
 const kindIcon = (k: Kind) => KIND_META[k].icon
 const kindLabel = (k: Kind) => KIND_META[k].label
@@ -352,7 +425,62 @@ const filterGv = computed(() => (instance.value ? [instance.value.mc_version] : 
 const updates = ref<Record<string, ModUpdate>>({})
 const updatingId = ref<string | null>(null)
 const updatingAll = ref(false)
-const updateCount = computed(() => mods.value.filter(m => m.project_id && updates.value[m.project_id]).length)
+const updatesOpen = ref(false)
+const updatable = computed(() => mods.value.filter(hasUpdate).map(m => ({
+  project_id: m.project_id!, name: m.name ?? m.filename, version: m.version, icon: contentIconUrl(m), update: updates.value[m.project_id!]!,
+})))
+const updateCount = computed(() => updatable.value.length)
+
+const lists = ref<ModLists>({ locked: [], groups: [] })
+const keyOf = (m: Entry) => m.project_id ?? m.filename
+const isLocked = (m: Entry) => !!m.project_id && lists.value.locked.includes(m.project_id)
+
+async function loadLists() {
+  const id = props.instanceId
+  const loaded = await invoke<ModLists>('get_mod_lists', { instanceId: id })
+  if (id === props.instanceId) lists.value = loaded
+}
+
+async function saveLists(change: Partial<ModLists>) {
+  const before = lists.value
+  lists.value = { ...before, ...change }
+  try {
+    await invoke('save_mod_lists', { instanceId: props.instanceId, lists: lists.value })
+  } catch (e) {
+    lists.value = before
+    toast.add({ title: errorText(e), color: 'error' })
+  }
+}
+
+function toggleLock(mod: Entry) {
+  const others = lists.value.locked.filter(id => id !== mod.project_id)
+  void saveLists({ locked: isLocked(mod) ? others : [...others, mod.project_id!] })
+}
+
+const groupOpen = ref(false)
+const groupEdited = ref<ModGroup | null>(null)
+const closed = ref(new Set<string>())
+
+function editGroup(name: string | null) {
+  groupEdited.value = lists.value.groups.find(g => g.name === name) ?? null
+  groupOpen.value = true
+}
+
+function saveGroup(group: ModGroup) {
+  const edited = groupEdited.value
+  const groups = lists.value.groups.map(g => (g === edited ? group : { ...g, mods: g.mods.filter(key => !group.mods.includes(key)) }))
+  void saveLists({ groups: edited ? groups : [...groups, group] })
+}
+
+function toggleClosed(name: string) {
+  const next = new Set(closed.value)
+  if (!next.delete(name)) next.add(name)
+  closed.value = next
+}
+
+async function toggleGroup(group: Entry[], enabled: boolean) {
+  for (const mod of group) if (mod.enabled !== enabled) await toggle(mod, enabled)
+}
 
 async function listAll(): Promise<Entry[]> {
   const lists = await Promise.all(KINDS.map(async k =>
@@ -371,10 +499,8 @@ async function refreshUpdates() {
 }
 
 async function applyVersion(mod: Entry, versionId: string) {
-  let added
   if (mod.provider === 'curseforge' && mod.project_id) {
     const res = await curseforge.installWithDeps(props.instanceId, mod.project_id, versionId, filterGv.value?.[0], filterLoaders.value?.[0])
-    added = res.added
     for (const b of res.blocked) {
       toast.add({
         title: t('modrinth.blocked', { name: b.name }),
@@ -383,13 +509,9 @@ async function applyVersion(mod: Entry, versionId: string) {
       })
     }
   } else if (mod.provider === 'spectra' && mod.project_id) {
-    added = await spectra.installWithDeps(props.instanceId, mod.project_id, versionId, filterGv.value?.[0], filterLoaders.value?.[0])
+    await spectra.installWithDeps(props.instanceId, mod.project_id, versionId, filterGv.value?.[0], filterLoaders.value?.[0])
   } else {
-    added = await modrinth.installWithDeps(props.instanceId, versionId, filterGv.value?.[0], filterLoaders.value?.[0])
-  }
-  const fresh = added.find(a => a.project_id === mod.project_id)
-  if (fresh && fresh.filename !== mod.filename) {
-    await invoke('delete_mod', { instanceId: props.instanceId, filename: mod.filename })
+    await modrinth.installWithDeps(props.instanceId, versionId, filterGv.value?.[0], filterLoaders.value?.[0])
   }
 }
 
@@ -409,17 +531,17 @@ async function updateMod(mod: Entry) {
   }
 }
 
-async function updateAll() {
+async function updatePicked(picks: { project_id: string, version_id: string }[]) {
   updatingAll.value = true
-  const tid = activity.startTask(t('activity.updatingMods'))
   try {
-    await modrinth.updateAll(props.instanceId, filterLoaders.value, filterGv.value)
-    await curseforge.updateAll(props.instanceId, filterLoaders.value, filterGv.value)
+    const updated = await invoke<number>('update_mods', {
+      instanceId: props.instanceId, picks, loader: filterLoaders.value?.[0] ?? null, gameVersion: filterGv.value?.[0] ?? null,
+    })
+    if (updated < picks.length) toast.add({ title: t('mods.updateSome', { n: updated, total: picks.length }), color: 'warning' })
     await load()
   } catch (e) {
     toast.add({ title: errorText(e), color: 'error' })
   } finally {
-    activity.endTask(tid)
     updatingAll.value = false
   }
 }
@@ -434,14 +556,19 @@ const loadingVersions = ref(false)
 const installingVersionId = ref<string | null>(null)
 const installedVersionId = computed(() => versionsMod.value?.version_id ?? null)
 
+async function versionsOf(projectId: string) {
+  const sources = { curseforge, modrinth, spectra, local: modrinth }
+  const provider = mods.value.find(m => m.project_id === projectId)?.provider ?? 'modrinth'
+  return sources[provider].versions(projectId, filterLoaders.value, filterGv.value)
+}
+
 async function openVersions(mod: Entry) {
   if (!mod.project_id) return
   versionsMod.value = mod
   modVersions.value = []
   loadingVersions.value = true
   try {
-    const sources = { curseforge, modrinth, spectra, local: modrinth }
-    modVersions.value = await sources[mod.provider].versions(mod.project_id, filterLoaders.value, filterGv.value)
+    modVersions.value = await versionsOf(mod.project_id)
   } catch (e) {
     toast.add({ title: errorText(e), color: 'error' })
   } finally {
@@ -479,13 +606,37 @@ function openModPage(mod: Entry) {
 
 type SortCol = 'name' | 'version' | 'updated' | 'state' | 'update'
 const search = ref('')
+const ANY = 'any'
+const side = ref(ANY)
+const author = ref(ANY)
+const filtersOn = computed(() => side.value !== ANY || author.value !== ANY)
+const sideOf = (m: Entry) => m.env ?? 'unknown'
+
+/** The choices that are there, each with how many items it leaves. */
+function choices(values: string[], label: (value: string) => string, any: string) {
+  const counts = new Map<string, number>()
+  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1)
+  return [
+    { label: any, value: ANY },
+    ...[...counts].map(([value, n]) => ({ label: `${label(value)} (${n})`, value })).sort((a, b) => a.label.localeCompare(b.label)),
+  ]
+}
+const sideItems = computed(() => choices(ofKind.value.map(sideOf), value => t(`content.side.${value}`), t('content.side.any')))
+const authorItems = computed(() => choices(ofKind.value.flatMap(m => m.author ?? []), value => value, t('content.anyAuthor')))
+
+function clearFilters() {
+  side.value = ANY
+  author.value = ANY
+}
 const perPage = ref(25)
 const page = ref(1)
 
 const sortCol = ref<SortCol | null>('update')
 const sortDir = ref<'asc' | 'desc'>('asc')
 
-const hasUpdate = (m: Entry) => !!(m.project_id && updates.value[m.project_id])
+function hasUpdate(m: Entry) {
+  return !!(m.project_id && updates.value[m.project_id]) && !isLocked(m)
+}
 
 function toggleSort(col: SortCol) {
   if (sortCol.value !== col) {
@@ -505,6 +656,17 @@ const moreItems = computed(() => [
   [
     ...(hasMods.value ? [{ label: t('modlist.export'), icon: 'i-lucide-file-text', onSelect: () => modList.open(props.instanceId) }] : []),
     ...(hasLocal.value ? [{ label: t('mods.link'), icon: 'i-lucide-link', onSelect: () => linkLocal() }] : []),
+    ...(mods.value.length ? [{ label: t('mods.groups.new'), icon: 'i-lucide-folder-plus', onSelect: () => editGroup(null) }] : []),
+    {
+      label: t('mods.channel.label'),
+      icon: 'i-lucide-circle-arrow-up',
+      children: ([undefined, 'beta', 'release'] as const).map(channel => ({
+        label: t(`mods.channel.${channel ?? 'all'}`),
+        type: 'checkbox' as const,
+        checked: lists.value.channel === channel,
+        onSelect: async () => { await saveLists({ channel }); void refreshUpdates() },
+      })),
+    },
     { label: t('content.refresh'), icon: 'i-lucide-refresh-cw', onSelect: () => load() },
   ],
   [
@@ -536,6 +698,8 @@ const filtered = computed(() => {
   const q = search.value.trim().toLowerCase()
   let list = ofKind.value
   if (q) list = list.filter(m => nameOf(m).includes(q) || m.filename.toLowerCase().includes(q))
+  if (side.value !== ANY) list = list.filter(m => sideOf(m) === side.value)
+  if (author.value !== ANY) list = list.filter(m => m.author === author.value)
 
   const col = sortCol.value
   if (!col) return list
@@ -543,14 +707,26 @@ const filtered = computed(() => {
   return [...list].sort((a, b) => compare(a, b, col) * dir || nameOf(a).localeCompare(nameOf(b)))
 })
 
-const paged = computed(() => {
-  const start = (page.value - 1) * perPage.value
-  return filtered.value.slice(start, start + perPage.value)
+type Row = { group?: undefined, mod: Entry } | { group: string, mods: Entry[], mod?: undefined }
+
+const rows = computed<Row[]>(() => {
+  const groupOf = new Map(lists.value.groups.flatMap(g => g.mods.map(key => [key, g.name] as const)))
+  if (!filtered.value.some(m => groupOf.has(keyOf(m)))) return filtered.value.map(mod => ({ mod }))
+  return [...lists.value.groups.map(g => g.name), ''].flatMap((group) => {
+    const inside = filtered.value.filter(m => (groupOf.get(keyOf(m)) ?? '') === group)
+    if (!inside.length) return []
+    return [{ group, mods: inside }, ...(closed.value.has(group) ? [] : inside.map(mod => ({ mod })))]
+  })
 })
 
-watch([search, sortCol, sortDir, perPage, kind], () => { page.value = 1 })
-watch(filtered, () => {
-  const max = Math.max(1, Math.ceil(filtered.value.length / perPage.value))
+const paged = computed(() => {
+  const start = (page.value - 1) * perPage.value
+  return rows.value.slice(start, start + perPage.value)
+})
+
+watch([search, side, author, sortCol, sortDir, perPage, kind], () => { page.value = 1 })
+watch(rows, () => {
+  const max = Math.max(1, Math.ceil(rows.value.length / perPage.value))
   if (page.value > max) page.value = max
 })
 
@@ -558,7 +734,7 @@ async function load() {
   loading.value = true
   error.value = null
   try {
-    mods.value = await listAll()
+    ;[mods.value] = await Promise.all([listAll(), loadLists()])
   } catch (e) {
     error.value = errorText(e)
   } finally {
@@ -588,6 +764,7 @@ function openBlocked() {
 }
 
 async function linkAndCheck() {
+  const id = props.instanceId
   try {
     const matched = await modrinth.matchLocal(props.instanceId)
     if (matched > 0) {
@@ -595,6 +772,10 @@ async function linkAndCheck() {
     }
   } catch {  }
   refreshUpdates()
+  // Authors and sides come from the catalogs, once for each project.
+  if (await invoke<boolean>('look_up_projects', { instanceId: id }).catch(() => false) && id === props.instanceId) {
+    mods.value = await listAll()
+  }
 }
 
 const hasLocal = computed(() => mods.value.some(m => m.kind === 'mod' && !m.project_id))
@@ -644,6 +825,8 @@ interface RemovableDep { project_id: string; name: string; filename: string; ico
 const depsOpen = ref(false)
 const depsTarget = ref<Entry | null>(null)
 const deps = ref<RemovableDep[]>([])
+/** Mods that stop working without the one being removed. */
+const needed = ref<string[]>([])
 const depsChecked = ref<Set<string>>(new Set())
 const allDepsChecked = computed(() => deps.value.length > 0 && depsChecked.value.size === deps.value.length)
 
@@ -678,11 +861,12 @@ async function remove(mod: Entry) {
     return
   }
   try {
-    const found = await invoke<RemovableDep[]>('get_removable_dependencies', {
-      instanceId: props.instanceId,
-      filename: mod.filename,
-    })
-    if (!found.length) {
+    const [found, need] = await Promise.all([
+      invoke<RemovableDep[]>('get_removable_dependencies', { instanceId: props.instanceId, filename: mod.filename }),
+      mod.enabled ? invoke<{ name: string }[]>('mods_that_need', { instanceId: props.instanceId, filenames: [mod.filename] }) : [],
+    ])
+    needed.value = need.map(n => n.name)
+    if (!found.length && !need.length) {
       await deleteMods(mod, [])
       return
     }

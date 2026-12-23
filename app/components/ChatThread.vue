@@ -61,6 +61,7 @@
               </button>
               <p v-if="row.message.body === null" class="text-sm text-dimmed">{{ $t('chat.deleted') }}</p>
               <ChatInstanceCard v-else-if="row.message.share" :share="row.message.share" :mine="row.message.author.id === chats.me.value" :class="{ 'opacity-60': row.message.state === 'sending' }" />
+              <ChatWorldCard v-else-if="isWorldInvite(row.message.body)" :link="row.message.body" :mine="row.message.author.id === chats.me.value" :class="{ 'opacity-60': row.message.state === 'sending' }" />
               <p v-else-if="isEmojiOnly(row.message.body)" class="text-3xl leading-tight" :class="{ 'opacity-60': row.message.state === 'sending' }">{{ row.message.body }}</p>
               <p v-else class="text-sm wrap-anywhere whitespace-pre-wrap text-default" :class="{ 'opacity-60': row.message.state === 'sending' }"><template v-for="(part, i) in linkParts(row.message.body)" :key="i"><a v-if="part.href" :href="part.href" class="text-primary underline">{{ part.text }}</a><template v-else>{{ part.text }}</template></template></p>
               <div v-if="row.message.reactions.length" class="mt-1 flex flex-wrap gap-1">
@@ -123,7 +124,7 @@
     <form v-else class="shrink-0 border-t border-default p-3" @submit.prevent="submit">
       <p v-if="answering" class="flex items-center gap-2 pb-2 pl-1 text-[13px] text-muted">
         <UIcon name="i-lucide-corner-up-left" class="size-3.5 shrink-0" />
-        <span class="min-w-0 flex-1 truncate"><span class="font-medium text-toned">{{ label(answering) }}</span> {{ answering.body }}</span>
+        <span class="min-w-0 flex-1 truncate"><span class="font-medium text-toned">{{ label(answering) }}</span> {{ replyText(answering) }}</span>
         <UButton icon="i-lucide-x" color="neutral" variant="ghost" size="xs" square :aria-label="$t('chat.cancelReply')" :title="$t('chat.cancelReply')" @click="() => { answering = null }" />
       </p>
       <div class="flex items-end gap-1">
@@ -247,7 +248,7 @@ watch(() => thread.value.items.find(m => m.id === answering.value?.id)?.body, (b
   if (answering.value && body === null) answering.value = null
 })
 
-const replyText = (r: NonNullable<ChatMessage['reply']>) => r.body ?? t('chat.replyGone')
+const replyText = (r: { body: string | null }) => isWorldInvite(r.body) ? t('friendWorld.message') : r.body ?? t('chat.replyGone')
 const names = (ids: string[]) => ids.map(id =>
   id === chats.me.value ? t('chat.you') : personLabel(chat.value?.members.find(m => m.id === id) ?? null)).join(', ')
 

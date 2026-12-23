@@ -5,6 +5,7 @@
         <p class="text-xs text-muted">{{ $t('content.count', { n: files.length }) }}</p>
         <UButton icon="i-lucide-refresh-cw" color="neutral" variant="ghost" size="xs" :loading="loading" square :title="$t('content.refresh')" @click="load" />
       </div>
+      <UButton block icon="i-lucide-package-open" color="neutral" variant="soft" size="sm" :label="$t('logs.diagnostics')" :title="$t('logs.diagnosticsHint')" @click="saveDiagnostics(instanceId, instanceName)" />
       <div v-if="!files.length && !loading" class="py-8 text-center text-sm text-muted">{{ $t('logs.none') }}</div>
       <div v-else class="space-y-1">
         <button
@@ -58,6 +59,9 @@ const props = defineProps<{ instanceId: string; initialRel?: string | null }>()
 const toast = useToast()
 const { t } = useI18n()
 const uploading = ref(false)
+const instances = useInstancesStore()
+const instanceName = computed(() => instances.instances.find(i => i.id === props.instanceId)?.name ?? '')
+const saveDiagnostics = useDiagnostics()
 
 const files = ref<LogFile[]>([])
 const loading = ref(false)

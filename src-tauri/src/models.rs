@@ -16,6 +16,24 @@ pub struct EnvVar {
     pub value: String,
 }
 
+/// How the game is kept away from the rest of the computer.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Sandbox {
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default = "default_true")]
+    pub network: bool,
+    /// Folders outside the instance that the game may read and change.
+    #[serde(default)]
+    pub folders: Vec<String>,
+}
+
+impl Default for Sandbox {
+    fn default() -> Self {
+        Self { enabled: false, network: true, folders: Vec::new() }
+    }
+}
+
 impl Default for Loader {
     fn default() -> Self {
         Loader::Vanilla
@@ -58,6 +76,12 @@ pub struct Instance {
     pub loader: Loader,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cosmetics_enabled: Option<bool>,
+    /// The account that plays here; without one, the active account does.
+    #[serde(default)]
+    pub account_uuid: Option<String>,
+    /// Replaces the launcher's sandbox settings for this instance.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sandbox: Option<Sandbox>,
     #[serde(default)]
     pub memory_mb: Option<u32>,
     #[serde(default)]
@@ -111,6 +135,9 @@ pub struct Instance {
     pub modpack_version_id: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modpack_provider: Option<String>,
+    /// The server on Spectra this instance was made to join.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
@@ -170,6 +197,8 @@ pub struct PublicAccountsFile {
 pub struct Settings {
     #[serde(default = "default_true")]
     pub cosmetics_enabled: bool,
+    #[serde(default)]
+    pub sandbox: Sandbox,
     #[serde(default = "default_memory")]
     pub default_memory_mb: u32,
     #[serde(default)]
@@ -200,6 +229,12 @@ pub struct Settings {
     pub snapshot_before_updates: bool,
     #[serde(default = "default_snapshot_keep")]
     pub snapshot_keep: u32,
+    /// Play in friends' worlds only through a relay, so they do not learn the player's IP address.
+    #[serde(default)]
+    pub hide_address: bool,
+    /// Keep one copy of a mod that many instances have.
+    #[serde(default = "default_true")]
+    pub share_mod_files: bool,
 
     #[serde(default = "default_true")]
     pub track_playtime: bool,
@@ -276,6 +311,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             cosmetics_enabled: true,
+            sandbox: Sandbox::default(),
             default_memory_mb: default_memory(),
             last_instance_id: None,
             theme: default_theme(),
@@ -290,6 +326,8 @@ impl Default for Settings {
             default_post_exit: None,
             snapshot_before_updates: true,
             snapshot_keep: default_snapshot_keep(),
+            share_mod_files: true,
+            hide_address: false,
             track_playtime: true,
             discord_rpc: true,
             crash_reports: true,

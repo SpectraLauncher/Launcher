@@ -48,9 +48,22 @@ pub async fn create_instance(
     icon_source_path: Option<String>,
 ) -> AppResult<Instance> {
     crate::blocking(move || {
-        make_instance(name, mc_version, loader, memory_mb, icon_source_path)
+        let instance = make_instance(name, mc_version, loader, memory_mb, icon_source_path)?;
+        use_template(&instance.id, true)?;
+        Ok(instance)
     })
     .await
+}
+
+/// Fills a new instance from the player's template. A modpack brings its own mods.
+pub fn use_template(id: &str, with_mods: bool) -> AppResult<()> {
+    let game = paths::instance_game_dir(id);
+    for entry in std::fs::read_dir(paths::template_dir()).into_iter().flatten().flatten() {
+        let (from, to) = (entry.path(), game.join(entry.file_name()));
+        if !with_mods && entry.file_name() == "mods" { continue; }
+        if from.is_dir() { copy_dir_all(&from, &to)?; } else { std::fs::copy(from, to)?; }
+    }
+    Ok(())
 }
 
 pub fn make_instance(
@@ -571,6 +584,9 @@ fn clone_instance(id: &str) -> AppResult<Instance> {
         let copied_marker = paths::instance_dir(&new_id).join("cosmetics-mod.json");
         std::fs::copy(&cosmetic_marker, &copied_marker)?;
         super::cosmetics_managed::update(&dst_game, &copied_marker, None)?;
+    }
+    for file in [paths::instance_content_index, super::mod_lists::file] {
+        if file(id).is_file() { std::fs::copy(file(id), file(&new_id))?; }
     }
     let options = src_game.join("options.txt");
     if options.is_file() {

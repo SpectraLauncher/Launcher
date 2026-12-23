@@ -22,6 +22,23 @@
         </div>
 
         <div class="min-h-0 flex-1 px-5 py-4">
+          <div aria-live="polite" class="mb-4 max-h-[30vh] space-y-3 overflow-y-auto text-sm">
+            <p v-if="!causes" class="text-muted">{{ $t('crash.checking') }}</p>
+            <p v-else-if="!causes.length" class="text-muted">{{ $t('crash.unknownCause') }}</p>
+            <div v-for="cause in causes ?? []" :key="cause.kind">
+              <p class="font-semibold text-highlighted">{{ $t(`crash.cause.${cause.kind}.title`) }}</p>
+              <p class="mt-0.5 text-muted">{{ $t(`crash.cause.${cause.kind}.text`) }}</p>
+              <ul v-if="cause.details.length || cause.mods.length" class="mt-1 list-inside list-disc text-toned">
+                <li v-for="line in cause.details" :key="line">{{ line }}</li>
+                <li v-for="mod in cause.mods" :key="mod.name">{{ cause.kind === 'damaged' && !mod.project_id ? $t('crash.ownMod', { name: mod.name }) : mod.name }}</li>
+              </ul>
+              <UButton
+                v-if="cause.kind === 'damaged' && cause.mods.some(m => m.project_id)"
+                class="mt-2" size="sm" icon="i-lucide-download" :loading="repairing" :label="$t('crash.downloadAgain')" @click="downloadAgain(cause)"
+              />
+            </div>
+          </div>
+
           <div v-if="crash?.crash_report_rel" class="mb-2 flex items-center gap-2">
             <UIcon name="i-lucide-file-text" class="size-3.5 shrink-0 text-red-400" />
             <span class="truncate font-mono text-[11px] text-neutral-500">{{ crash.crash_report_rel }}</span>
@@ -63,7 +80,8 @@
               />
             </div>
             <pre
-              class="max-h-[42vh] overflow-auto px-3 py-2.5 font-mono text-[11px] leading-relaxed"
+              ref="reportBox"
+              class="max-h-[32vh] overflow-auto px-3 py-2.5 font-mono text-[11px] leading-relaxed"
             ><span
   v-for="(line, i) in coloredLines"
   :key="i"
@@ -86,6 +104,18 @@
               @click="share"
             />
             <UButton
+              v-if="crash?.crash_report_rel?.startsWith('crash-reports/') && offerReport"
+              :icon="sent ? 'i-lucide-check' : 'i-lucide-send'"
+              color="neutral"
+              variant="soft"
+              size="sm"
+              :loading="sending"
+              :disabled="!!sent"
+              :label="sent ? $t('crash.sent', { id: sent }) : $t('crash.send')"
+              :title="$t('crash.sendHint')"
+              @click="send"
+            />
+            <UButton
               v-if="crash?.crash_report_rel"
               icon="i-lucide-scroll-text"
               color="neutral"
@@ -93,6 +123,16 @@
               size="sm"
               :label="$t('crash.openLogs')"
               @click="openLogs"
+            />
+            <UButton
+              v-if="instanceId"
+              icon="i-lucide-package-open"
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              :label="$t('logs.diagnostics')"
+              :title="$t('logs.diagnosticsHint')"
+              @click="saveDiagnostics(instanceId, instanceName)"
             />
           </div>
           <UButton
@@ -110,6 +150,7 @@
 
 <script setup lang="ts">
 import { invoke } from '@tauri-apps/api/core'
+import type { Settings } from '~/types/launcher'
 import { openExternal as openUrl } from '~/utils/openExternal'
 
 const ac = useActivityCenter()
@@ -138,6 +179,7 @@ const subtitle = computed(() => {
 const reportContent = ref('')
 const contentLoading = ref(false)
 const loadError = ref(false)
+const reportBox = ref<HTMLElement | null>(null)
 
 async function loadReport(rel: string | null) {
   reportContent.value = ''
@@ -150,6 +192,11 @@ async function loadReport(rel: string | null) {
     loadError.value = true
   } finally {
     contentLoading.value = false
+  }
+  // What the game printed says at the end why it fell; a crash report says it at the start.
+  if (rel.startsWith('logs/')) {
+    await nextTick()
+    reportBox.value?.scrollTo({ top: reportBox.value.scrollHeight })
   }
 }
 
@@ -197,6 +244,60 @@ async function share() {
     toast.add({ title: errorText(e), color: 'error' })
   } finally {
     uploading.value = false
+  }
+}
+
+interface Cause {
+  kind: string
+  details: string[]
+  mods: { name: string, filename: string | null, project_id: string | null, version_id: string | null }[]
+}
+const causes = ref<Cause[] | null>(null)
+const repairing = ref(false)
+const saveDiagnostics = useDiagnostics()
+
+watch([open, crash], async ([isOpen, report]) => {
+  causes.value = null
+  if (!isOpen || !report) return
+  const found = await invoke<Cause[]>('explain_crash', { id: report.instance_id, rel: report.crash_report_rel }).catch(() => [])
+  if (crash.value === report) causes.value = found
+}, { immediate: true })
+
+async function downloadAgain(cause: Cause) {
+  repairing.value = true
+  try {
+    const picks = cause.mods.filter(m => m.project_id && m.version_id).map(m => ({ project_id: m.project_id, version_id: m.version_id }))
+    await invoke('update_mods', { instanceId: instanceId.value, picks, loader: null, gameVersion: null })
+    causes.value = causes.value?.filter(c => c !== cause) ?? null
+    toast.add({ title: t('crash.downloadedAgain'), color: 'success' })
+  } catch (e) {
+    toast.add({ title: errorText(e), color: 'error' })
+  } finally {
+    repairing.value = false
+  }
+}
+
+const offerReport = ref(false)
+const sending = ref(false)
+/** The number of the report, once Spectra has it. */
+const sent = ref('')
+
+watch(crash, () => { sent.value = '' })
+watch(open, async (isOpen) => {
+  if (isOpen) offerReport.value = (await invoke<Settings>('get_settings').catch(() => null))?.crash_reports ?? false
+}, { immediate: true })
+
+async function send() {
+  const report = crash.value
+  if (!report?.crash_report_rel || !instanceId.value) return
+  sending.value = true
+  try {
+    const id = await invoke<string>('send_crash_report', { id: instanceId.value, rel: report.crash_report_rel, code: report.code })
+    if (crash.value === report) sent.value = id
+  } catch (e) {
+    toast.add({ title: errorText(e), color: 'error' })
+  } finally {
+    sending.value = false
   }
 }
 

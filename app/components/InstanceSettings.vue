@@ -50,6 +50,10 @@
           <IconEditorModal v-model:open="iconEditorOpen" :instance-id="props.instanceId" @saved="onIconChanged" />
         </div>
 
+        <UFormField v-if="accounts.accounts.length > 1 || form.account_uuid" :label="$t('instSettings.account')" :description="$t('instSettings.accountDesc')">
+          <USelect v-model="account" :items="accountItems" class="w-72" />
+        </UFormField>
+
         <div>
           <p class="mb-1.5 text-sm font-medium">{{ $t('changeLoader.menu') }}</p>
           <div class="flex items-center gap-2">
@@ -188,6 +192,18 @@
         </div>
       </template>
 
+      <template v-else-if="section === 'sandbox'">
+        <USwitch v-model="customSandbox" :disabled="!globalSettings" :description="$t('sandbox.customDesc')">
+          <template #label>
+            <span class="inline-flex items-center gap-2">{{ $t('sandbox.custom') }}<UBadge color="neutral" variant="subtle" size="sm" :label="$t('skins.cosmetics.beta')" /></span>
+          </template>
+        </USwitch>
+        <template v-if="form.sandbox">
+          <USwitch v-model="form.sandbox.enabled" :label="$t('sandbox.title')" :description="$t('sandbox.desc')" />
+          <SandboxOptions v-if="form.sandbox.enabled" v-model="form.sandbox" />
+        </template>
+      </template>
+
       <template v-else-if="section === 'sync'">
         <p class="text-xs text-muted">{{ $t('sync.instanceDesc') }}</p>
 
@@ -316,12 +332,13 @@ onMounted(() => {
 const requiredJava = computed(() => (form.value ? requiredJavaMajor(form.value.mc_version) : 21))
 const matchedJava = computed(() => matchJava(java.installations.value, requiredJava.value))
 
-type Section = 'general' | 'install' | 'window' | 'java' | 'hooks' | 'sync'
+type Section = 'general' | 'install' | 'window' | 'java' | 'sandbox' | 'hooks' | 'sync'
 const sections: { key: Section; label: string; icon: string }[] = [
   { key: 'general', label: 'instSettings.tabs.general', icon: 'i-lucide-info' },
   { key: 'install', label: 'instSettings.tabs.install', icon: 'i-lucide-wrench' },
   { key: 'window', label: 'instSettings.tabs.window', icon: 'i-lucide-monitor' },
   { key: 'java', label: 'instSettings.tabs.java', icon: 'i-lucide-coffee' },
+  { key: 'sandbox', label: 'sandbox.tab', icon: 'i-lucide-shield' },
   { key: 'hooks', label: 'instSettings.tabs.hooks', icon: 'i-lucide-code' },
   { key: 'sync', label: 'instSettings.tabs.sync', icon: 'i-lucide-refresh-cw' },
 ]
@@ -360,6 +377,16 @@ const busy = ref(false)
 const repairing = ref(false)
 
 const form = ref<Instance | null>(null)
+const accounts = useAccountStore()
+const accountItems = computed(() => [
+  { label: t('instSettings.accountActive'), value: 'active' },
+  ...accounts.accounts.map(a => ({ label: a.username, value: a.uuid })),
+])
+const account = computed({
+  // A removed account means the active one plays.
+  get: () => accounts.accounts.find(a => a.uuid === form.value?.account_uuid)?.uuid ?? 'active',
+  set: (v: string) => { if (form.value) form.value.account_uuid = v === 'active' ? null : v },
+})
 
 watch(
   () => props.instanceId,
@@ -373,6 +400,14 @@ watch(
 const loaderVersion = computed(() =>
   form.value && 'version' in form.value.loader ? form.value.loader.version : '',
 )
+
+// Starts as a copy of the launcher's settings, so turning this on changes nothing by itself.
+const customSandbox = computed({
+  get: () => !!form.value?.sandbox,
+  set: (custom: boolean) => {
+    if (form.value) form.value.sandbox = custom ? JSON.parse(JSON.stringify(globalSettings.value!.sandbox)) : null
+  },
+})
 
 const memoryMb = computed({
   get: () => form.value?.memory_mb ?? 4096,

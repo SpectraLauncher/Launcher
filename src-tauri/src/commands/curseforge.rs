@@ -1,11 +1,14 @@
 use std::collections::HashMap;
 use std::io::{Cursor, Read, Write};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use tauri::ipc::{Channel, JavaScriptChannelId};
-use super::content_progress::{ContentProgress, PackProgress};
-use tauri::{AppHandle, Emitter};
+use super::content_progress::{self, ContentProgress, Fetch, PackProgress};
+use super::jobs;
+use super::project_details::Details;
+use super::modrinth::Pick;
+use tauri::{AppHandle, Emitter, Manager};
 
 use crate::commands::instances;
 use crate::commands::modrinth::{read_content_index, write_content_index, InstalledItem};
@@ -72,6 +75,7 @@ fn class_id(kind: &str) -> i64 {
         "resourcepack" => 12,
         "shader" => 6552,
         "datapack" => 6945,
+        "world" => 17,
         _ => 6,
     }
 }
@@ -133,6 +137,8 @@ struct CfFileIndex {
     filename: String,
     #[serde(default)]
     mod_loader: Option<i64>,
+    #[serde(default = "default_release_type")]
+    release_type: i64,
 }
 
 #[derive(Deserialize)]
@@ -158,6 +164,8 @@ struct CfMod {
     latest_files_indexes: Vec<CfFileIndex>,
     #[serde(default)]
     screenshots: Vec<CfScreenshot>,
+    #[serde(default)]
+    class_id: Option<i64>,
 }
 
 #[derive(Deserialize)]
@@ -371,14 +379,17 @@ fn split_game_versions(raw: &[String]) -> (Vec<String>, Vec<String>) {
     (mc, loaders)
 }
 
-fn file_to_version(f: CfFile) -> Version {
-    let (game_versions, loaders) = split_game_versions(&f.game_versions);
-    let version_type = match f.release_type {
+fn version_type(release_type: i64) -> &'static str {
+    match release_type {
         2 => "beta",
         3 => "alpha",
         _ => "release",
     }
-    .to_string();
+}
+
+fn file_to_version(f: CfFile) -> Version {
+    let (game_versions, loaders) = split_game_versions(&f.game_versions);
+    let version_type = version_type(f.release_type).to_string();
     let sha1 = f
         .hashes
         .iter()
@@ -602,7 +613,11 @@ pub struct BlockedMod {
     file_id: String,
     url: String,
     fingerprint: u64,
+    #[serde(default = "a_mod")]
+    kind: String,
 }
+
+fn a_mod() -> String { "mod".into() }
 
 #[derive(Serialize)]
 pub struct CfInstallResult {
@@ -620,8 +635,10 @@ pub async fn curseforge_install_with_deps(
     loader: Option<String>,
     progress: Option<JavaScriptChannelId>,
 ) -> AppResult<CfInstallResult> {
+    let app = webview.app_handle().clone();
     let progress = progress.map(|id| id.channel_on(webview));
-    install_with_progress(&instance_id, &project_id, &file_id, &game_version, &loader, &Default::default(), progress.as_ref()).await
+    jobs::run(&app, "content", "", Some(&instance_id),
+        install_with_progress(&instance_id, &project_id, &file_id, &game_version, &loader, &Default::default(), progress.as_ref())).await
 }
 
 /// `pinned`: see `modrinth::install_with_deps`.
@@ -713,15 +730,20 @@ fn install_rec<'a>(
             return Ok(());
         }
         let (kind, folder) = kind_and_folder(&m);
+        jobs::call_it(&m.name);
 
         let dir = paths::instance_game_dir(instance_id).join(folder);
         std::fs::create_dir_all(&dir).map_err(|e| format!("create {folder}: {e}"))?;
 
         match &file.download_url {
             Some(url) if !url.is_empty() => {
-                let bytes = download_with_progress(url, progress, &file.file_name, Some(file.file_length)).await?;
-                std::fs::write(dir.join(safe_name(&file.file_name)), &bytes)
-                    .map_err(|e| format!("write file: {e}"))?;
+                let bytes = content_progress::download(http(), of_file(url, &file), progress).await?;
+                if kind == "world" {
+                    let (id, name) = (instance_id.to_owned(), m.name.clone());
+                    crate::blocking(move || super::maps::unpack(&id, bytes, &name)).await?;
+                } else {
+                    jobs::write(&crate::commands::modrinth::content_file(instance_id, index, kind, project_id, &file.file_name), &bytes)?;
+                }
             }
             _ => {
                 blocked.push(BlockedMod {
@@ -731,6 +753,7 @@ fn install_rec<'a>(
                     file_id: file_id.to_string(),
                     url: blocked_url(Some(&m), m.id, file.id),
                     fingerprint: file.file_fingerprint,
+                    kind: kind.to_string(),
                 });
                 visited.insert(project_id.to_string());
                 return Ok(());
@@ -762,8 +785,11 @@ fn install_rec<'a>(
             author: None,
             env: None,
         };
-        crate::commands::modrinth::remove_replaced(instance_id, index, &item.project_id, &item.filename);
-        index.items.push(item.clone());
+        // A map is a world of the player's from now on, not a file to keep up to date.
+        if kind != "world" {
+            crate::commands::modrinth::remove_replaced(instance_id, index, &item.project_id, &item.filename)?;
+            index.items.push(item.clone());
+        }
         added.push(item);
 
         for dep in file.dependencies.iter().filter(|d| d.relation_type == 3) {
@@ -812,6 +838,7 @@ pub async fn installed_file_url(instance_id: &str, item: &InstalledItem) -> AppR
             file_id: item.version_id.clone(),
             url: blocked_url(None, file.mod_id, file.id),
             fingerprint: file.file_fingerprint,
+            kind: item.kind.clone(),
         });
         save_blocked_mods(instance_id, &blocked);
     }
@@ -847,10 +874,26 @@ async fn resolve_latest_file(
     Ok(parsed.data.into_iter().next().map(|f| f.id.to_string()))
 }
 
+/// Who made these projects and where the installed files run.
+pub(super) async fn details(items: &[InstalledItem]) -> AppResult<HashMap<String, Details>> {
+    let ids = |of: fn(&InstalledItem) -> &String| items.iter().filter_map(|item| of(item).parse().ok()).collect::<Vec<i64>>();
+    let (projects, versions) = (ids(|item| &item.project_id), ids(|item| &item.version_id));
+    let (mods, files) = tokio::try_join!(bulk_mods(&projects), bulk_files(&versions))?;
+    Ok(items.iter().map(|item| {
+        let id = |id: &String| id.parse::<i64>().unwrap_or_default();
+        let on = |side: &str| files.get(&id(&item.version_id)).is_some_and(|file| file.game_versions.iter().any(|tag| tag == side));
+        (item.project_id.clone(), Details {
+            author: mods.get(&id(&item.project_id)).and_then(|m| m.authors.first()).map(|author| author.name.clone()),
+            env: Details::sides(on("Client"), on("Server")),
+        })
+    }).collect())
+}
+
 pub async fn bulk_latest_files(
     project_ids: &[String],
     loaders: &Option<Vec<String>>,
     game_versions: &Option<Vec<String>>,
+    channels: Option<&[&str]>,
 ) -> HashMap<String, (String, String)> {
     let ids: Vec<i64> = project_ids.iter().filter_map(|s| s.parse().ok()).collect();
     let mods = bulk_mods(&ids).await.unwrap_or_default();
@@ -865,6 +908,7 @@ pub async fn bulk_latest_files(
             .filter(|i| {
                 want_gv.as_ref().map(|gv| &i.game_version == gv).unwrap_or(true)
                     && want_loader.map(|l| i.mod_loader == Some(l)).unwrap_or(true)
+                    && channels.is_none_or(|channels| channels.contains(&version_type(i.release_type)))
             })
             .max_by_key(|i| i.file_id);
         if let Some(b) = best {
@@ -874,101 +918,61 @@ pub async fn bulk_latest_files(
     out
 }
 
-#[tauri::command]
-pub async fn curseforge_update_all(
-    instance_id: String,
-    loaders: Option<Vec<String>>,
-    game_versions: Option<Vec<String>>,
-) -> AppResult<usize> {
-    let mut index = read_content_index(&instance_id);
-    let cf: Vec<(usize, String, String)> = index
-        .items
-        .iter()
-        .enumerate()
-        .filter(|(_, i)| i.kind == "mod" && i.provider == "curseforge")
-        .map(|(pos, i)| (pos, i.project_id.clone(), i.version_id.clone()))
-        .collect();
-    if cf.is_empty() {
-        return Ok(0);
-    }
-
-    let pids: Vec<String> = cf.iter().map(|(_, p, _)| p.clone()).collect();
-    let latest = bulk_latest_files(&pids, &loaders, &game_versions).await;
-
-    let mut need: Vec<(usize, i64)> = Vec::new();
-    for (pos, pid, vid) in &cf {
-        if let Some((new_id, _)) = latest.get(pid) {
-            if new_id != vid {
-                if let Ok(fid) = new_id.parse::<i64>() {
-                    need.push((*pos, fid));
-                }
-            }
-        }
-    }
-    if need.is_empty() {
-        return Ok(0);
-    }
-
-    let file_ids: Vec<i64> = need.iter().map(|(_, f)| *f).collect();
-    let files = bulk_files(&file_ids).await.unwrap_or_default();
-
-    let mods_dir = paths::instance_game_dir(&instance_id).join("mods");
-    std::fs::create_dir_all(&mods_dir).map_err(|e| e.to_string())?;
+pub(super) async fn update_mods(instance_id: &str, picks: Vec<Pick>) -> AppResult<usize> {
+    if picks.is_empty() { return Ok(0); }
+    let mut index = read_content_index(instance_id);
+    let ids: Vec<i64> = picks.iter().filter_map(|pick| pick.version_id.parse().ok()).collect();
+    let files = bulk_files(&ids).await?;
 
     let sem = std::sync::Arc::new(tokio::sync::Semaphore::new(8));
     let mut set = tokio::task::JoinSet::new();
-    for (pos, fid) in need {
-        let Some(file) = files.get(&fid).cloned() else { continue };
-        let url = match &file.download_url {
-            Some(u) if !u.is_empty() => u.clone(),
-            _ => continue,
-        };
-        let mods_dir = mods_dir.clone();
+    for file in files.into_values() {
+        let project = file.mod_id.to_string();
+        if !picks.iter().any(|pick| pick.project_id == project && pick.version_id == file.id.to_string()) { continue; }
+        let Some(url) = file.download_url.clone().filter(|url| !url.is_empty()) else { continue };
+        let target = crate::commands::modrinth::content_file(instance_id, &index, "mod", &project, &file.file_name);
         let sem = sem.clone();
-        set.spawn(async move {
-            let _permit = sem.acquire_owned().await.ok()?;
-            let bytes = download(&url).await.ok()?;
-            std::fs::write(mods_dir.join(safe_name(&file.file_name)), &bytes).ok()?;
-            Some((pos, file))
-        });
+        set.spawn(jobs::inherit(async move {
+            let _permit = sem.acquire_owned().await.map_err(|e| e.to_string())?;
+            let bytes = content_progress::download(http(), of_file(&url, &file), None).await?;
+            jobs::write(&target, &bytes)?;
+            Ok::<_, AppError>((project, file))
+        }));
     }
 
-    let mut updated = 0usize;
-    while let Some(res) = set.join_next().await {
-        let Ok(Some((pos, file))) = res else { continue };
-        let item = &mut index.items[pos];
-        let old = item.filename.clone();
-        let new_name = safe_name(&file.file_name);
-        if old != new_name {
-            let _ = std::fs::remove_file(mods_dir.join(&old));
-            let _ = std::fs::remove_file(mods_dir.join(format!("{old}.disabled")));
-        }
-        let (gv, loaders_v) = split_game_versions(&file.game_versions);
-        item.version_id = file.id.to_string();
-        item.version_number = if file.display_name.is_empty() { file.file_name.clone() } else { file.display_name.clone() };
-        item.filename = new_name;
-        item.game_versions = gv;
-        item.loaders = loaders_v;
+    let mut updated = 0;
+    while let Some(result) = set.join_next().await {
+        let (project, file) = result.map_err(|e| e.to_string())??;
+        let Some(old) = index.items.iter().find(|item| item.project_id == project).cloned() else { continue };
+        let filename = safe_name(&file.file_name);
+        crate::commands::modrinth::remove_replaced(instance_id, &mut index, &project, &filename)?;
+        let (game_versions, loaders) = split_game_versions(&file.game_versions);
+        index.items.push(InstalledItem {
+            version_id: file.id.to_string(),
+            version_number: if file.display_name.is_empty() { file.file_name.clone() } else { file.display_name.clone() },
+            filename,
+            game_versions,
+            loaders,
+            installed_at: chrono::Utc::now().to_rfc3339(),
+            ..old
+        });
         updated += 1;
     }
-    write_content_index(&instance_id, &index)?;
+    write_content_index(instance_id, &index)?;
     Ok(updated)
 }
 
-fn kind_and_folder(m: &CfMod) -> (&'static str, &'static str) {
-    let cats: Vec<String> = m.categories.iter().map(|c| c.name.to_lowercase()).collect();
-    if cats.iter().any(|c| c.contains("resource pack")) {
-        ("resourcepack", "resourcepacks")
-    } else if cats.iter().any(|c| c.contains("shader")) {
-        ("shader", "shaderpacks")
-    } else if cats.iter().any(|c| c.contains("data pack")) {
-        ("datapack", "datapacks")
-    } else {
-        ("mod", "mods")
-    }
+fn of_file<'a>(url: &'a str, file: &'a CfFile) -> Fetch<'a> {
+    Fetch { url, filename: &file.file_name, size: Some(file.file_length), sha1: file.hashes.iter().find(|h| h.algo == 1).map(|h| h.value.as_str()) }
 }
 
-fn cf_fingerprint(data: &[u8]) -> u32 {
+fn kind_and_folder(m: &CfMod) -> (&'static str, &'static str) {
+    let kind = ["resourcepack", "shader", "datapack", "world"].into_iter()
+        .find(|kind| m.class_id == Some(class_id(kind))).unwrap_or("mod");
+    (kind, crate::commands::share::folder_for_kind(kind))
+}
+
+pub(super) fn cf_fingerprint(data: &[u8]) -> u32 {
     const M: u32 = 0x5bd1_e995;
     const R: u32 = 24;
     let filtered: Vec<u8> = data
@@ -1213,6 +1217,8 @@ struct CfManifestLoader {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct CfManifestFile {
+    #[serde(default, rename = "projectID")]
+    project_id: i64,
     #[serde(rename = "fileID")]
     file_id: i64,
     #[serde(default)]
@@ -1244,11 +1250,13 @@ fn loader_from_manifest(loaders: &[CfManifestLoader]) -> Loader {
 #[tauri::command]
 pub async fn curseforge_import_modpack_file(
     app: AppHandle,
+    webview: tauri::Webview,
     path: String,
     name_override: Option<String>,
 ) -> AppResult<Instance> {
     let bytes = std::fs::read(&path).map_err(|e| format!("read file: {e}"))?;
-    install_modpack_bytes(&app, bytes, name_override, None).await
+    let name = Path::new(&path).file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    jobs::run(&app, "modpack", &name, None, install_modpack_bytes(&app, webview.label(), bytes, name_override, None)).await
 }
 
 #[tauri::command]
@@ -1260,35 +1268,50 @@ pub async fn curseforge_install_modpack(
     name_override: Option<String>,
     progress: Option<JavaScriptChannelId>,
 ) -> AppResult<Instance> {
+    let window = webview.label().to_owned();
     let progress = progress.map(|id| id.channel_on(webview));
-    let file = fetch_file(&project_id, &file_id).await?;
+    jobs::run(&app, "modpack", name_override.clone().as_deref().unwrap_or_default(), None,
+        install_from_catalog(&app, &window, &project_id, &file_id, name_override, progress.as_ref())).await
+}
+
+async fn install_from_catalog(app: &AppHandle, window: &str, project_id: &str, file_id: &str, name_override: Option<String>, progress: Option<&Channel<ContentProgress>>) -> AppResult<Instance> {
+    let file = fetch_file(project_id, file_id).await?;
     let url = file
         .download_url
         .filter(|u| !u.is_empty())
         .ok_or("this modpack file is not available for third-party download")?;
-    let bytes = download_with_progress(&url, progress.as_ref(), &file.file_name, Some(file.file_length)).await?;
-    let cf_mod = fetch_mod(&project_id).await.ok();
+    let cf_mod = fetch_mod(project_id).await.ok();
+    jobs::call_it(cf_mod.as_ref().map_or(&file.file_name, |m| &m.name));
+    let bytes = download_with_progress(&url, progress, &file.file_name, Some(file.file_length)).await?;
     let icon_url = cf_mod.and_then(|m| logo_url(&m.logo));
-    install_pack_with_progress(&app, bytes, name_override, icon_url, progress.as_ref()).await
+    let mut instance = install_pack_with_progress(app, window, bytes, name_override, icon_url, progress).await?;
+    instance.modpack_project_id = Some(project_id.to_owned());
+    instance.modpack_version_id = Some(file_id.to_owned());
+    instance.modpack_provider = Some("curseforge".into());
+    crate::store::write_json(&paths::instance_config_file(&instance.id), &instance)?;
+    Ok(instance)
 }
 
 pub(crate) async fn install_modpack_bytes(
     app: &AppHandle,
+    window: &str,
     bytes: Vec<u8>,
     name_override: Option<String>,
     icon_url: Option<String>,
 ) -> AppResult<Instance> {
-    install_pack_with_progress(app, bytes, name_override, icon_url, None).await
+    install_pack_with_progress(app, window, bytes, name_override, icon_url, None).await
 }
 
 async fn install_pack_with_progress(
     app: &AppHandle,
+    window: &str,
     bytes: Vec<u8>,
     name_override: Option<String>,
     icon_url: Option<String>,
     progress: Option<&Channel<ContentProgress>>,
 ) -> AppResult<Instance> {
     let (manifest, raw_manifest) = parse_cf_manifest(&bytes)?;
+    crate::commands::modrinth::warn_about_unknown(app, window, &bytes, None).await?;
 
     let mc_version = manifest.minecraft.version.clone();
     let loader = loader_from_manifest(&manifest.minecraft.mod_loaders);
@@ -1297,6 +1320,8 @@ async fn install_pack_with_progress(
         .unwrap_or_else(|| manifest.name.clone());
 
     let mut instance = instances::make_instance(name, mc_version, loader, None, None)?;
+    jobs::made_instance(&instance.id)?;
+    instances::use_template(&instance.id, false)?;
 
     if let Some(url) = icon_url.filter(|u| !u.trim().is_empty()) {
         if let Ok(data) = download(&url).await {
@@ -1307,27 +1332,73 @@ async fn install_pack_with_progress(
         }
     }
 
-    let file_ids: Vec<i64> = manifest.files.iter().map(|f| f.file_id).collect();
-    let resolved = bulk_files(&file_ids).await.unwrap_or_default();
+    put_pack(app, &instance, &bytes, &manifest, raw_manifest, progress).await?;
+    Ok(instance)
+}
+
+/// Puts the files of another version of the pack in place of the installed one.
+pub(super) async fn replace_pack(app: &AppHandle, window: &str, instance: &Instance, bytes: Vec<u8>) -> AppResult<(String, Loader)> {
+    let id = instance.id.as_str();
+    let (manifest, raw_manifest) = parse_cf_manifest(&bytes)?;
+    crate::commands::modrinth::warn_about_unknown(app, window, &bytes, Some(id)).await?;
+    let old: Option<CfManifest> = std::fs::read(paths::instance_dir(id).join("manifest.json")).ok().and_then(|raw| serde_json::from_slice(&raw).ok());
+    put_pack(app, instance, &bytes, &manifest, raw_manifest, None).await?;
+
+    let mut index = read_content_index(id);
+    let locked = super::mod_lists::read(id).locked;
+    let carried = crate::commands::modrinth::carried(id);
+    for item in no_longer_brought(&index.items, old.as_ref(), &manifest, &locked) {
+        // The same file can now come inside the pack instead of being downloaded.
+        if carried.contains(&format!("{}/{}", crate::commands::share::folder_for_kind(&item.kind), item.filename)) { continue; }
+        crate::commands::modrinth::remove_replaced(id, &mut index, &item.project_id, "")?;
+    }
+    write_content_index(id, &index)?;
+    Ok((manifest.minecraft.version.clone(), loader_from_manifest(&manifest.minecraft.mod_loaders)))
+}
+
+/// What the old version of a pack brought and the new one does not. A mod the player locked
+/// or moved to another version is theirs, so it stays.
+fn no_longer_brought(items: &[InstalledItem], old: Option<&CfManifest>, new: &CfManifest, locked: &[String]) -> Vec<InstalledItem> {
+    old.into_iter().flat_map(|old| &old.files)
+        .filter(|file| !new.files.iter().any(|brought| brought.project_id == file.project_id))
+        .filter_map(|file| items.iter().find(|item| item.provider == "curseforge"
+            && item.project_id == file.project_id.to_string() && item.version_id == file.file_id.to_string()))
+        .filter(|item| !locked.contains(&item.project_id)).cloned().collect()
+}
+
+/// Downloads what a pack lists into an instance and unpacks the rest of it there. Mods the
+/// player locked stay as they are, and those already in the right version are not fetched again.
+async fn put_pack(app: &AppHandle, instance: &Instance, bytes: &[u8], manifest: &CfManifest, raw_manifest: String, progress: Option<&Channel<ContentProgress>>) -> AppResult<()> {
+    let mut index = read_content_index(&instance.id);
+    let locked = super::mod_lists::read(&instance.id).locked;
+    let game_dir = paths::instance_game_dir(&instance.id);
+    let kept = |file: &CfManifestFile| index.items.iter().any(|item| item.provider == "curseforge"
+        && item.project_id == file.project_id.to_string()
+        && (locked.contains(&item.project_id) || (item.version_id == file.file_id.to_string() && {
+            let path = game_dir.join(crate::commands::share::folder_for_kind(&item.kind)).join(&item.filename);
+            path.is_file() || path.with_file_name(format!("{}.disabled", item.filename)).is_file()
+        })));
+    let wanted: Vec<&CfManifestFile> = manifest.files.iter().filter(|file| !kept(file)).collect();
+
+    let file_ids: Vec<i64> = wanted.iter().map(|f| f.file_id).collect();
+    let resolved = bulk_files(&file_ids).await?;
 
     let mod_ids: Vec<i64> = resolved.values().map(|f| f.mod_id).collect::<std::collections::HashSet<_>>().into_iter().collect();
     let mods = bulk_mods(&mod_ids).await.unwrap_or_default();
 
-    let game_dir = paths::instance_game_dir(&instance.id);
-    let mods_dir = game_dir.join("mods");
-    std::fs::create_dir_all(&mods_dir).map_err(|e| e.to_string())?;
     let mut blocked: Vec<BlockedMod> = Vec::new();
 
     struct Job {
         url: String,
         dest: PathBuf,
         item: InstalledItem,
+        file: CfFile,
     }
-    let mut jobs: Vec<Job> = Vec::new();
-    for f in &manifest.files {
+    let mut downloads: Vec<Job> = Vec::new();
+    for f in wanted {
         let Some(file) = resolved.get(&f.file_id) else { continue };
         let cf_mod = mods.get(&file.mod_id);
-        let (kind, _folder) = cf_mod.map(kind_and_folder).unwrap_or(("mod", "mods"));
+        let kind = cf_mod.map_or("mod", |m| kind_and_folder(m).0);
 
         let url = match &file.download_url {
             Some(u) if !u.is_empty() => u.clone(),
@@ -1339,14 +1410,18 @@ async fn install_pack_with_progress(
                     file_id: file.id.to_string(),
                     url: blocked_url(cf_mod, file.mod_id, file.id),
                     fingerprint: file.file_fingerprint,
+                    kind: kind.to_string(),
                 });
                 continue;
             }
         };
-        let mut dest = mods_dir.join(safe_name(&file.file_name));
-        if !f.required {
-            dest.set_extension(format!("{}.disabled", dest.extension().and_then(|e| e.to_str()).unwrap_or("jar")));
+        let project = file.mod_id.to_string();
+        let mut dest = crate::commands::modrinth::content_file(&instance.id, &index, kind, &project, &file.file_name);
+        // Optional: off at first, and later however the player left it.
+        if !f.required && !index.items.iter().any(|item| item.project_id == project) {
+            dest = dest.with_file_name(format!("{}.disabled", safe_name(&file.file_name)));
         }
+        if let Some(folder) = dest.parent() { std::fs::create_dir_all(folder)?; }
         let (game_versions, loaders) = split_game_versions(&file.game_versions);
         let item = InstalledItem {
             project_id: file.mod_id.to_string(),
@@ -1365,26 +1440,27 @@ async fn install_pack_with_progress(
             author: None,
             env: None,
         };
-        jobs.push(Job { url, dest, item });
+        downloads.push(Job { url, dest, item, file: file.clone() });
     }
 
-    let total = jobs.len() as u64;
+    let total = downloads.len() as u64;
+    jobs::expect_in_all(downloads.iter().map(|job| job.file.file_length).sum());
     let pack_progress = std::sync::Arc::new(PackProgress::new(progress, total));
     let sem = std::sync::Arc::new(tokio::sync::Semaphore::new(10));
     let done = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
     let mut set = tokio::task::JoinSet::new();
-    for job in jobs {
+    for job in downloads {
         let sem = sem.clone();
         let done = done.clone();
         let pack_progress = pack_progress.clone();
         let app = app.clone();
         let id = instance.id.clone();
         let name = instance.name.clone();
-        set.spawn(async move {
-            let _permit = sem.acquire_owned().await.ok()?;
+        set.spawn(jobs::inherit(async move {
+            let _permit = sem.acquire_owned().await.map_err(|e| e.to_string())?;
             pack_progress.started(&job.item.filename);
-            let ok = match download(&job.url).await {
-                Ok(data) => std::fs::write(&job.dest, &data).is_ok(),
+            let ok = match content_progress::download(http(), of_file(&job.url, &job.file), None).await.and_then(|data| jobs::write(&job.dest, &data)) {
+                Ok(()) => true,
                 Err(e) => {
                     log::warn!("modpack file failed ({}): {e}", job.item.filename);
                     false
@@ -1393,23 +1469,49 @@ async fn install_pack_with_progress(
             pack_progress.finished(&job.item.filename);
             let current = done.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
             let _ = app.emit("modrinth://modpack-progress", ModpackProgress { instance_id: id, current, total, name });
-            ok.then_some(job.item)
-        });
+            Ok::<_, String>(if ok { (job.item, None) } else { (job.item, Some(job.file)) })
+        }));
     }
-    let mut index = read_content_index(&instance.id);
+    let mut placed = std::collections::HashSet::new();
     while let Some(res) = set.join_next().await {
-        if let Ok(Some(item)) = res {
-            index.items.push(item);
+        match res.map_err(|e| e.to_string())?? {
+            (item, None) => {
+                // A pack can bring two files of one project; only what was there before goes.
+                if placed.insert(item.project_id.clone()) {
+                    crate::commands::modrinth::remove_replaced(&instance.id, &mut index, &item.project_id, &item.filename)?;
+                }
+                index.items.push(item);
+            }
+            // The player is told about it and can still fetch it by hand.
+            (item, Some(file)) => blocked.push(BlockedMod {
+                name: item.name,
+                filename: item.filename,
+                project_id: item.project_id,
+                file_id: item.version_id,
+                url: blocked_url(mods.get(&file.mod_id), file.mod_id, file.id),
+                fingerprint: file.file_fingerprint,
+                kind: item.kind,
+            }),
         }
     }
 
     let _ = write_content_index(&instance.id, &index);
 
-    extract_overrides(&bytes, &game_dir)?;
-    let _ = std::fs::write(paths::instance_dir(&instance.id).join("manifest.json"), raw_manifest);
+    let brought = index.items.iter().map(|item| format!("{}/{}", crate::commands::share::folder_for_kind(&item.kind), item.filename)).collect();
+    crate::commands::modrinth::unpack_carried(&instance.id, bytes, &Default::default(), &brought)?;
+    jobs::write(&paths::instance_dir(&instance.id).join("manifest.json"), raw_manifest.as_bytes())?;
 
     save_blocked_mods(&instance.id, &blocked);
-    Ok(instance)
+    Ok(())
+}
+
+/// Which of these files CurseForge has.
+pub(super) async fn known_files(files: Vec<(String, u64)>) -> AppResult<Vec<String>> {
+    if files.is_empty() || !cf_enabled() { return Ok(Vec::new()); }
+    let fingerprints: Vec<u64> = files.iter().map(|(_, fingerprint)| *fingerprint).collect();
+    let response = send(http().post(format!("{API}/fingerprints")).json(&serde_json::json!({ "fingerprints": fingerprints }))).await?.error_for_status()?;
+    let found: Vec<u64> = response.json::<CfFingerprintResponse>().await?.data.exact_matches.iter().map(|m| m.file.file_fingerprint).collect();
+    Ok(files.into_iter().filter(|(_, fingerprint)| found.contains(fingerprint)).map(|(path, _)| path).collect())
 }
 
 fn blocked_url(cf_mod: Option<&CfMod>, mod_id: i64, file_id: i64) -> String {
@@ -1475,9 +1577,6 @@ fn resolve_blocked(instance_id: String, dir: Option<String>) -> AppResult<Blocke
         .or_else(dirs::download_dir)
         .ok_or("no downloads folder found")?;
 
-    let mods_dir = paths::instance_game_dir(&instance_id).join("mods");
-    std::fs::create_dir_all(&mods_dir).map_err(|e| e.to_string())?;
-
     let mut resolved = 0usize;
     let mut index = read_content_index(&instance_id);
     let candidates = scan_candidate_files(&scan_dir, &blocked, 2);
@@ -1489,12 +1588,20 @@ fn resolve_blocked(instance_id: String, dir: Option<String>) -> AppResult<Blocke
         let fp = cf_fingerprint(&bytes) as u64;
         if let Some(pos) = blocked.iter().position(|b| b.fingerprint == fp) {
             let b = blocked.remove(pos);
-            let _ = std::fs::write(mods_dir.join(safe_name(&b.filename)), &bytes);
-            index.items.retain(|i| i.filename != b.filename && i.project_id != b.project_id);
+            if b.kind == "world" {
+                super::maps::unpack(&instance_id, bytes, &b.name)?;
+                resolved += 1;
+                continue;
+            }
+            let dest = crate::commands::modrinth::content_file(&instance_id, &index, &b.kind, &b.project_id, &b.filename);
+            if let Some(folder) = dest.parent() { std::fs::create_dir_all(folder)?; }
+            jobs::write(&dest, &bytes)?;
+            crate::commands::modrinth::remove_replaced(&instance_id, &mut index, &b.project_id, &b.filename)?;
+            index.items.retain(|i| i.filename != b.filename);
             index.items.push(InstalledItem {
                 project_id: b.project_id.clone(),
                 version_id: b.file_id.clone(),
-                kind: "mod".to_string(),
+                kind: b.kind.clone(),
                 name: b.name.clone(),
                 filename: b.filename.clone(),
                 version_number: b.name.clone(),
@@ -1582,28 +1689,6 @@ fn parse_cf_manifest(bytes: &[u8]) -> AppResult<(CfManifest, String)> {
     f.read_to_string(&mut raw).map_err(|e| e.to_string())?;
     let manifest: CfManifest = serde_json::from_str(&raw).map_err(|e| format!("parse manifest: {e}"))?;
     Ok((manifest, raw))
-}
-
-fn extract_overrides(bytes: &[u8], game_dir: &Path) -> AppResult<()> {
-    let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|e| e.to_string())?;
-    for i in 0..archive.len() {
-        let mut entry = archive.by_index(i).map_err(|e| e.to_string())?;
-        if entry.is_dir() {
-            continue;
-        }
-        let name = entry.name().to_string();
-        let Some(rel) = name.strip_prefix("overrides/").or_else(|| name.strip_prefix("client-overrides/")) else {
-            continue;
-        };
-        let dest = join_safe(game_dir, rel)?;
-        if let Some(parent) = dest.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-        }
-        let mut buf = Vec::new();
-        entry.read_to_end(&mut buf).map_err(|e| e.to_string())?;
-        std::fs::write(&dest, &buf).map_err(|e| e.to_string())?;
-    }
-    Ok(())
 }
 
 #[derive(Serialize)]
@@ -1802,9 +1887,7 @@ async fn download_with_progress(
     filename: &str,
     size: Option<u64>,
 ) -> AppResult<Vec<u8>> {
-    crate::commands::modrinth::https_only(url)?;
-    let resp = http().get(url).send().await.map_err(|e| e.to_string())?;
-    super::content_progress::download_body(resp, url, progress, filename, size).await
+    content_progress::download(http(), Fetch { url, filename, size, sha1: None }, progress).await
 }
 
 fn safe_name(name: &str) -> String {
@@ -1814,14 +1897,31 @@ fn safe_name(name: &str) -> String {
         .unwrap_or_else(|| "file".to_string())
 }
 
-fn join_safe(base: &Path, rel: &str) -> AppResult<PathBuf> {
-    let mut out = base.to_path_buf();
-    for comp in Path::new(rel).components() {
-        match comp {
-            Component::Normal(c) => out.push(c),
-            Component::CurDir => {}
-            _ => return Err(AppError::invalid(format!("unsafe path in modpack: {rel}"))),
-        }
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_new_pack_version_takes_away_only_what_the_pack_brought() {
+        let pack = |files: &[(i64, i64)]| CfManifest {
+            name: String::new(),
+            minecraft: CfManifestMc { version: "1.20.1".into(), mod_loaders: vec![] },
+            files: files.iter().map(|&(project_id, file_id)| CfManifestFile { project_id, file_id, required: true }).collect(),
+        };
+        let item = |provider: &str, project: &str, file: &str| InstalledItem { provider: provider.into(), project_id: project.into(), version_id: file.into(), ..Default::default() };
+        // 1 stays in the pack, 2 is dropped, 3 was moved to another version by the player,
+        // 4 is locked, 5 is the player's own.
+        let items = [item("curseforge", "1", "10"), item("curseforge", "2", "20"), item("curseforge", "3", "31"),
+            item("curseforge", "4", "40"), item("curseforge", "5", "50"), item("modrinth", "2", "20")];
+        let old = pack(&[(1, 10), (2, 20), (3, 30), (4, 40)]);
+        let gone = no_longer_brought(&items, Some(&old), &pack(&[(1, 11)]), &["4".into()]);
+        assert_eq!(gone.iter().map(|item| (item.provider.as_str(), item.project_id.as_str())).collect::<Vec<_>>(), [("curseforge", "2")]);
+        assert!(no_longer_brought(&items, None, &pack(&[]), &[]).is_empty(), "without the old list nothing is known to go");
     }
-    Ok(out)
+
+    #[test]
+    fn a_manifest_names_the_project_of_each_file() {
+        let manifest: CfManifest = serde_json::from_str(r#"{"minecraft":{"version":"1.20.1"},"files":[{"projectID":238222,"fileID":7,"required":true}]}"#).unwrap();
+        assert_eq!((manifest.files[0].project_id, manifest.files[0].file_id), (238222, 7));
+    }
 }

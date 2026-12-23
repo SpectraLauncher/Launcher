@@ -10,7 +10,7 @@ use tauri::{AppHandle, Emitter, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 use crate::commands::modrinth::InstalledItem;
-use crate::commands::{curseforge, import, instances, modrinth};
+use crate::commands::{curseforge, import, instances, jobs, modrinth};
 use crate::models::{Instance, Loader, ShareOrigin};
 use crate::{paths, store};
 use crate::error::{AppError, AppResult};
@@ -83,6 +83,8 @@ pub(crate) fn folder_for_kind(kind: &str) -> &'static str {
         "resourcepack" => "resourcepacks",
         "shader" => "shaderpacks",
         "datapack" => "datapacks",
+        "schematic" => "schematics",
+        "world" => "saves",
         _ => "mods",
     }
 }
@@ -433,11 +435,12 @@ pub(crate) fn write_pack(
             &mut zip,
             &game_dir,
             sub,
+            "overrides/",
             &filter,
             &handled,
             true,
             opts,
-            on_file,
+            &mut |_, bytes| on_file(bytes.len() as u64),
         )?;
     }
     zip.finish().map_err(|e| e.to_string())?;
@@ -476,6 +479,13 @@ pub async fn import_share(
         return Ok(None);
     }
 
+    let name = manifest.name.clone();
+    jobs::run(&app, "modpack", &name, None, make_from_share(&app, code, manifest, archive, revision)).await.map(Some)
+}
+
+type PackArchive = zip::ZipArchive<Cursor<Vec<u8>>>;
+
+async fn make_from_share(app: &AppHandle, code: String, manifest: ShareManifest, mut archive: PackArchive, revision: Option<u32>) -> AppResult<ShareImportResult> {
     let instance = instances::make_instance(
         manifest.name.clone(),
         manifest.mc_version.clone(),
@@ -483,6 +493,7 @@ pub async fn import_share(
         None,
         None,
     )?;
+    jobs::made_instance(&instance.id)?;
 
     let mut instance = instance;
     if let Ok(mut entry) = archive.by_name(ICON) {
@@ -508,7 +519,7 @@ pub async fn import_share(
         }
         let mut buf = Vec::new();
         entry.read_to_end(&mut buf).map_err(|e| e.to_string())?;
-        std::fs::write(&dest, &buf).map_err(|e| format!("write {rel}: {e}"))?;
+        jobs::write(&dest, &buf).map_err(|e| format!("write {rel}: {e}"))?;
     }
 
     let cf_enabled = curseforge::cf_enabled();
@@ -543,6 +554,7 @@ pub async fn import_share(
             }
         }
 
+        jobs::files(i as u64 + 1, total);
         let _ = app.emit(
             "modrinth://modpack-progress",
             serde_json::json!({
@@ -560,7 +572,7 @@ pub async fn import_share(
         record_share_import(&code, revision).await;
     }
 
-    Ok(Some(ShareImportResult { instance, installed, failed, needs_curseforge }))
+    Ok(ShareImportResult { instance, installed, failed, needs_curseforge })
 }
 
 fn normalize_code(raw: &str) -> AppResult<String> {
@@ -789,11 +801,14 @@ pub async fn sync_share(
         return Ok(None);
     }
 
-    let mut instance: Instance =
+    let instance: Instance =
         store::read_json(&paths::instance_config_file(&id))?.ok_or("instance not found")?;
-
     crate::commands::snapshots::snapshot_before(&app, &id, "before update").await;
+    let name = instance.name.clone();
+    jobs::run(&app, "modpack", &name, Some(&id), sync_from_pack(&app, &id, code, instance, manifest, archive, revision)).await.map(Some)
+}
 
+async fn sync_from_pack(app: &AppHandle, id: &str, code: String, mut instance: Instance, manifest: ShareManifest, mut archive: PackArchive, revision: u32) -> AppResult<ShareSyncResult> {
     let owned: HashSet<String> = instance
         .share_origin
         .as_ref()
@@ -801,15 +816,19 @@ pub async fn sync_share(
         .unwrap_or_default();
 
     let installed_now = modrinth::read_content_index(&id).items;
-    let SyncPlan { install: todo, remove } = plan_sync(&manifest.items, &installed_now, &owned);
+    let SyncPlan { install: mut todo, mut remove } = plan_sync(&manifest.items, &installed_now, &owned);
+    let locked = crate::commands::mod_lists::read(id).locked;
+    // A locked mod keeps its version. One the pack added since then still comes.
+    todo.retain(|item| !locked.contains(&item.project_id) || !installed_now.iter().any(|mine| mine.project_id == item.project_id));
+    remove.retain(|item| !locked.contains(&item.project_id));
 
     let mut removed = 0usize;
     for item in remove {
         let path = paths::instance_game_dir(&id)
             .join(folder_for_kind(&item.kind))
             .join(&item.filename);
-        let _ = std::fs::remove_file(&path);
-        let _ = std::fs::remove_file(path.with_extension("jar.disabled"));
+        jobs::remove(&path)?;
+        jobs::remove(&path.with_file_name(format!("{}.disabled", item.filename)))?;
         modrinth::remove_index_entry(&id, &item.filename);
         removed += 1;
     }
@@ -840,7 +859,7 @@ pub async fn sync_share(
         }
         let mut buf = Vec::new();
         entry.read_to_end(&mut buf).map_err(|e| e.to_string())?;
-        std::fs::write(&dest, &buf).map_err(|e| format!("write {rel}: {e}"))?;
+        jobs::write(&dest, &buf).map_err(|e| format!("write {rel}: {e}"))?;
     }
 
     let cf_enabled = curseforge::cf_enabled();
@@ -875,6 +894,7 @@ pub async fn sync_share(
             }
         }
 
+        jobs::files(i as u64 + 1, total);
         let _ = app.emit(
             "modrinth://modpack-progress",
             serde_json::json!({
@@ -890,7 +910,7 @@ pub async fn sync_share(
     store::write_json(&paths::instance_config_file(&id), &instance)?;
 
     record_share_import(&code, revision).await;
-    Ok(Some(ShareSyncResult { revision, installed, removed, failed, needs_curseforge }))
+    Ok(ShareSyncResult { revision, installed, removed, failed, needs_curseforge })
 }
 
 #[derive(Serialize, Debug)]
@@ -990,7 +1010,11 @@ pub async fn share_resolve(
     };
 
     crate::commands::snapshots::snapshot_before(&app, &id, "before merge").await;
+    let name = store::read_json::<Instance>(&paths::instance_config_file(&id))?.ok_or("instance not found")?.name;
+    jobs::run(&app, "modpack", &name, Some(&id), take_from_pack(&id, code, &take, manifest, revision)).await
+}
 
+async fn take_from_pack(id: &str, code: String, take: &[String], manifest: ShareManifest, revision: u32) -> AppResult<ShareSyncResult> {
     let ours = modrinth::read_content_index(&id).items;
     let game_dir = paths::instance_game_dir(&id);
     let loader = loader_str(&manifest.loader);
@@ -1000,13 +1024,13 @@ pub async fn share_resolve(
     let (mut installed, mut removed, mut needs_curseforge) = (0usize, 0usize, 0usize);
     let mut failed: Vec<String> = Vec::new();
 
-    for project in &take {
+    for project in take {
         let mine = ours.iter().find(|i| &i.project_id == project);
         let Some(item) = manifest.items.iter().find(|i| &i.project_id == project) else {
             if let Some(mine) = mine {
                 let path = game_dir.join(folder_for_kind(&mine.kind)).join(&mine.filename);
-                let _ = std::fs::remove_file(&path);
-                let _ = std::fs::remove_file(path.with_extension("jar.disabled"));
+                jobs::remove(&path)?;
+                jobs::remove(&path.with_file_name(format!("{}.disabled", mine.filename)))?;
                 modrinth::remove_index_entry(&id, &mine.filename);
                 removed += 1;
             }
@@ -1196,14 +1220,14 @@ mod tests {
         let old = InstalledItem { filename: "sodium-1.jar".into(), ..item("sodium", "v1") };
         let mut index = ContentIndex { items: vec![old, item("lithium", "v1")] };
 
-        remove_replaced("replace", &mut index, "sodium", "sodium-2.jar");
+        remove_replaced("replace", &mut index, "sodium", "sodium-2.jar").unwrap();
         assert!(!mods.join("sodium-1.jar.disabled").exists());
         assert!(mods.join("sodium-2.jar").exists() && mods.join("lithium.jar").exists());
         assert_eq!(index.items.len(), 1);
 
         // Installing the very same file again must not delete it.
         index.items.push(InstalledItem { filename: "Sodium-2.jar".into(), ..item("sodium", "v2") });
-        remove_replaced("replace", &mut index, "sodium", "sodium-2.jar");
+        remove_replaced("replace", &mut index, "sodium", "sodium-2.jar").unwrap();
         assert!(mods.join("sodium-2.jar").exists());
 
         std::fs::remove_dir_all(&root).unwrap();

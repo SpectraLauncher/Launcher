@@ -170,6 +170,8 @@ impl WarningFile {
 struct Warning {
     id: String,
     whole_pack: bool,
+    /// Not reported by ModGrade: the files are in no catalog, so nobody checked them.
+    unknown: bool,
     files: Vec<WarningFile>,
 }
 
@@ -187,11 +189,22 @@ pub(super) async fn ask(
     whole_pack: bool,
     files: Vec<WarningFile>,
 ) -> AppResult<bool> {
+    show(app, window, whole_pack, false, files).await
+}
+
+/// True means the player does not want the pack.
+pub(super) async fn ask_about_unknown(app: &AppHandle, window: &str, paths: Vec<String>) -> AppResult<bool> {
+    let files = paths.into_iter().map(|path| WarningFile { path, title: String::new(), description: None, url: String::new() }).collect();
+    show(app, window, true, true, files).await
+}
+
+async fn show(app: &AppHandle, window: &str, whole_pack: bool, unknown: bool, files: Vec<WarningFile>) -> AppResult<bool> {
     let id = uuid::Uuid::new_v4().to_string();
     let (send, receive) = oneshot::channel();
     let warning = Warning {
         id: id.clone(),
         whole_pack,
+        unknown,
         files,
     };
     decisions()

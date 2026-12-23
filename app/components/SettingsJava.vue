@@ -60,7 +60,7 @@
     </SettingsGroup>
 
     <div v-if="settings" class="mt-4">
-      <SettingsRow id="default_java_path" :keys="['default_java_path']" wip>
+      <SettingsRow id="default_java_path" :keys="['default_java_path']">
         <template #below>
           <div class="flex gap-2">
             <UInput v-model="settings.default_java_path" placeholder="javaw.exe" class="flex-1" :ui="{ base: 'font-mono text-xs' }" :aria-label="$t('settings.java.defaultPath')" />

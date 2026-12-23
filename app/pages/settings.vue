@@ -134,23 +134,19 @@ let fade: ReturnType<typeof setTimeout> | undefined
 
 async function go(to: SettingsSection, id?: string) {
   query.value = ''
-  await router.replace({ query: { ...route.query, section: to === 'launcher' ? undefined : to } })
+  await router.replace({ query: { ...route.query, section: to === 'launcher' ? undefined : to, setting: undefined } })
   await nextTick()
   if (!id) return scroller.value?.scrollTo(0, 0)
-  document.getElementById(`setting-${id}`)?.scrollIntoView({ block: 'center' })
+  const row = document.getElementById(`setting-${id}`)
+  row?.closest('details')?.setAttribute('open', '')
+  row?.scrollIntoView({ block: 'center' })
   found.value = id
   clearTimeout(fade)
   fade = setTimeout(() => { found.value = '' }, 1500)
 }
 
 const results = computed(() => {
-  const words = query.value.trim().toLowerCase().split(/\s+/).filter(Boolean)
-  const all = Object.entries(SETTINGS as Record<string, { section: SettingsSection, icon: string, title: string, desc?: string }>)
-    .map(([id, s]) => ({ id, section: s.section, icon: s.icon, title: t(s.title), desc: s.desc ? t(s.desc) : '' }))
-    .filter((s) => {
-      const text = `${s.title} ${s.desc} ${t(`settings.sections.${s.section}`)}`.toLowerCase()
-      return shown.value.includes(s.section) && words.every(w => text.includes(w))
-    })
+  const all = findSettings(query.value, t, shown.value)
   return shown.value
     .map(key => ({ section: key, items: all.filter(s => s.section === key) }))
     .filter(r => r.items.length)
@@ -174,6 +170,7 @@ onMounted(async () => {
   await load()
   await nextTick()
   ready = true
+  if (route.query.setting) await go(section.value, String(route.query.setting))
 })
 onBeforeUnmount(() => {
   clearTimeout(fade)

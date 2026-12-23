@@ -9,7 +9,7 @@
       <div class="min-w-0 flex-1">
         <p class="flex items-center gap-2 text-sm font-medium text-highlighted">
           <span>{{ title ?? $t(info.title) }}</span>
-          <UBadge v-if="wip" color="neutral" variant="subtle" size="sm" :label="$t('settings.notYet')" />
+          <UBadge v-if="beta" color="neutral" variant="subtle" size="sm" :label="$t('skins.cosmetics.beta')" />
         </p>
         <slot name="desc">
           <p v-if="info.desc" class="mt-0.5 max-w-[75ch] text-[13px] text-muted">{{ $t(info.desc) }}</p>
@@ -46,8 +46,7 @@ const props = defineProps<{
   title?: string
   /** The settings this row owns, which the reset button puts back. */
   keys?: (keyof Settings)[]
-  /** Saved, but nothing acts on it yet. */
-  wip?: boolean
+  beta?: boolean
 }>()
 
 const settings = useSettings()

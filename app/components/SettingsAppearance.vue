@@ -23,7 +23,7 @@
 
     <SettingsGroup :title="$t('settings.heads.colours')">
       <SettingsRow id="accent">
-        <div class="flex max-w-96 flex-wrap justify-end gap-2" role="radiogroup" :aria-label="$t('settings.appearance.accent')">
+        <div class="flex max-w-48 flex-wrap justify-end gap-2 xl:max-w-96" role="radiogroup" :aria-label="$t('settings.appearance.accent')">
           <button
             v-for="c in ACCENT_COLORS"
             :key="c"

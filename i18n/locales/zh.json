@@ -6,7 +6,8 @@
     "skins": "皮肤",
     "settings": "设置",
     "lastPlayed": "最近游玩",
-    "newInstance": "新建实例"
+    "newInstance": "新建实例",
+    "servers": "服务器"
   },
   "instanceCard": {
     "title": "最近游玩",
@@ -79,7 +80,7 @@
   "library": {
     "title": "库",
     "count": "你的库中有 {n} 个",
-    "search": "搜索实例...",
+    "search": "搜索实例和设置...",
     "allLoaders": "所有加载器",
     "ungrouped": "未分组",
     "empty": "还没有实例",
@@ -136,13 +137,15 @@
       "worlds": "世界",
       "screenshots": "截图",
       "servers": "服务器",
-      "configs": "配置",
+      "configs": "模组设置",
       "logs": "日志",
       "settings": "设置",
       "share": "分享",
-      "snapshots": "还原点"
+      "snapshots": "还原点",
+      "files": "文件",
+      "schematics": "建筑蓝图"
     },
-    "modsHint": "模组管理即将推出 — 目前你可以从 Modrinth 添加模组。",
+    "modsHint": "还没有模组。请从 Modrinth 或 CurseForge 添加。",
     "playtime": "游玩时长",
     "updateAvailable": "有新的整合包版本可用：{v}",
     "showChangelog": "更新日志",
@@ -155,7 +158,8 @@
     "changeIcon": "更改图标",
     "iconChanged": "图标已更改",
     "packUpdate": "此共享整合包的第 {n} 版已发布",
-    "packUpdateHint": "整合包中的模组和配置会被替换。你自己的模组会保留。"
+    "packUpdateHint": "整合包中的模组和配置会被替换。你自己的模组会保留。",
+    "playAs": "使用账号游玩…"
   },
   "common": {
     "save": "保存",
@@ -182,7 +186,10 @@
     "share": "分享",
     "shareHint": "上传到 mclo.gs 并复制链接",
     "shared": "日志已上传到 mclo.gs（链接已复制）",
-    "openLink": "打开"
+    "openLink": "打开",
+    "diagnostics": "诊断包",
+    "diagnosticsHint": "将日志、崩溃报告、模组列表和电脑基本信息保存到一个文件。会移除玩家名、登录密钥和你的文件夹路径。",
+    "diagnosticsSaved": "诊断包已保存"
   },
   "crash": {
     "title": "Minecraft 崩溃了",
@@ -191,8 +198,66 @@
     "noReport": "未生成崩溃报告。",
     "loadError": "无法加载崩溃报告。",
     "share": "分享到 mclo.gs",
+    "send": "发送给 Spectra",
+    "sendHint": "发送崩溃报告和启动器日志，帮助我们修复错误。发送前会移除玩家名称、登录密钥和你的文件夹路径。",
+    "sent": "已发送，编号 {id}",
     "openLogs": "在日志中查看",
-    "dismiss": "关闭"
+    "dismiss": "关闭",
+    "cause": {
+      "native": {
+        "title": "Java 本身崩溃了",
+        "text": "Minecraft 来不及写出自己的报告。当时游戏正在运行下面列出的文件。常见原因是显卡驱动、自带本地文件的模组，或在游戏上层绘制的程序（Discord、RivaTuner、录屏）。"
+      },
+      "java_option": {
+        "title": "Java 不认识某个选项",
+        "text": "请检查实例设置和启动器设置中的 Java 参数，并删除下面列出的那一项。"
+      },
+      "closing": {
+        "title": "游戏在关闭时崩溃",
+        "text": "当时你已经退出游戏，所以没有影响游玩。如果反复出现，说明有模组阻止游戏关闭。"
+      },
+      "damaged": {
+        "title": "模组文件已损坏",
+        "text": "这些文件无法完整读取。重新下载应该可以解决。"
+      },
+      "memory": {
+        "title": "游戏内存不足",
+        "text": "请在实例设置中分配更多内存。"
+      },
+      "no_memory_for_java": {
+        "title": "电脑可用内存不足",
+        "text": "请关闭其他程序，或调低此实例的内存。"
+      },
+      "java": {
+        "title": "Java 版本不正确",
+        "text": "游戏或模组需要更新的 Java。请在实例设置中关闭自定义 Java，启动器会选择正确的版本。"
+      },
+      "disk": {
+        "title": "磁盘已满",
+        "text": "请清理空间后重新启动游戏。"
+      },
+      "dependencies": {
+        "title": "模组缺少依赖或互不兼容",
+        "text": "模组加载器给出的信息："
+      },
+      "duplicates": {
+        "title": "同一模组安装了两次",
+        "text": "请在“内容”标签页中移除多余的副本。"
+      },
+      "graphics": {
+        "title": "显卡驱动问题",
+        "text": "请从显卡厂商网站更新驱动，然后重启电脑。"
+      },
+      "mod": {
+        "title": "可能是模组导致的",
+        "text": "请更新、更换版本或停用它，再看游戏能否启动。"
+      }
+    },
+    "checking": "正在查找原因…",
+    "unknownCause": "未能识别原因。下方报告可能有帮助。",
+    "downloadAgain": "重新下载",
+    "downloadedAgain": "已重新下载，可以启动游戏了。",
+    "ownMod": "{name} 是手动添加的，请自行替换。"
   },
   "quickPlay": {
     "playWorld": "快速游戏",
@@ -241,7 +306,9 @@
     "optionalDisabled": "将已禁用的模组导出为可选",
     "optionalDisabledDesc": "在包中包含 .disabled 模组并标记为可选。",
     "exportBtn": "导出",
-    "done": "实例已导出"
+    "done": "实例已导出",
+    "packwizDesc": "可以保存在 git 中的文本文件。",
+    "packwizHint": "在 Modrinth 和 CurseForge 找到的模组以链接保存，其余作为文件加入。"
   },
   "modlist": {
     "title": "导出模组列表",
@@ -460,7 +527,7 @@
       "discord_rpc": "Discord Rich Presence",
       "discord_rpcDesc": "在 Discord 上显示你正在玩什么。",
       "crash_reports": "崩溃报告",
-      "crash_reportsDesc": "发送匿名崩溃报告以帮助修复错误。",
+      "crash_reportsDesc": "游戏崩溃后，提供将报告和启动器日志发送给 Spectra 的选项。只有在你点击后才会发送，并会事先移除玩家名称、登录密钥和你的文件夹路径。",
       "anonymous_stats": "匿名统计",
       "anonymous_statsDesc": "分享匿名使用统计信息以帮助改进启动器。收集的数据包括：操作系统名称、启动器版本、启动的 Minecraft 版本、模组加载器名称、界面语言及使用的启动器功能。不会发送任何个人数据——这些数据仅用于了解哪些功能值得进一步开发，哪些功能是多余的。"
     },
@@ -470,7 +537,7 @@
       "noJava": "未检测到 Java 安装。",
       "isDefault": "默认",
       "defaultPath": "默认 Java 路径",
-      "defaultPathHint": "当实例没有时使用（引擎仍会自行管理 Java）。",
+      "defaultPathHint": "用于为此 Java 版本制作的游戏。其他游戏会由启动器提供合适的 Java，而为实例选择的 Java 优先。",
       "installed": "已安装的 Java 版本",
       "autoHint": "启动器会自动下载游戏所需的 Java。以下是在此电脑上找到的版本。",
       "launcherFolder": "启动器文件夹",
@@ -497,16 +564,15 @@
     "refresh": "刷新",
     "open": "打开",
     "browse": "浏览…",
-    "notYet": "尚未生效",
     "heads": {
       "general": "常规",
-      "system": "系统",
       "folders": "文件夹和文件",
       "colours": "颜色",
       "game": "游戏",
       "content": "内容",
-      "process": "进程",
-      "devTools": "开发者工具"
+      "devTools": "开发者工具",
+      "privacy": "隐私",
+      "advanced": "高级"
     },
     "launcher": {
       "terms": "条款与隐私",
@@ -538,7 +604,28 @@
         "stable": "稳定版",
         "ultraviolet": "Ultraviolet（测试版）"
       },
-      "folder": "启动器文件夹"
+      "folder": "启动器文件夹",
+      "onedrive": "启动器文件夹位于 OneDrive 中，游玩时文件可能被锁定或移除。请在 OneDrive 设置中关闭此文件夹的同步。",
+      "move": {
+        "button": "移动…",
+        "title": "移动启动器文件夹",
+        "copy": "将复制 {size}：实例、世界、账户和设置。这可能需要一些时间，完成前无法游戏。",
+        "sameDisk": "新文件夹在同一磁盘上，移动 {size} 只需片刻。",
+        "safe": "随后启动器会重新启动。只有从新文件夹启动后，旧文件夹才会被删除。",
+        "used": "此文件夹中已有启动器数据。启动器将重新启动并使用它。当前文件夹会保留在原处。",
+        "start": "移动并重启",
+        "use": "使用此文件夹",
+        "problem": {
+          "inside": "这是当前的启动器文件夹或其内部文件夹。请选择其他文件夹。",
+          "onedrive": "此文件夹位于 OneDrive 中，游戏时文件可能被锁定或移除。请选择其他文件夹。",
+          "taken": "此文件夹中已有其他文件。请选择其他文件夹。",
+          "space": "空间不足：需要 {size}，可用 {free}。"
+        },
+        "missing": "找不到启动器文件夹",
+        "missingDesc": "你的实例和世界都在此文件夹中。如果它在其他磁盘上，请连接后重试。",
+        "defaultHint": "你也可以从默认文件夹启动。此文件夹中的内容不会被删除，之后可在设置中重新选择。",
+        "useDefault": "使用默认文件夹"
+      }
     },
     "storage": {
       "freeUp": "释放空间",
@@ -563,7 +650,10 @@
         "skins": "皮肤",
         "addons": "插件",
         "logs": "启动器日志"
-      }
+      },
+      "share": "相同模组只存一份",
+      "shareDesc": "拥有相同已下载模组的实例共用一个文件。在沙盒中启动的实例始终使用自己的文件。",
+      "shareSaves": "节省 {size}"
     },
     "game": {
       "resolution": "分辨率",
@@ -579,10 +669,12 @@
       "presets": "内存预设",
       "envKey": "变量名",
       "envValue": "值",
-      "wrapperDesc": "用于启动游戏的程序。",
+      "wrapperDesc": "用于启动游戏的程序。无法与保护功能同时使用。",
       "autoPoints": "更新前创建还原点",
       "cosmeticsTitle": "Spectra 装饰",
-      "cosmeticsDesc": "在支持的实例中使用 Spectra 装饰。关闭后将对所有实例禁用，但保留各实例的选择。更改将在下次启动游戏时生效。"
+      "cosmeticsDesc": "在支持的实例中使用 Spectra 装饰。关闭后将对所有实例禁用，但保留各实例的选择。更改将在下次启动游戏时生效。",
+      "template": "新实例模板",
+      "templateDesc": "此文件夹中的文件（如 options.txt、servers.dat）会复制到每个新实例。整合包会得到除模组外的全部内容。"
     },
     "developer": {
       "debugLog": "详细启动器日志",
@@ -646,7 +738,18 @@
     "worldDeleted": "世界已删除",
     "deleteScreenshotTitle": "删除截图",
     "deleteScreenshotConfirm": "删除此截图？此操作无法撤销。",
-    "screenshotDeleted": "截图已删除"
+    "screenshotDeleted": "截图已删除",
+    "side": {
+      "label": "运行位置",
+      "any": "不限",
+      "client": "仅客户端",
+      "server": "仅服务端",
+      "both": "客户端和服务端",
+      "unknown": "未注明"
+    },
+    "anyAuthor": "所有作者",
+    "getMap": "下载地图",
+    "schematicsHint": "还没有蓝图。Litematica 和 Create 会从这里读取，WorldEdit 使用自己的文件夹。"
   },
   "modrinth": {
     "contentProvider": "内容来源",
@@ -704,7 +807,10 @@
     "picked": "已选 {n} 个",
     "clearPicked": "清除",
     "installPicked": "安装所选",
-    "installedMany": "已安装 {n} 个"
+    "installedMany": "已安装 {n} 个",
+    "translate": "翻译",
+    "showOriginal": "显示原文",
+    "translateFailed": "翻译暂不可用"
   },
   "mods": {
     "manual": "手动",
@@ -754,7 +860,33 @@
     "depsDesc": "此模组安装了这些依赖。也一并删除吗？",
     "depsDeleteAll": "全部删除",
     "depsDeleteSelected": "删除所选",
-    "depsKeep": "不删除"
+    "depsKeep": "不删除",
+    "lock": "锁定此版本",
+    "unlock": "已锁定：更新会跳过此模组。点击解锁",
+    "updateTitle": "更新模组",
+    "updatePicked": "更新（{n}）",
+    "updateHint": "如果出错，这些模组都会恢复到当前版本。",
+    "updateSome": "已更新 {n}/{total}。其余请从其页面下载。",
+    "selectAll": "全选",
+    "neededTitle": "移除 {name}？",
+    "needed": "以下模组需要它，移除后将无法使用：",
+    "removeAnyway": "仍然移除",
+    "groups": {
+      "new": "新建分组",
+      "edit": "编辑分组",
+      "name": "分组名称",
+      "pick": "此分组中的模组",
+      "rest": "未分组",
+      "remove": "删除分组",
+      "hint": "删除分组不会删除模组。每个模组只属于一个分组。",
+      "toggle": "启用或停用 {name} 中的所有模组"
+    },
+    "channel": {
+      "label": "提供的更新",
+      "all": "所有版本",
+      "beta": "稳定版和测试版",
+      "release": "仅稳定版"
+    }
   },
   "skins": {
     "saved": "已保存皮肤",
@@ -800,7 +932,7 @@
       "outfits": "套装"
     },
     "outfits": {
-      "desc": "保存你正在穿戴的装饰及其颜色和位置，一键重新穿上整套。套装保存在此启动器中。",
+      "desc": "保存你正在穿戴的装饰及其颜色和位置，一键重新穿上整套。套装保存在你的 Spectra 账号中，在其他电脑上也能使用。",
       "needWardrobe": "登录 Spectra 以保存套装。",
       "name": "套装名称",
       "namePlaceholder": "为套装命名，例如 冬季",
@@ -810,7 +942,8 @@
       "worn": "已穿戴",
       "unavailable": "不可用：{n}",
       "wear": "穿上",
-      "delete": "删除 {name}"
+      "delete": "删除 {name}",
+      "onlyHere": "目前仅在此电脑上。下次打开此页面时会保存到你的账号。"
     },
     "nothingWorn": "没有披风或装饰",
     "removeConfirm": "删除？",
@@ -904,7 +1037,7 @@
   "instSettings": {
     "tabs": {
       "general": "常规",
-      "install": "安装",
+      "install": "版本与修复",
       "window": "窗口",
       "java": "Java 与内存",
       "hooks": "启动钩子",
@@ -926,18 +1059,18 @@
     "width": "宽度",
     "height": "高度",
     "customJava": "自定义 Java 安装",
-    "javaPathNote": "已保存，但引擎自行管理 Java（启动时尚未应用）。",
+    "javaPathNote": "将完全按所选使用，因此请选择此游戏支持的版本。",
     "customMemory": "自定义内存分配",
     "memory": "已分配内存",
     "customJavaArgs": "自定义 Java 参数",
     "customEnv": "环境变量",
     "addEnv": "添加变量",
-    "envNote": "已保存（引擎在启动时尚未应用这些）。",
+    "envNote": "添加到系统变量中，仅对游戏生效。",
     "customHooks": "自定义启动钩子",
     "preLaunch": "启动前",
     "preLaunchHint": "游戏开始前运行的命令。",
     "wrapper": "包装器",
-    "wrapperHint": "包装器命令（已保存，尚未应用）。",
+    "wrapperHint": "用于启动游戏的命令，例如 gamescope -f --。无法与保护功能同时使用。",
     "postExit": "退出后",
     "postExitHint": "游戏关闭后运行的命令。",
     "nameDesc": "实例的显示名称。",
@@ -957,7 +1090,10 @@
     "icon": "图标",
     "cosmeticsTitle": "Spectra 装饰",
     "cosmeticsDesc": "如果此 Minecraft 版本和加载器受支持，则使用装饰。更改将在下次启动此实例时生效。",
-    "cosmeticsGlobalOff": "装饰已在“设置 → Minecraft”中关闭。重新开启后将恢复此实例的选择。"
+    "cosmeticsGlobalOff": "装饰已在“设置 → Minecraft”中关闭。重新开启后将恢复此实例的选择。",
+    "account": "账号",
+    "accountDesc": "此实例始终使用的账号。",
+    "accountActive": "当前账号"
   },
   "iconEditor": {
     "title": "图标编辑器",
@@ -1127,7 +1263,15 @@
       "newer": "有新版本",
       "missing": "本机未安装"
     },
-    "friendsFailed": "无法加载好友。重试"
+    "friendsFailed": "无法加载好友。重试",
+    "playing": {
+      "label": "谁能看到你在玩游戏",
+      "hint": "其他人只会看到你在线。Discord 状态在设置中有单独开关。",
+      "all": "所有好友",
+      "chosen": "指定好友",
+      "nobody": "没有人",
+      "noFriends": "你还没有好友"
+    }
   },
   "chat": {
     "title": "聊天",
@@ -1229,7 +1373,32 @@
     "keepLabel": "保留",
     "keepHint": "每个实例的自动还原点数量——手动创建的永不删除"
   },
+  "sandbox": {
+    "updateLater": "更新需要稍后进行：安装更新会关闭受保护的游戏。",
+    "tab": "保护",
+    "title": "保护电脑免受模组影响",
+    "desc": "实验性功能。游戏在沙盒中运行：模组只能访问自己的实例和你选择的文件夹，无法访问其他文件和账户。",
+    "on": "已保护",
+    "network": "访问互联网",
+    "networkDesc": "服务器、皮肤以及需要下载文件的模组会用到。",
+    "folders": "文件夹访问权限",
+    "foldersDesc": "关闭的文件夹无法访问。模组可以读取和修改已开启文件夹中的所有内容。启动器自身的文件夹始终不开放。",
+    "documents": "文档",
+    "downloads": "下载",
+    "documentsReadOnly": "模组只能读取“文档”，因为其中包含 PowerShell 会运行的脚本。",
+    "addFolder": "添加文件夹",
+    "noteWindows": "首次使用时 Windows 会请求管理员权限。受保护的游戏会随启动器一起结束，因此关闭启动器窗口只会将其隐藏，直到游戏结束。",
+    "noteLinux": "需要 Bubblewrap（bwrap）。受保护的游戏会随启动器一起结束，因此关闭启动器窗口只会将其隐藏，直到游戏结束。",
+    "custom": "自定义保护",
+    "customDesc": "为此实例覆盖全局保护设置。",
+    "failedTitle": "无法在保护下启动游戏",
+    "failedDesc": "{name} 未启动，因为沙盒未能运行。如果系统请求你的许可，需要予以允许。",
+    "failedWarning": "没有保护时，模组可以访问你的所有文件。之后启动时保护仍会开启。",
+    "retry": "重试",
+    "startWithout": "仅此一次不带保护启动"
+  },
   "errors": {
+    "sandbox": "沙盒",
     "auth": "登录问题",
     "busy": "已在进行中",
     "disk_full": "磁盘已满",
@@ -1240,7 +1409,11 @@
     "not_found": "未找到",
     "panic": "内部错误",
     "permission": "没有权限",
-    "unknown": "错误"
+    "unknown": "错误",
+    "cancelled": "已取消",
+    "world_closed": "这个世界目前没有开放。请让好友重新开放并再次邀请你。",
+    "world_invite_used": "此邀请已失效，请向好友索取新的邀请。",
+    "world_sandbox": "保护功能不允许此游戏连接启动器。请在不带保护的情况下启动实例来一起游玩。"
   },
   "sync": {
     "cloud": {
@@ -1432,5 +1605,145 @@
     "editInFile": "请在文件中修改此项",
     "discardAsk": "放弃 {file} 中未保存的更改？",
     "noMatch": "没有匹配的设置。"
+  },
+  "jobs": {
+    "title": "下载",
+    "empty": "启动器打开后还没有下载过内容。",
+    "active": "进行中",
+    "finished": "已完成",
+    "failed": "未完成",
+    "clear": "清除已结束",
+    "pause": "暂停",
+    "resume": "继续",
+    "left": "剩余 {time}",
+    "files": "{done}/{total} 个文件",
+    "state": {
+      "waiting": "等待上一个任务",
+      "running": "进行中…",
+      "paused": "已暂停",
+      "done": "已完成",
+      "cancelled": "已取消，更改已撤销",
+      "failed": "失败，更改已撤销：{error}"
+    },
+    "kind": {
+      "content": "安装内容",
+      "update": "更新模组",
+      "modpack": "整合包",
+      "game": "游戏文件"
+    }
+  },
+  "files": {
+    "root": "实例文件夹",
+    "search": "在此文件夹中搜索…",
+    "add": "添加文件",
+    "newFolder": "新建文件夹",
+    "newFile": "新建文件",
+    "rename": "重命名",
+    "name": "名称",
+    "size": "大小",
+    "modified": "修改时间",
+    "empty": "此文件夹为空",
+    "taken": "已存在，未替换：{names}",
+    "deleteAsk": "删除“{name}”？此操作无法撤销。",
+    "discard": "不保存更改就关闭吗？",
+    "saved": "文件已保存",
+    "actions": "{name} 的操作"
+  },
+  "shotEditor": {
+    "edit": "编辑",
+    "crop": "裁剪",
+    "draw": "绘制",
+    "hide": "遮挡区域",
+    "rotate": "旋转",
+    "mirror": "翻转",
+    "undo": "撤销",
+    "color": "画笔颜色",
+    "width": "画笔粗细",
+    "replace": "替换原图",
+    "saveCopy": "另存副本",
+    "saved": "已保存 {name}"
+  },
+  "modgradePack": {
+    "unknownTitle": "未经检查的文件",
+    "unknown": "此整合包包含 Modrinth 和 CurseForge 上都没有的程序。它们可以在你的电脑上执行任何操作，请仅在信任作者时安装。",
+    "unknownInstall": "仍然安装"
+  },
+  "servers": {
+    "title": "服务器",
+    "subtitle": "查找服务器并加入。启动器会准备正确的游戏版本。",
+    "search": "搜索服务器…",
+    "sortLabel": "排序方式",
+    "sort": {
+      "relevance": "相关性",
+      "plays": "近期游玩",
+      "players": "在线玩家",
+      "follows": "关注最多",
+      "created": "最新",
+      "updated": "最近更新"
+    },
+    "any": "不限",
+    "kind": "类型",
+    "kinds": {
+      "vanilla": "原版",
+      "modpack": "模组"
+    },
+    "version": "游戏版本",
+    "region": "地区",
+    "languages": "语言",
+    "status": "状态",
+    "online": "在线",
+    "offline": "离线",
+    "unchecked": "尚未检查",
+    "playersOnline": "在线玩家:{n}",
+    "plays": "过去两周通过启动器加入的玩家:{n}",
+    "empty": "没有符合筛选条件的服务器。",
+    "more": "显示更多",
+    "play": "开始游戏",
+    "playOn": "使用实例",
+    "newInstance": "新实例({version})",
+    "packHint": "此服务器需要整合包 {name}。启动器会先安装它。",
+    "outdated": "服务器现在需要其他版本。使用此实例可能无法加入。",
+    "preparing": "正在准备实例。你可以关闭此窗口,游戏将不会自动启动。",
+    "copyAddress": "复制地址",
+    "openPage": "Spectra 页面",
+    "regions": {
+      "us_east": "美国东部",
+      "us_west": "美国西部",
+      "europe": "欧洲",
+      "asia": "亚洲",
+      "australia": "澳大利亚",
+      "south_america": "南美洲",
+      "middle_east": "中东",
+      "russia": "俄罗斯"
+    }
+  },
+  "friendWorld": {
+    "inviteFriends": "邀请好友",
+    "inviteTitle": "邀请加入你的世界",
+    "inviteDesc": "好友通过 Spectra 加入，无需服务器。在你关闭世界之前，只有受邀的人可以通过互联网进入。与所有对局域网开放的世界一样，你本地网络中的任何人也可以加入。",
+    "invite": "邀请",
+    "sent": "已邀请",
+    "signIn": "登录 Spectra 账户即可邀请好友。",
+    "needs": "你们需要相同的 Minecraft 版本和模组，并且都已购买游戏。",
+    "stop": "停止共享",
+    "hide": "隐藏我的 IP 地址",
+    "hidden": "所有数据都经过 Spectra 的中继服务器，可能会慢一些。服务器无法读取内容。",
+    "shown": "两台电脑直接连接，因此好友可以看到你的 IP 地址。",
+    "message": "世界邀请",
+    "joinTitle": "加入好友的世界",
+    "joinDesc": "游戏会启动并自动加入。",
+    "installFirst": "请先安装好友正在玩的整合包。",
+    "noInstance": "你需要一个 {loader} {version} 实例。请新建一个，或让好友分享他的实例。",
+    "install": "安装整合包",
+    "connecting": "正在连接好友…",
+    "howTo": "想让好友进入你的世界？先在游戏中对局域网开放，再在这里邀请他们。",
+    "isOpen": "你的世界已开放。好友可以通过 Spectra 加入。"
+  },
+  "packVersion": {
+    "menu": "整合包版本",
+    "title": "更换整合包版本",
+    "otherGame": "此版本适用于 Minecraft {to}，你使用的是 {from}。",
+    "otherGameHint": "请先备份世界：在其他游戏版本中打开后，可能无法再用于旧版本。你自己添加的模组可能会失效。",
+    "done": "整合包版本已更换"
   }
 }

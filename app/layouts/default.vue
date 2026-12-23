@@ -64,6 +64,9 @@
     <OnboardingModal />
     <SyncAnnouncementModal />
     <AddonInstallModal />
+    <ServerJoinModal />
+    <WorldInviteModal />
+    <WorldJoinModal />
 
     <Transition name="fade">
       <div v-if="dragging" class="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-black/70">
@@ -88,6 +91,7 @@ import { getCurrentWebview } from '@tauri-apps/api/webview'
 import type { UnlistenFn } from '@tauri-apps/api/event'
 import type { Instance } from '~/types/launcher'
 
+const addons = useAddonsStore()
 const instances = useInstancesStore()
 const accounts = useAccountStore()
 const spectra = useSpectraAccount()
@@ -123,7 +127,7 @@ onMounted(async () => {
 onBeforeUnmount(() => unlistenDrop?.())
 
 async function handleDrop(paths: string[]) {
-  const wanted = paths.filter(p => /\.(mrpack|zip|jar)$/i.test(p))
+  const wanted = paths.filter(p => /\.(mrpack|zip|jar|litematic|schem|schematic|nbt)$/i.test(p))
   if (!wanted.length) return
   try {
     const res = await invoke<{ instances: Instance[], added: number, skipped: number }>('import_dropped', {
@@ -165,6 +169,11 @@ const allMenu: MenuItem[] = [
     icon: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18z"/>',
   },
   {
+    to: '/servers',
+    label: 'nav.servers',
+    icon: '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>',
+  },
+  {
     to: '/screenshots',
     label: 'nav.screenshots',
     icon: '<rect x="3" y="3" width="18" height="18" rx="2.5"/><circle cx="8.5" cy="8.5" r="1.6"/><path d="M21 15l-5-5L5 21"/>',
@@ -181,7 +190,8 @@ const allMenu: MenuItem[] = [
   },
 ]
 
-const menu = allMenu.filter(i => i.to !== '/settings')
+// The list of servers is part of the website's catalog, which may be closed to this player.
+const menu = computed(() => allMenu.filter(i => i.to !== '/settings' && (i.to !== '/servers' || addons.available)))
 const settingsItem = allMenu.find(i => i.to === '/settings')!
 
 const recent = computed(() =>

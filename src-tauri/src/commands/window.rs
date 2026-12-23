@@ -23,6 +23,18 @@ pub fn show_main(app: &AppHandle) {
     }
 }
 
+/// A sandboxed game ends with the launcher, before it can save the world, and friends playing
+/// together lose the connection.
+#[tauri::command]
+pub fn game_ends_with_launcher(app: AppHandle) -> bool {
+    holds_game(&app)
+}
+
+fn holds_game(app: &AppHandle) -> bool {
+    super::friend_world::in_use()
+        || app.try_state::<AppState>().is_some_and(|s| s.sandboxed.lock().is_ok_and(|games| !games.is_empty()))
+}
+
 pub fn setup_main(app: &AppHandle) {
     let Some(window) = app.get_webview_window("main") else { return };
     if settings::load().is_ok_and(|s| s.start_maximized) {
@@ -33,7 +45,12 @@ pub fn setup_main(app: &AppHandle) {
         if let WindowEvent::CloseRequested { api, .. } = event {
             // Without a tray icon there would be no way back and no way to quit.
             let background = settings::load().is_ok_and(|s| s.close_to_background);
-            if background && handle.app_handle().tray_by_id(TRAY).is_some() {
+            // The window comes back once the game is over.
+            if holds_game(handle.app_handle()) {
+                api.prevent_close();
+                AWAY_FOR_GAME.store(true, Ordering::SeqCst);
+                let _ = handle.hide();
+            } else if background && handle.app_handle().tray_by_id(TRAY).is_some() {
                 api.prevent_close();
                 let _ = handle.hide();
             }
@@ -79,6 +96,7 @@ fn sync_tray(app: &AppHandle, open_label: &str, quit_label: &str) -> tauri::Resu
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "open" => show_main(app),
+            "quit" if holds_game(app) => show_main(app),
             "quit" => app.exit(0),
             _ => {}
         })

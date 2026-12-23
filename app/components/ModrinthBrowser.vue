@@ -34,7 +34,7 @@
               class="w-36"
             />
             <USelect v-model="sort" :items="sortItems" value-key="value" class="w-36" />
-            <UButtonGroup size="sm">
+            <UFieldGroup size="sm">
               <UButton
                 :color="view === 'grid' ? 'primary' : 'neutral'"
                 :variant="view === 'grid' ? 'subtle' : 'ghost'"
@@ -56,7 +56,7 @@
                 :title="$t('modrinth.density')"
                 @click="() => { density = density === 'compact' ? 'cosy' : 'compact' }"
               />
-            </UButtonGroup>
+            </UFieldGroup>
             <UButton
               icon="i-lucide-sliders-horizontal"
               :color="showFilters ? 'primary' : 'neutral'"
@@ -86,7 +86,7 @@
         </div>
 
         <div v-if="recentForProvider.length && !query" class="flex items-center gap-2 overflow-x-auto border-b border-default py-2" :class="gutter">
-          <span class="shrink-0 text-[10px] font-semibold tracking-[0.14em] text-neutral-500 uppercase">{{ $t('modrinth.recent') }}</span>
+          <span class="shrink-0 text-[11px] font-semibold tracking-[0.14em] text-neutral-500 uppercase">{{ $t('modrinth.recent') }}</span>
           <button
             v-for="hit in recentForProvider"
             :key="hit.project_id"
@@ -301,7 +301,7 @@
                     :loading="uninstalling"
                     :disabled="busy"
                     :title="$t('common.remove')"
-                    @click="doUninstall"
+                    @click="doUninstall()"
                   />
                 </template>
                 <UButton
@@ -387,12 +387,23 @@
                     {{ $t('modrinth.tabGallery') }}
                     <span v-if="gallery.length" class="text-[11px] text-neutral-500">{{ gallery.length }}</span>
                   </button>
+                  <UButton
+                    v-if="detailTab === 'description' && !loadingBody"
+                    class="ml-auto"
+                    icon="i-lucide-languages"
+                    color="neutral"
+                    variant="ghost"
+                    size="xs"
+                    :loading="translating"
+                    :label="$t(translatedHtml ? 'modrinth.showOriginal' : 'modrinth.translate')"
+                    @click="translate"
+                  />
                 </div>
 
                 <div v-if="loadingBody" class="py-8 text-center text-sm text-muted">{{ $t('common.loading') }}</div>
 
                 <div v-else-if="detailTab === 'description'">
-                  <div v-if="bodyHtml" class="mk-md" v-html="bodyHtml" />
+                  <div v-if="translatedHtml || bodyHtml" class="mk-md" v-html="translatedHtml || bodyHtml" />
                   <p v-else class="py-6 text-center text-sm text-muted">{{ selected.description }}</p>
                 </div>
 
@@ -451,6 +462,19 @@
       </div>
     </template>
   </UModal>
+
+  <UModal :open="!!neededBy.length" :title="$t('mods.neededTitle', { name: selectedInstalled?.name ?? '' })" :ui="{ content: 'max-w-md' }" @update:open="neededBy = []">
+    <template #body>
+      <p class="text-sm text-warning">{{ $t('mods.needed') }}</p>
+      <ul class="mt-1 list-inside list-disc text-sm text-toned"><li v-for="name in neededBy" :key="name">{{ name }}</li></ul>
+    </template>
+    <template #footer>
+      <div class="flex w-full justify-end gap-2">
+        <UButton variant="ghost" color="neutral" :label="$t('common.cancel')" @click="neededBy = []" />
+        <UButton color="error" icon="i-lucide-trash-2" :label="$t('mods.removeAnyway')" @click="doUninstall(true)" />
+      </div>
+    </template>
+  </UModal>
 </template>
 
 <script setup lang="ts">
@@ -475,17 +499,17 @@ const blockedModal = useBlockedModsModal()
 const meta = useMinecraftMeta()
 
 const providerLabels: Record<ContentProvider, string> = { modrinth: 'Modrinth', curseforge: 'CurseForge', spectra: 'Spectra' }
-const provider = ref<ContentProvider>('modrinth')
+const kind = computed(() => config.value?.kind ?? 'mod')
+const provider = ref<ContentProvider>(ONLY_IN[kind.value] ?? 'modrinth')
 const cfEnabled = ref(false)
 const providerItems = computed(() => (Object.keys(providerLabels) as ContentProvider[])
-  .filter(source => source !== 'curseforge' || cfEnabled.value)
+  .filter(source => (ONLY_IN[kind.value] ?? source) === source && (source !== 'curseforge' || cfEnabled.value))
   .map(value => ({ label: providerLabels[value], value })))
 const instances = useInstancesStore()
 const activity = useActivityCenter()
 const toast = useToast()
 const { t } = useI18n()
 
-const kind = computed(() => config.value?.kind ?? 'mod')
 const mode = computed(() => config.value?.mode ?? 'install')
 const showLoaderFilter = computed(() => usesLoaderFilter(kind.value))
 
@@ -579,6 +603,9 @@ const progressLabel = computed(() => {
 const showAllVersions = ref(false)
 
 const {
+  translatedHtml,
+  translating,
+  toggleTranslation,
   bodyHtml,
   loadingBody,
   detailTab,
@@ -874,6 +901,14 @@ async function loadVersions(hit: ModrinthHit, source: ContentProvider, isCurrent
   }
 }
 
+async function translate() {
+  try {
+    await toggleTranslation(selected.value?.title, selected.value?.description)
+  } catch {
+    toast.add({ title: t('modrinth.translateFailed'), color: 'error' })
+  }
+}
+
 function selectHit(hit: ModrinthHit) {
   const source = provider.value
   rememberRecent(hit, source)
@@ -883,6 +918,7 @@ function selectHit(hit: ModrinthHit) {
   showAllVersions.value = false
   detailAuthor.value = null
   bodyHtml.value = ''
+  translatedHtml.value = ''
   gallery.value = []
   galleryIndex.value = null
   detailTab.value = 'description'
@@ -964,13 +1000,24 @@ function openProjectPage(hit: ModrinthHit) {
   openUrl(url).catch(() => {  })
 }
 
-async function doUninstall() {
+const neededBy = ref<string[]>([])
+
+async function doUninstall(sure = false) {
   const cfg = config.value
   const hit = selected.value
   const item = selectedInstalled.value
   if (!cfg?.instanceId || !hit || !item || busy.value) return
   const name = item.name || hit.title
   uninstalling.value = true
+  if (!sure) {
+    const need = await invoke<{ name: string }[]>('mods_that_need', { instanceId: cfg.instanceId, filenames: [item.filename] }).catch(() => [])
+    neededBy.value = need.map(n => n.name)
+    if (need.length) {
+      uninstalling.value = false
+      return
+    }
+  }
+  neededBy.value = []
   const taskId = activity.startTask(t('activity.uninstallingMod', { name }))
   try {
     await invoke('delete_mod', { instanceId: cfg.instanceId, filename: item.filename })
@@ -996,11 +1043,11 @@ async function applyConfig() {
   loadPrefs()
   clearPicked()
   const cfg = config.value
-  provider.value = 'modrinth'
+  provider.value = ONLY_IN[cfg.kind] ?? 'modrinth'
   curseforge.enabled().then(v => (cfEnabled.value = v)).catch(() => (cfEnabled.value = false))
   query.value = cfg.query ?? ''
   if (cfg.query) sort.value = 'relevance'
-  gameVersion.value = cfg.gameVersion ?? ANY
+  gameVersion.value = (cfg.kind !== 'schematic' && cfg.gameVersion) || ANY
   loader.value = usesLoaderFilter(cfg.kind) ? (cfg.loader ?? ANY) : ANY
   selectedCategories.value = []
   showFilters.value = false

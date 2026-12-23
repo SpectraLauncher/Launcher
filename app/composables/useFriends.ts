@@ -38,12 +38,14 @@ export const useFriends = () => {
         incoming: FriendRequest[]
         outgoing: FriendRequest[]
         presence: PresenceMode
+        playingFor?: string[] | null
       }>('GET', '/api/friends')
       friends.value = [...res.friends].sort((x, y) =>
         (RANK[x.status] ?? 9) - (RANK[y.status] ?? 9) || personLabel(x).localeCompare(personLabel(y)))
       incoming.value = res.incoming
       outgoing.value = res.outgoing
       account.presence.value = res.presence ?? 'visible'
+      account.playingFor.value = res.playingFor ?? null
       error.value = ''
     } catch (e) {
       error.value = errorText(e)

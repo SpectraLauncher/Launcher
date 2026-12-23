@@ -1,6 +1,6 @@
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { invoke } from '@tauri-apps/api/core'
-import type { MultiProgress, ExitInfo, CrashInfo, ModpackProgress } from '~/types/launcher'
+import type { MultiProgress, ExitInfo, CrashInfo } from '~/types/launcher'
 
 interface ConsoleChunk { lines: string[], cursor: number, reset: boolean }
 
@@ -28,7 +28,6 @@ export const useActivityCenter = () => {
   const activities = useState<Record<string, Activity>>('mc-activities', () => ({}))
   const logs = useState<Record<string, string[]>>('mc-logs', () => ({}))
   const crashes = useState<Record<string, CrashInfo>>('mc-crashes', () => ({}))
-  const modpack = useState<{ name: string, current: number, total: number } | null>('mc-modpack', () => null)
   const tasks = useState<Record<string, string>>('mc-tasks', () => ({}))
 
   function startTask(label: string): string {
@@ -108,15 +107,6 @@ export const useActivityCenter = () => {
             crashInstance.value = iid
             crashOpen.value = true
           }),
-          await listen<ModpackProgress>('modrinth://modpack-progress', (e) => {
-            const { name, current, total } = e.payload
-            modpack.value = { name, current, total }
-            if (total > 0 && current >= total) {
-              setTimeout(() => {
-                if (modpack.value && modpack.value.current >= modpack.value.total) modpack.value = null
-              }, 1500)
-            }
-          }),
         )
       })()
     }
@@ -168,5 +158,5 @@ export const useActivityCenter = () => {
     crashes.value = next
   }
 
-  return { activities, logs, tasks, taskLabels, startTask, endTask, withTask, attach, detach, list, top, activityFor, logsFor, clear, clearLog, markRunning, modpack, crashOpen, crashInstance, crashFor, clearCrash }
+  return { activities, logs, tasks, taskLabels, startTask, endTask, withTask, attach, detach, list, top, activityFor, logsFor, clear, clearLog, markRunning, crashOpen, crashInstance, crashFor, clearCrash }
 }

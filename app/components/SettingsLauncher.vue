@@ -1,23 +1,6 @@
 <template>
   <template v-if="s">
     <SettingsGroup :title="$t('settings.heads.general')">
-      <SettingsRow v-for="key in SWITCHES" :id="key" :key="key" :keys="[key]" :wip="key === 'crash_reports'">
-        <USwitch v-model="s[key]" :aria-label="$t(SETTINGS[key].title)" />
-      </SettingsRow>
-      <SettingsRow v-if="sponsor.sponsors.length" id="sponsor">
-        <USwitch
-          :model-value="!sponsor.dismissed.value"
-          :aria-label="$t(SETTINGS.sponsor.title)"
-          @update:model-value="(on: boolean) => { on ? sponsor.restore() : sponsor.dismiss() }"
-        />
-      </SettingsRow>
-      <SettingsRow id="terms">
-        <UButton color="neutral" variant="soft" size="sm" trailing-icon="i-lucide-arrow-up-right" :label="$t('settings.launcher.termsOpen')" @click="run(() => openExternal(`${SPECTRA_SITE}/terms`))" />
-        <UButton color="neutral" variant="soft" size="sm" trailing-icon="i-lucide-arrow-up-right" :label="$t('settings.launcher.privacyOpen')" @click="run(() => openExternal(`${SPECTRA_SITE}/privacy`))" />
-      </SettingsRow>
-    </SettingsGroup>
-
-    <SettingsGroup :title="$t('settings.heads.system')">
       <SettingsRow id="start_maximized" :keys="['start_maximized']">
         <USwitch v-model="s.start_maximized" :aria-label="$t(SETTINGS.start_maximized.title)" />
       </SettingsRow>
@@ -44,12 +27,33 @@
       </SettingsRow>
     </SettingsGroup>
 
+    <SettingsGroup :title="$t('settings.heads.privacy')">
+      <SettingsRow v-for="key in SWITCHES" :id="key" :key="key" :keys="[key]">
+        <USwitch v-model="s[key]" :aria-label="$t(SETTINGS[key].title)" />
+      </SettingsRow>
+      <SettingsRow v-if="sponsor.sponsors.length" id="sponsor">
+        <USwitch
+          :model-value="!sponsor.dismissed.value"
+          :aria-label="$t(SETTINGS.sponsor.title)"
+          @update:model-value="(on: boolean) => { on ? sponsor.restore() : sponsor.dismiss() }"
+        />
+      </SettingsRow>
+      <SettingsRow id="terms">
+        <UButton color="neutral" variant="soft" size="sm" trailing-icon="i-lucide-arrow-up-right" :label="$t('settings.launcher.termsOpen')" @click="run(() => openExternal(`${SPECTRA_SITE}/terms`))" />
+        <UButton color="neutral" variant="soft" size="sm" trailing-icon="i-lucide-arrow-up-right" :label="$t('settings.launcher.privacyOpen')" @click="run(() => openExternal(`${SPECTRA_SITE}/privacy`))" />
+      </SettingsRow>
+    </SettingsGroup>
+
     <SettingsGroup :title="$t('settings.heads.folders')">
       <SettingsRow id="folder">
         <template #desc>
           <p class="mt-0.5 truncate font-mono text-xs text-muted" :title="folder">{{ folder }}</p>
         </template>
         <UButton icon="i-lucide-folder-open" color="neutral" variant="soft" size="sm" :label="$t('settings.open')" @click="run(() => invoke('open_storage_folder', { key: 'root' }))" />
+        <DataFolderMove v-if="movable" />
+        <template v-if="inOnedrive" #below>
+          <p class="text-[13px] text-warning">{{ $t('settings.launcher.onedrive') }}</p>
+        </template>
       </SettingsRow>
     </SettingsGroup>
   </template>
@@ -62,6 +66,8 @@ const SWITCHES = ['discord_rpc', 'track_playtime', 'share_activity', 'crash_repo
 
 const { t } = useI18n()
 const { settings: s, save } = useSettings()
+const inOnedrive = ref(false)
+invoke<boolean>('in_onedrive').then(v => (inOnedrive.value = v)).catch(() => {})
 const sponsor = useSponsor()
 const telemetry = useTelemetry()
 const updateTray = useTray()
@@ -93,8 +99,11 @@ watch(() => s.value?.anonymous_stats, (on, before) => {
 })
 
 const folder = ref('')
+const movable = ref(false)
 onMounted(async () => {
-  folder.value = (await invoke<{ data_root: string }>('get_launcher_paths').catch(() => null))?.data_root ?? ''
+  const paths = await invoke<{ data_root: string, fixed?: boolean }>('get_launcher_paths').catch(() => null)
+  folder.value = paths?.data_root ?? ''
+  movable.value = !!paths && !paths.fixed
 })
 
 async function run(fn: () => Promise<unknown>) {

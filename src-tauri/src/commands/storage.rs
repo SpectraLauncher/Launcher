@@ -24,6 +24,8 @@ pub struct InstanceUsage {
 #[derive(Serialize)]
 pub struct StorageUsage {
     pub total: u64,
+    /// What the mods shared by instances would take more as separate copies.
+    pub shared: u64,
     pub entries: Vec<StorageEntry>,
     pub instances: Vec<InstanceUsage>,
 }
@@ -36,21 +38,22 @@ fn folder(key: &str) -> Option<PathBuf> {
         "instances" => paths::instances_dir(),
         "assets" => paths::shared_assets_dir(),
         "libraries" => paths::shared_libraries_dir(),
+        "versions" => paths::versions_dir(),
         "runtimes" => paths::runtimes_dir(),
         "cache" => paths::cache_dir(),
         "shared" => paths::shared_sync_dir(),
         "skins" => paths::skins_dir(),
         "addons" => paths::addons_dir(),
         "logs" => paths::logs_dir(),
+        "template" => paths::template_dir(),
         _ => return None,
     })
 }
 
-const ENTRIES: &[&str] = &["assets", "libraries", "runtimes", "cache", "shared", "skins", "addons", "logs"];
+const ENTRIES: &[&str] = &["assets", "libraries", "versions", "runtimes", "cache", "shared", "skins", "addons", "logs"];
 
-/// Links are not followed: instances point at the shared assets and libraries,
-/// which would otherwise be counted once per instance.
-fn size_of(dir: &Path) -> u64 {
+/// Links are not followed, so nothing outside the folder is counted.
+pub fn size_of(dir: &Path) -> u64 {
     let Ok(entries) = std::fs::read_dir(dir) else { return 0 };
     entries
         .flatten()
@@ -89,7 +92,8 @@ pub async fn storage_usage() -> AppResult<StorageUsage> {
         instances.sort_by(|a, b| b.bytes.cmp(&a.bytes));
 
         let total = entries.iter().map(|e| e.bytes).sum::<u64>() + instances.iter().map(|i| i.bytes).sum::<u64>();
-        Ok(StorageUsage { total, entries, instances })
+        let shared = super::shared_files::saved();
+        Ok(StorageUsage { total: total.saturating_sub(shared), shared, entries, instances })
     })
     .await
 }
@@ -157,6 +161,9 @@ pub struct SystemInfo {
     pub cpu: Option<String>,
     pub memory_mb: u64,
 }
+
+#[tauri::command]
+pub fn in_onedrive() -> bool { paths::in_onedrive(&paths::data_root()) }
 
 #[tauri::command]
 pub async fn get_system_info() -> AppResult<SystemInfo> {

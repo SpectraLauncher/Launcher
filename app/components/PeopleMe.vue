@@ -35,6 +35,31 @@
         <UIcon v-if="account.presence.value === m" name="i-lucide-check" class="mt-0.5 size-4 shrink-0 text-primary" />
       </label>
     </fieldset>
+
+    <fieldset class="mt-7" :disabled="busy">
+      <legend class="mb-1 text-[15px] font-semibold text-highlighted">{{ $t('spectra.playing.label') }}</legend>
+      <p class="mb-2 text-[13px] text-muted">{{ $t('spectra.playing.hint') }}</p>
+      <label
+        v-for="who in (['all', 'chosen', 'nobody'] as const)"
+        :key="who"
+        class="relative -mx-3 flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-highlighted transition-colors has-focus-visible:outline-2 has-focus-visible:outline-primary"
+        :class="audience === who ? 'bg-primary/10' : 'hover:bg-elevated'"
+      >
+        <input :checked="audience === who" type="radio" name="playing-for" :value="who" class="sr-only" @change="pickAudience(who)">
+        <span class="min-w-0 flex-1">{{ $t(`spectra.playing.${who}`) }}</span>
+        <UIcon v-if="audience === who" name="i-lucide-check" class="size-4 shrink-0 text-primary" />
+      </label>
+      <div v-if="audience === 'chosen'" class="mt-2 space-y-2">
+        <UCheckbox
+          v-for="friend in friends"
+          :key="friend.id"
+          :model-value="account.playingFor.value?.includes(friend.id) ?? false"
+          :label="personLabel(friend)"
+          @update:model-value="toggleFriend(friend.id)"
+        />
+        <p v-if="!friends.length" class="text-[13px] text-muted">{{ $t('spectra.playing.noFriends') }}</p>
+      </div>
+    </fieldset>
     <p v-if="error" role="alert" class="mt-3 text-[13px] text-error">{{ error }}</p>
 
     <div class="mt-auto pt-8">
@@ -51,11 +76,33 @@ const account = useSpectraAccount()
 const busy = ref(false)
 const error = ref('')
 
-async function setPresence(mode: PresenceMode) {
+const { friends } = useFriends()
+// An empty list means nobody, unless the player is just about to choose.
+const choosing = ref(false)
+const audience = computed(() => {
+  const chosen = account.playingFor.value
+  if (!chosen) return 'all'
+  return chosen.length || choosing.value ? 'chosen' : 'nobody'
+})
+
+async function pickAudience(who: 'all' | 'chosen' | 'nobody') {
+  choosing.value = who === 'chosen'
+  await save(() => account.setPlayingFor(who === 'all' ? null : []))
+}
+
+function toggleFriend(id: string) {
+  const chosen = account.playingFor.value ?? []
+  choosing.value = true
+  return save(() => account.setPlayingFor(chosen.includes(id) ? chosen.filter(f => f !== id) : [...chosen, id]))
+}
+
+const setPresence = (mode: PresenceMode) => save(() => account.setPresence(mode))
+
+async function save(change: () => Promise<unknown>) {
   busy.value = true
   error.value = ''
   try {
-    await account.setPresence(mode)
+    await change()
   } catch (e) {
     error.value = errorText(e)
   } finally {

@@ -146,7 +146,7 @@ pub async fn import_dropped(
             continue;
         }
 
-        if (ext == "jar" || ext == "zip") && instance_id.is_some() {
+        if (ext == "jar" || ext == "zip" || is_schematic(&ext)) && instance_id.is_some() {
             let id = instance_id.as_deref().unwrap();
             if copy_dropped_content(id, &path).is_ok() {
                 result.added += 1;
@@ -160,6 +160,10 @@ pub async fn import_dropped(
     Ok(result)
 }
 
+fn is_schematic(ext: &str) -> bool {
+    super::mods::SCHEMATICS.iter().any(|known| known[1..] == *ext)
+}
+
 fn is_instance_archive(path: &Path) -> bool {
     let Ok(bytes) = std::fs::read(path) else { return false };
     let Ok(mut z) = zip::ZipArchive::new(Cursor::new(bytes)) else { return false };
@@ -171,10 +175,14 @@ fn is_instance_archive(path: &Path) -> bool {
 fn copy_dropped_content(instance_id: &str, path: &Path) -> AppResult<()> {
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).ok_or("bad filename")?;
     let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
-    let folder = if ext == "jar" { "mods" } else { sniff_zip_folder(path) };
+    if ext == "zip" && super::maps::is_map(path) {
+        super::maps::unpack(instance_id, std::fs::read(path)?, name.trim_end_matches(".zip"))?;
+        return Ok(());
+    }
+    let folder = if is_schematic(&ext) { "schematics" } else if ext == "jar" { "mods" } else { sniff_zip_folder(path) };
     let dir = paths::instance_game_dir(instance_id).join(folder);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    std::fs::copy(path, dir.join(&name)).map_err(|e| e.to_string())?;
+    crate::commands::jobs::write(&dir.join(&name), &std::fs::read(path)?)?;
     Ok(())
 }
 

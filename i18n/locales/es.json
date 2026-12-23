@@ -6,7 +6,8 @@
     "skins": "Skins",
     "settings": "Ajustes",
     "lastPlayed": "Jugado por última vez",
-    "newInstance": "Nueva instancia"
+    "newInstance": "Nueva instancia",
+    "servers": "Servidores"
   },
   "instanceCard": {
     "title": "Jugado por última vez",
@@ -79,7 +80,7 @@
   "library": {
     "title": "Biblioteca",
     "count": "{n} en tu biblioteca",
-    "search": "Buscar instancias...",
+    "search": "Buscar instancias y ajustes...",
     "allLoaders": "Todos los cargadores",
     "ungrouped": "Sin grupo",
     "empty": "Aún no hay instancias",
@@ -136,13 +137,15 @@
       "worlds": "Mundos",
       "screenshots": "Capturas",
       "servers": "Servidores",
-      "configs": "Configuración",
+      "configs": "Ajustes de mods",
       "logs": "Registros",
       "settings": "Ajustes",
       "share": "Compartir",
-      "snapshots": "Puntos de restauración"
+      "snapshots": "Puntos de restauración",
+      "files": "Archivos",
+      "schematics": "Esquemas"
     },
-    "modsHint": "La gestión de mods llegará pronto; por ahora puedes añadir mods desde Modrinth.",
+    "modsHint": "Aún no hay mods. Añade algunos desde Modrinth o CurseForge.",
     "playtime": "Tiempo de juego",
     "updateAvailable": "Nueva versión del modpack disponible: {v}",
     "showChangelog": "Registro de cambios",
@@ -155,7 +158,8 @@
     "changeIcon": "Cambiar icono",
     "iconChanged": "Icono cambiado",
     "packUpdate": "Ya está la revisión {n} de este paquete compartido",
-    "packUpdateHint": "Se reemplazan los mods y la configuración del paquete. Tus propios mods se quedan."
+    "packUpdateHint": "Se reemplazan los mods y la configuración del paquete. Tus propios mods se quedan.",
+    "playAs": "Jugar como…"
   },
   "common": {
     "save": "Guardar",
@@ -182,7 +186,10 @@
     "share": "Compartir",
     "shareHint": "Subir a mclo.gs y copiar el enlace",
     "shared": "Registro subido a mclo.gs (enlace copiado)",
-    "openLink": "Abrir"
+    "openLink": "Abrir",
+    "diagnostics": "Paquete de diagnóstico",
+    "diagnosticsHint": "Guarda en un archivo los registros, informes de fallos, la lista de mods y datos básicos del equipo. Se quitan nombres de jugadores, claves de sesión y la ruta de tu carpeta.",
+    "diagnosticsSaved": "Paquete de diagnóstico guardado"
   },
   "crash": {
     "title": "Minecraft se cerró inesperadamente",
@@ -191,8 +198,66 @@
     "noReport": "No se generó ningún informe de fallo.",
     "loadError": "No se pudo cargar el informe de fallo.",
     "share": "Compartir en mclo.gs",
+    "send": "Enviar a Spectra",
+    "sendHint": "Envía el informe de fallo y el registro del launcher, lo que nos ayuda a corregir errores. Antes se quitan los nombres de jugadores, las claves de inicio de sesión y la ruta de tu carpeta.",
+    "sent": "Enviado, número {id}",
     "openLogs": "Ver en Registros",
-    "dismiss": "Descartar"
+    "dismiss": "Descartar",
+    "cause": {
+      "native": {
+        "title": "Falló la propia Java",
+        "text": "Minecraft no tuvo tiempo de escribir su informe. En ese momento el juego estaba en el archivo indicado abajo. Suele deberse al controlador gráfico, a un mod con archivos nativos propios o a un programa que dibuja sobre el juego (Discord, RivaTuner, grabación)."
+      },
+      "java_option": {
+        "title": "Java no conoce una de las opciones",
+        "text": "Revisa los argumentos de Java en los ajustes de la instancia y del launcher y quita el que aparece abajo."
+      },
+      "closing": {
+        "title": "El juego falló al cerrarse",
+        "text": "Ya habías salido, así que no interrumpió la partida. Si se repite, algún mod no deja que el juego se cierre."
+      },
+      "damaged": {
+        "title": "Archivos de mods dañados",
+        "text": "Estos archivos no se pueden leer completos. Volver a descargarlos debería arreglarlo."
+      },
+      "memory": {
+        "title": "El juego se quedó sin memoria",
+        "text": "Da más memoria a esta instancia en sus ajustes."
+      },
+      "no_memory_for_java": {
+        "title": "El equipo no tiene memoria libre suficiente",
+        "text": "Cierra otros programas o reduce la memoria de esta instancia."
+      },
+      "java": {
+        "title": "Versión de Java incorrecta",
+        "text": "El juego o un mod necesita un Java más nuevo. Desactiva tu Java en los ajustes de la instancia y el launcher elegirá el correcto."
+      },
+      "disk": {
+        "title": "El disco está lleno",
+        "text": "Libera espacio y vuelve a abrir el juego."
+      },
+      "dependencies": {
+        "title": "A los mods les falta algo o no son compatibles",
+        "text": "Esto dice el cargador de mods:"
+      },
+      "duplicates": {
+        "title": "El mismo mod está instalado dos veces",
+        "text": "Quita la copia sobrante en la pestaña Contenido."
+      },
+      "graphics": {
+        "title": "Problema con el controlador gráfico",
+        "text": "Actualiza el controlador desde la web del fabricante de tu gráfica y reinicia el equipo."
+      },
+      "mod": {
+        "title": "Probablemente lo causó un mod",
+        "text": "Actualízalo, cambia su versión o desactívalo y mira si el juego se abre."
+      }
+    },
+    "checking": "Buscando la causa…",
+    "unknownCause": "No se reconoció la causa. El informe de abajo puede ayudar.",
+    "downloadAgain": "Descargar de nuevo",
+    "downloadedAgain": "Descargado de nuevo. Ya puedes abrir el juego.",
+    "ownMod": "{name} se añadió a mano; reemplázalo tú."
   },
   "quickPlay": {
     "playWorld": "Juego rápido",
@@ -241,7 +306,9 @@
     "optionalDisabled": "Exportar mods desactivados como opcionales",
     "optionalDisabledDesc": "Incluir los mods .disabled en el paquete marcados como opcionales.",
     "exportBtn": "Exportar",
-    "done": "Instancia exportada"
+    "done": "Instancia exportada",
+    "packwizDesc": "Archivos de texto que puedes guardar en git.",
+    "packwizHint": "Los mods encontrados en Modrinth y CurseForge se enlazan; el resto se añade como archivos."
   },
   "modlist": {
     "title": "Exportar lista de mods",
@@ -460,7 +527,7 @@
       "discord_rpc": "Discord Rich Presence",
       "discord_rpcDesc": "Mostrar a qué juegas en Discord.",
       "crash_reports": "Informes de fallos",
-      "crash_reportsDesc": "Enviar informes de fallos anónimos para ayudar a corregir errores.",
+      "crash_reportsDesc": "Tras un fallo, ofrecer enviar el informe y el registro del launcher a Spectra. No se envía nada hasta que hagas clic, y antes se quitan los nombres de jugadores, las claves de inicio de sesión y la ruta de tu carpeta.",
       "anonymous_stats": "Estadísticas anónimas",
       "anonymous_statsDesc": "Comparte estadísticas de uso anónimas para ayudar a mejorar el launcher. Los datos recopilados son: nombre del sistema operativo, versión del launcher, versión de Minecraft lanzada, nombre del mod loader, idioma de la interfaz y funciones del launcher utilizadas. No se envían datos personales — esta información se usa únicamente para saber qué funciones vale la pena desarrollar y cuáles son prescindibles."
     },
@@ -470,7 +537,7 @@
       "noJava": "No se detectaron instalaciones de Java.",
       "isDefault": "Predeterminada",
       "defaultPath": "Ruta de Java predeterminada",
-      "defaultPathHint": "Se usa cuando una instancia no tiene ninguna (el motor sigue gestionando Java por sí mismo).",
+      "defaultPathHint": "La usan los juegos hechos para esta versión de Java. Los demás reciben el Java adecuado del launcher, y el Java elegido para una instancia tiene prioridad.",
       "installed": "Versiones de Java instaladas",
       "autoHint": "El launcher descarga por sí solo el Java que necesita el juego. Estas son las versiones encontradas en este equipo.",
       "launcherFolder": "Carpeta del launcher",
@@ -497,16 +564,15 @@
     "refresh": "Actualizar",
     "open": "Abrir",
     "browse": "Examinar…",
-    "notYet": "Aún sin efecto",
     "heads": {
       "general": "General",
-      "system": "Sistema",
       "folders": "Carpetas y archivos",
       "colours": "Colores",
       "game": "Juego",
       "content": "Contenido",
-      "process": "Proceso",
-      "devTools": "Herramientas de desarrollo"
+      "devTools": "Herramientas de desarrollo",
+      "privacy": "Privacidad",
+      "advanced": "Avanzado"
     },
     "launcher": {
       "terms": "Términos y privacidad",
@@ -538,7 +604,28 @@
         "stable": "Estable",
         "ultraviolet": "Ultraviolet (beta)"
       },
-      "folder": "Carpeta del launcher"
+      "folder": "Carpeta del launcher",
+      "onedrive": "La carpeta del launcher está en OneDrive, que puede bloquear o quitar archivos mientras juegas. Desactiva la sincronización de esta carpeta en OneDrive.",
+      "move": {
+        "button": "Mover…",
+        "title": "Mover la carpeta del launcher",
+        "copy": "Se copiarán {size}: instancias, mundos, cuentas y ajustes. Puede tardar y no podrás jugar hasta que termine.",
+        "sameDisk": "La carpeta nueva está en el mismo disco, así que mover {size} tarda solo un momento.",
+        "safe": "Después el launcher se reinicia. La carpeta antigua se elimina solo cuando haya arrancado desde la nueva.",
+        "used": "Esta carpeta ya tiene datos del launcher. Se reiniciará y los usará. Tu carpeta actual se queda donde está.",
+        "start": "Mover y reiniciar",
+        "use": "Usar esta carpeta",
+        "problem": {
+          "inside": "Es la carpeta actual del launcher o una dentro de ella. Elige otra.",
+          "onedrive": "Esta carpeta está en OneDrive, que puede bloquear o quitar archivos mientras juegas. Elige otra.",
+          "taken": "Esta carpeta ya tiene otros archivos. Elige otra.",
+          "space": "No hay espacio suficiente: se necesitan {size} y hay {free} libres."
+        },
+        "missing": "La carpeta del launcher no está",
+        "missingDesc": "En esta carpeta están tus instancias y mundos. Si está en otro disco, conéctalo e inténtalo de nuevo.",
+        "defaultHint": "También puedes empezar con la carpeta predeterminada. No se borra nada de esta y podrás elegirla de nuevo en los ajustes.",
+        "useDefault": "Usar la carpeta predeterminada"
+      }
     },
     "storage": {
       "freeUp": "Liberar espacio",
@@ -557,13 +644,17 @@
       "entry": {
         "assets": "Recursos del juego",
         "libraries": "Bibliotecas",
+        "versions": "Versiones del juego",
         "runtimes": "Entornos de Java",
         "cache": "Caché de imágenes",
         "shared": "Archivos sincronizados",
         "skins": "Skins",
         "addons": "Complementos",
         "logs": "Registros del launcher"
-      }
+      },
+      "share": "Una copia del mismo mod",
+      "shareDesc": "Las instancias con el mismo mod descargado comparten un archivo. Las que se abren en el sandbox siempre tienen los suyos.",
+      "shareSaves": "Ahorra {size}"
     },
     "game": {
       "resolution": "Resolución",
@@ -579,10 +670,12 @@
       "presets": "Valores de memoria",
       "envKey": "Nombre de la variable",
       "envValue": "Valor",
-      "wrapperDesc": "Programa con el que se inicia el juego.",
+      "wrapperDesc": "Programa con el que se inicia el juego. No funciona junto con la protección.",
       "autoPoints": "Puntos de restauración antes de actualizar",
       "cosmeticsTitle": "Decoraciones de Spectra",
-      "cosmeticsDesc": "Usar decoraciones de Spectra en las instancias compatibles. Desactiva esta opción para quitarlas de todas; se conservan las preferencias de cada instancia. Se aplica al iniciar el juego de nuevo."
+      "cosmeticsDesc": "Usar decoraciones de Spectra en las instancias compatibles. Desactiva esta opción para quitarlas de todas; se conservan las preferencias de cada instancia. Se aplica al iniciar el juego de nuevo.",
+      "template": "Plantilla para nuevas instancias",
+      "templateDesc": "Los archivos de esta carpeta, como options.txt o servers.dat, se copian a cada instancia nueva. Los modpacks reciben todo menos los mods."
     },
     "developer": {
       "debugLog": "Registro detallado",
@@ -615,8 +708,7 @@
     "importingInstance": "Importando: {name}",
     "exportingInstance": "Exportando: {name}",
     "uninstallingMod": "Eliminando {name}",
-    "installingMods": "Instalando {n} elementos",
-    "optimizing": "Ordenando los archivos del juego…"
+    "installingMods": "Instalando {n} elementos"
   },
   "content": {
     "all": "Todo",
@@ -647,7 +739,18 @@
     "worldDeleted": "Mundo eliminado",
     "deleteScreenshotTitle": "Eliminar captura",
     "deleteScreenshotConfirm": "¿Eliminar esta captura? Esto no se puede deshacer.",
-    "screenshotDeleted": "Captura eliminada"
+    "screenshotDeleted": "Captura eliminada",
+    "side": {
+      "label": "Funciona en",
+      "any": "Cualquier lado",
+      "client": "Solo cliente",
+      "server": "Solo servidor",
+      "both": "Cliente y servidor",
+      "unknown": "Sin indicar"
+    },
+    "anyAuthor": "Cualquier autor",
+    "getMap": "Obtener un mapa",
+    "schematicsHint": "Aún no hay esquemas. Litematica y Create los leen de aquí; WorldEdit usa su propia carpeta."
   },
   "modrinth": {
     "contentProvider": "Proveedor de contenido",
@@ -705,7 +808,10 @@
     "picked": "{n} seleccionados",
     "clearPicked": "Limpiar",
     "installPicked": "Instalar seleccionados",
-    "installedMany": "{n} instalados"
+    "installedMany": "{n} instalados",
+    "translate": "Traducir",
+    "showOriginal": "Ver original",
+    "translateFailed": "La traducción no está disponible ahora"
   },
   "mods": {
     "manual": "manual",
@@ -755,7 +861,33 @@
     "depsDesc": "Este mod instaló estas dependencias. ¿Eliminarlas también?",
     "depsDeleteAll": "Eliminar todas",
     "depsDeleteSelected": "Eliminar seleccionadas",
-    "depsKeep": "No eliminar"
+    "depsKeep": "No eliminar",
+    "lock": "Bloquear esta versión",
+    "unlock": "Bloqueado: las actualizaciones lo omiten. Haz clic para desbloquear",
+    "updateTitle": "Actualizar mods",
+    "updatePicked": "Actualizar ({n})",
+    "updateHint": "Si algo falla, todos estos mods vuelven a su versión actual.",
+    "updateSome": "Se actualizaron {n} de {total}. Descarga el resto desde sus páginas.",
+    "selectAll": "Seleccionar todo",
+    "neededTitle": "¿Quitar {name}?",
+    "needed": "Estos mods lo necesitan y dejarán de funcionar:",
+    "removeAnyway": "Quitar igualmente",
+    "groups": {
+      "new": "Nuevo grupo",
+      "edit": "Editar grupo",
+      "name": "Nombre del grupo",
+      "pick": "Mods de este grupo",
+      "rest": "Sin grupo",
+      "remove": "Eliminar grupo",
+      "hint": "Al eliminar un grupo, sus mods se quedan. Un mod está en un solo grupo.",
+      "toggle": "Activar o desactivar todos los mods de {name}"
+    },
+    "channel": {
+      "label": "Actualizaciones ofrecidas",
+      "all": "Todas las versiones",
+      "beta": "Estables y beta",
+      "release": "Solo estables"
+    }
   },
   "skins": {
     "saved": "Skins guardadas",
@@ -801,7 +933,7 @@
       "outfits": "Conjuntos"
     },
     "outfits": {
-      "desc": "Guarda las decoraciones que llevas, con sus colores y posiciones, y vuelve a ponerte el conjunto entero con un clic. Los conjuntos se guardan en este launcher.",
+      "desc": "Guarda las decoraciones que llevas, con sus colores y posiciones, y vuelve a ponerte el conjunto entero con un clic. Los conjuntos se guardan en tu cuenta de Spectra, así que también los tienes en tus otros ordenadores.",
       "needWardrobe": "Inicia sesión en Spectra para guardar conjuntos.",
       "name": "Nombre del conjunto",
       "namePlaceholder": "Pon un nombre, p. ej. Invierno",
@@ -811,7 +943,8 @@
       "worn": "Puesto",
       "unavailable": "no disponibles: {n}",
       "wear": "Poner",
-      "delete": "Eliminar {name}"
+      "delete": "Eliminar {name}",
+      "onlyHere": "Por ahora solo en este ordenador. Pasará a tu cuenta la próxima vez que abras esta página."
     },
     "nothingWorn": "Sin capa ni cosméticos",
     "removeConfirm": "¿Eliminar?",
@@ -905,7 +1038,7 @@
   "instSettings": {
     "tabs": {
       "general": "General",
-      "install": "Instalación",
+      "install": "Versión y reparación",
       "window": "Ventana",
       "java": "Java y memoria",
       "hooks": "Hooks de inicio",
@@ -927,18 +1060,18 @@
     "width": "Ancho",
     "height": "Alto",
     "customJava": "Instalación de Java personalizada",
-    "javaPathNote": "Guardado, pero el motor gestiona Java por sí mismo (aún no se aplica al iniciar).",
+    "javaPathNote": "Se usa tal como se eligió, así que elige una versión compatible con este juego.",
     "customMemory": "Asignación de memoria personalizada",
     "memory": "Memoria asignada",
     "customJavaArgs": "Argumentos de Java personalizados",
     "customEnv": "Variables de entorno",
     "addEnv": "Añadir variable",
-    "envNote": "Guardado (el motor aún no las aplica al iniciar).",
+    "envNote": "Se añaden a las variables del sistema, solo para el juego.",
     "customHooks": "Hooks de inicio personalizados",
     "preLaunch": "Antes de iniciar",
     "preLaunchHint": "Comando ejecutado antes de que empiece el juego.",
     "wrapper": "Wrapper",
-    "wrapperHint": "Comando wrapper (guardado, aún no aplicado).",
+    "wrapperHint": "Comando con el que se inicia el juego, por ejemplo gamescope -f --. No funciona junto con la protección.",
     "postExit": "Después de cerrar",
     "postExitHint": "Comando ejecutado después de cerrar el juego.",
     "nameDesc": "Nombre visible de la instancia.",
@@ -958,7 +1091,10 @@
     "icon": "Icono",
     "cosmeticsTitle": "Decoraciones de Spectra",
     "cosmeticsDesc": "Usar decoraciones cuando esta versión de Minecraft y su cargador sean compatibles. El cambio se aplica la próxima vez que inicies esta instancia.",
-    "cosmeticsGlobalOff": "Las decoraciones están desactivadas en Ajustes → Minecraft. Se conserva la elección de esta instancia para cuando vuelvan a activarse."
+    "cosmeticsGlobalOff": "Las decoraciones están desactivadas en Ajustes → Minecraft. Se conserva la elección de esta instancia para cuando vuelvan a activarse.",
+    "account": "Cuenta",
+    "accountDesc": "La cuenta con la que siempre se abre esta instancia.",
+    "accountActive": "La cuenta activa"
   },
   "iconEditor": {
     "title": "Editor de iconos",
@@ -1128,7 +1264,15 @@
       "newer": "Hay una versión nueva",
       "missing": "No instalado aquí"
     },
-    "friendsFailed": "No se pudieron cargar los amigos. Reintentar"
+    "friendsFailed": "No se pudieron cargar los amigos. Reintentar",
+    "playing": {
+      "label": "Quién ve que estás jugando",
+      "hint": "Los demás te ven en línea. El estado de Discord tiene su propio interruptor en los ajustes.",
+      "all": "Todos los amigos",
+      "chosen": "Amigos elegidos",
+      "nobody": "Nadie",
+      "noFriends": "Aún no tienes amigos aquí"
+    }
   },
   "chat": {
     "title": "Chats",
@@ -1230,7 +1374,32 @@
     "keepLabel": "Conservar",
     "keepHint": "automáticos por instancia; los que creas a mano no se borran nunca"
   },
+  "sandbox": {
+    "updateLater": "La actualización tiene que esperar: instalarla cerraría tu juego protegido.",
+    "tab": "Protección",
+    "title": "Proteger el equipo de los mods",
+    "desc": "Experimental. El juego se ejecuta en un entorno aislado: los mods solo acceden a su instancia y a las carpetas que elijas, no a tus otros archivos ni cuentas.",
+    "on": "Protegida",
+    "network": "Acceso a internet",
+    "networkDesc": "Lo necesitan los servidores, las skins y los mods que descargan archivos.",
+    "folders": "Acceso a carpetas",
+    "foldersDesc": "Una carpeta desactivada está cerrada. En una activada, los mods pueden leer y cambiar todo. La carpeta del launcher siempre permanece cerrada.",
+    "documents": "Documentos",
+    "downloads": "Descargas",
+    "documentsReadOnly": "Los mods solo pueden leer Documentos, porque contiene scripts que ejecuta PowerShell.",
+    "addFolder": "Añadir carpeta",
+    "noteWindows": "Windows pide permisos de administrador la primera vez. Un juego protegido termina con el launcher, por eso cerrar su ventana solo la oculta hasta que acabe el juego.",
+    "noteLinux": "Necesita Bubblewrap (bwrap). Un juego protegido termina con el launcher, por eso cerrar su ventana solo la oculta hasta que acabe el juego.",
+    "custom": "Protección propia",
+    "customDesc": "Sustituye los ajustes globales de protección para esta instancia.",
+    "failedTitle": "El juego no pudo iniciarse con protección",
+    "failedDesc": "{name} no se ha iniciado porque el entorno aislado no funcionó. Si el sistema pidió tu permiso, hay que concederlo.",
+    "failedWarning": "Sin protección, los mods pueden acceder a todos tus archivos. La protección seguirá activada en los próximos inicios.",
+    "retry": "Reintentar",
+    "startWithout": "Iniciar una vez sin protección"
+  },
   "errors": {
+    "sandbox": "Entorno aislado",
     "auth": "Problema de inicio de sesión",
     "busy": "Ya en curso",
     "disk_full": "Disco lleno",
@@ -1241,7 +1410,11 @@
     "not_found": "No encontrado",
     "panic": "Error interno",
     "permission": "Sin permisos",
-    "unknown": "Error"
+    "unknown": "Error",
+    "cancelled": "Cancelado",
+    "world_closed": "Este mundo no está abierto ahora. Pide a tu amigo que lo abra y te invite de nuevo.",
+    "world_invite_used": "Esta invitación ya no funciona. Pide una nueva a tu amigo.",
+    "world_sandbox": "La protección no deja que este juego se conecte con el launcher. Inicia la instancia sin ella para jugar juntos."
   },
   "sync": {
     "cloud": {
@@ -1433,5 +1606,145 @@
     "editInFile": "Este se edita en el archivo",
     "discardAsk": "¿Descartar los cambios sin guardar en {file}?",
     "noMatch": "Ningún ajuste coincide."
+  },
+  "jobs": {
+    "title": "Descargas",
+    "empty": "No se ha descargado nada desde que se abrió el launcher.",
+    "active": "En curso",
+    "finished": "Completadas",
+    "failed": "No completadas",
+    "clear": "Borrar terminadas",
+    "pause": "Pausar",
+    "resume": "Reanudar",
+    "left": "quedan {time}",
+    "files": "{done} de {total} archivos",
+    "state": {
+      "waiting": "Esperando a la anterior",
+      "running": "En curso…",
+      "paused": "En pausa",
+      "done": "Completada",
+      "cancelled": "Cancelada, cambios deshechos",
+      "failed": "Error, cambios deshechos: {error}"
+    },
+    "kind": {
+      "content": "Instalando contenido",
+      "update": "Actualizando mods",
+      "modpack": "Modpack",
+      "game": "Archivos del juego"
+    }
+  },
+  "files": {
+    "root": "Carpeta de la instancia",
+    "search": "Buscar en esta carpeta…",
+    "add": "Añadir archivos",
+    "newFolder": "Nueva carpeta",
+    "newFile": "Nuevo archivo",
+    "rename": "Cambiar nombre",
+    "name": "Nombre",
+    "size": "Tamaño",
+    "modified": "Modificado",
+    "empty": "Esta carpeta está vacía",
+    "taken": "Ya existen, no se reemplazaron: {names}",
+    "deleteAsk": "¿Eliminar «{name}»? No se puede deshacer.",
+    "discard": "¿Cerrar sin guardar los cambios?",
+    "saved": "Archivo guardado",
+    "actions": "Acciones para {name}"
+  },
+  "shotEditor": {
+    "edit": "Editar",
+    "crop": "Recortar",
+    "draw": "Dibujar",
+    "hide": "Ocultar una zona",
+    "rotate": "Girar",
+    "mirror": "Reflejar",
+    "undo": "Deshacer",
+    "color": "Color del lápiz",
+    "width": "Grosor del lápiz",
+    "replace": "Reemplazar original",
+    "saveCopy": "Guardar una copia",
+    "saved": "Se guardó {name}"
+  },
+  "modgradePack": {
+    "unknownTitle": "Archivos que nadie ha revisado",
+    "unknown": "Este modpack trae programas que no están en Modrinth ni en CurseForge. Pueden hacer cualquier cosa en tu equipo; instálalo solo si confías en su autor.",
+    "unknownInstall": "Instalar igualmente"
+  },
+  "servers": {
+    "title": "Servidores",
+    "subtitle": "Encuentra un servidor y únete. El launcher prepara la versión correcta del juego.",
+    "search": "Buscar servidores…",
+    "sortLabel": "Ordenar por",
+    "sort": {
+      "relevance": "Relevancia",
+      "plays": "Partidas recientes",
+      "players": "Jugadores en línea",
+      "follows": "Más seguidos",
+      "created": "Más nuevos",
+      "updated": "Actualizados recientemente"
+    },
+    "any": "Cualquiera",
+    "kind": "Tipo",
+    "kinds": {
+      "vanilla": "Vanilla",
+      "modpack": "Con mods"
+    },
+    "version": "Versión del juego",
+    "region": "Región",
+    "languages": "Idiomas",
+    "status": "Estado",
+    "online": "En línea",
+    "offline": "Sin conexión",
+    "unchecked": "Sin comprobar",
+    "playersOnline": "Jugadores en línea: {n}",
+    "plays": "Jugadores desde el launcher en las últimas 2 semanas: {n}",
+    "empty": "Ningún servidor coincide con estos filtros.",
+    "more": "Mostrar más",
+    "play": "Jugar",
+    "playOn": "Jugar con",
+    "newInstance": "Nueva instancia ({version})",
+    "packHint": "Este servidor necesita el modpack {name}. El launcher lo instala primero.",
+    "outdated": "El servidor pide ahora otra versión. Puede que no puedas entrar con esta instancia.",
+    "preparing": "Preparando la instancia. Puedes cerrar esta ventana; entonces el juego no se iniciará solo.",
+    "copyAddress": "Copiar dirección",
+    "openPage": "Página en Spectra",
+    "regions": {
+      "us_east": "EE. UU., este",
+      "us_west": "EE. UU., oeste",
+      "europe": "Europa",
+      "asia": "Asia",
+      "australia": "Australia",
+      "south_america": "Sudamérica",
+      "middle_east": "Oriente Medio",
+      "russia": "Rusia"
+    }
+  },
+  "friendWorld": {
+    "inviteFriends": "Invitar amigos",
+    "inviteTitle": "Invitar a tu mundo",
+    "inviteDesc": "Tus amigos entran a través de Spectra, sin servidor. Por internet solo entran las personas que invites, hasta que cierres el mundo. Quien esté en tu propia red también puede unirse, como en cualquier mundo abierto en LAN.",
+    "invite": "Invitar",
+    "sent": "Invitado",
+    "signIn": "Inicia sesión en tu cuenta de Spectra para invitar a tus amigos.",
+    "needs": "Los dos necesitan la misma versión de Minecraft, los mismos mods y el juego comprado.",
+    "stop": "Dejar de compartir",
+    "hide": "Ocultar mi dirección IP",
+    "hidden": "Todo pasa por el servidor intermediario de Spectra, que puede ser más lento. No puede leer el contenido.",
+    "shown": "Los dos ordenadores se conectan directamente, así que tu amigo puede ver tu dirección IP.",
+    "message": "Invitación a un mundo",
+    "joinTitle": "Unirse al mundo de un amigo",
+    "joinDesc": "El juego se inicia y se une solo.",
+    "installFirst": "Instala primero el pack con el que juega tu amigo.",
+    "noInstance": "Necesitas una instancia con {loader} {version}. Crea una o pide a tu amigo que comparta la suya.",
+    "install": "Instalar el pack",
+    "connecting": "Conectando con tu amigo…",
+    "howTo": "¿Quieres que entren amigos? Abre el mundo a LAN en el juego e invítalos aquí.",
+    "isOpen": "Tu mundo está abierto. Tus amigos pueden entrar mediante Spectra."
+  },
+  "packVersion": {
+    "menu": "Versión del modpack",
+    "title": "Cambiar la versión del modpack",
+    "otherGame": "Esta versión es para Minecraft {to}. Juegas en {from}.",
+    "otherGameHint": "Haz antes una copia de tus mundos: si los abres en otra versión del juego, puede que no vuelvan a funcionar en la antigua. Los mods que añadiste tú pueden dejar de funcionar.",
+    "done": "Versión del modpack cambiada"
   }
 }

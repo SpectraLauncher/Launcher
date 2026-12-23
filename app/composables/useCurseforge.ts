@@ -59,13 +59,6 @@ export const useCurseforge = () => {
   const getBlocked = (instanceId: string) =>
     invoke<BlockedMod[]>('get_blocked_mods', { instanceId })
 
-  const updateAll = (instanceId: string, loaders?: string[], gameVersions?: string[]) =>
-    invoke<number>('curseforge_update_all', {
-      instanceId,
-      loaders: loaders ?? null,
-      gameVersions: gameVersions ?? null,
-    })
-
   const installModpack = (projectId: string, fileId: string, nameOverride?: string | null, progress?: Channel<ContentInstallProgress>) =>
     invoke<Instance>('curseforge_install_modpack', {
       projectId,
@@ -74,5 +67,5 @@ export const useCurseforge = () => {
       progress: progress ?? null,
     })
 
-  return { enabled, search, versions, project, categories, installWithDeps, matchLocal, matchFile, getBlocked, updateAll, installModpack }
+  return { enabled, search, versions, project, categories, installWithDeps, matchLocal, matchFile, getBlocked, installModpack }
 }

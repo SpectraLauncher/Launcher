@@ -1,8 +1,11 @@
-import type { ContentKind, ModrinthProjectType } from '~/types/modrinth'
+import type { ContentKind, ContentProvider, ModrinthProjectType } from '~/types/modrinth'
 
 export function searchProjectType(kind: ContentKind): ModrinthProjectType {
-  return kind === 'datapack' ? 'mod' : kind
+  return kind === 'datapack' ? 'mod' : kind as ModrinthProjectType
 }
+
+/** Kinds that only one catalog has. */
+export const ONLY_IN: Partial<Record<ContentKind, ContentProvider>> = { world: 'curseforge', schematic: 'spectra' }
 
 export function baseCategories(kind: ContentKind): string[] {
   return kind === 'datapack' ? ['datapack'] : []

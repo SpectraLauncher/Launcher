@@ -22,6 +22,8 @@
         </div>
       </div>
 
+      <WorldFriends />
+
       <div v-if="loading" class="space-y-8">
         <div v-for="g in 2" :key="`g-sk-${g}`" class="space-y-3">
           <div class="flex items-center gap-2.5">

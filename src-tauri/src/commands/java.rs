@@ -139,6 +139,30 @@ fn get_java_version_info(java_path: &Path) -> AppResult<JavaVersionInfo> {
     parse_java_version_output(&combined)
 }
 
+/// The version of a Java and the folder it really lives in: what the player picked can be
+/// a link or a small program that starts another Java.
+pub fn version_and_home(java: &Path) -> AppResult<(u32, PathBuf)> {
+    let mut command = Command::new(java);
+    command.args(["-XshowSettings:properties", "-version"]);
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x08000000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    let output = command.output()?;
+    let text = String::from_utf8_lossy(&output.stderr);
+    let property = |name: &str| text.lines().find_map(|line| line.trim().strip_prefix(name)?.trim().strip_prefix('=').map(str::trim));
+    match (property("java.specification.version"), property("java.home")) {
+        (Some(version), Some(home)) if java_in(Path::new(home)).is_file() => Ok((parse_major_version(version), home.into())),
+        _ => Err("this is not a working Java".into()),
+    }
+}
+
+pub fn java_in(home: &Path) -> PathBuf {
+    home.join("bin").join(java_executable_name())
+}
+
 fn parse_java_version_output(output: &str) -> AppResult<JavaVersionInfo> {
     let first = output.lines().next().unwrap_or("");
     let version = extract_version_string(first).ok_or("could not parse Java version")?;

@@ -407,7 +407,7 @@ watch(() => account.isSignedIn.value, () => {
               </button>
               <UIcon name="i-lucide-folder" class="size-4 shrink-0 text-neutral-500" />
               <span class="min-w-0 flex-1 truncate text-sm">{{ g.dir }}</span>
-              <span class="shrink-0 rounded-full bg-elevated px-1.5 py-0.5 text-[10px] text-neutral-400">
+              <span class="shrink-0 rounded-full bg-elevated px-1.5 py-0.5 text-[11px] text-neutral-400">
                 {{ g.files.length }}
               </span>
               <span class="w-16 shrink-0 text-right tabular-nums text-[11px] text-muted">{{ fileSize(g.bytes) }}</span>
@@ -489,7 +489,7 @@ watch(() => account.isSignedIn.value, () => {
       </p>
       <div class="flex flex-wrap items-center gap-3">
         <div class="rounded-lg border border-default bg-elevated/40 px-4 py-2">
-          <p class="text-[10px] tracking-wider text-muted uppercase">{{ $t('share.codeLabel') }}</p>
+          <p class="text-[11px] tracking-wider text-muted uppercase">{{ $t('share.codeLabel') }}</p>
           <p class="font-mono text-2xl font-bold tracking-[0.3em]">{{ code }}</p>
         </div>
         <div class="flex flex-1 flex-wrap gap-2">
@@ -726,6 +726,8 @@ watch(() => account.isSignedIn.value, () => {
             <span class="flex-1 truncate text-sm">{{ label(f) }}</span>
             <UButton
               size="xs"
+              color="neutral"
+              variant="soft"
               :label="$t('share.inviteBtn')"
               :loading="busy === `inv-${f.id}`"
               @click="invite(f.id)"

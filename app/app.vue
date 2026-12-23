@@ -37,6 +37,7 @@
           <template v-if="!isContentWindow && !booting">
             <AddonSlot name="titlebar" variant="icon" />
             <TitlebarActivity />
+            <JobsButton />
             <AccountButton v-if="!spectra.hasRail.value" />
           </template>
           <WindowControls v-if="!isMac" />
@@ -90,8 +91,10 @@
     <template v-if="!isContentWindow">
       <AddonMains />
       <CrashReportModal />
+      <SandboxFailedModal />
       <StartupUpdate />
       <CloudSyncConflictModal />
+      <DataFolderMissing />
     </template>
   </UApp>
 </template>
@@ -136,6 +139,7 @@ const { platform } = usePlatform()
 const isMac = computed(() => platform.value === 'macos')
 
 const activity = useActivityCenter()
+const jobs = useJobs()
 const instances = useInstancesStore()
 const router = useRouter()
 const mc = useMinecraftLaunch()
@@ -156,6 +160,8 @@ const cloud = useCloudSync()
 const updateTray = useTray()
 const addons = useAddonsStore()
 const addonInstall = useAddonInstall()
+const serverJoin = useServerJoin()
+const friendWorld = useFriendWorld()
 
 initAddonBridge({
   toast: value => toast.add(value),
@@ -264,6 +270,14 @@ onMounted(async () => {
     })
     const pendingAddon = await invoke<string | null>('take_pending_addon')
     if (pendingAddon && addons.available) addonInstall.fromCatalog(pendingAddon)
+
+    addonUnlisteners.push(await listen<string>('server://open', async (e) => {
+      await invoke('take_pending_server').catch(() => {})
+      void serverJoin.show(e.payload)
+    }))
+    const pendingServer = await invoke<string | null>('take_pending_server')
+    if (pendingServer) void serverJoin.show(pendingServer)
+    friendWorld.attach().then(stop => addonUnlisteners.push(stop)).catch(() => {})
   }
 
   if (!isContentWindow.value) {
@@ -336,13 +350,14 @@ onMounted(async () => {
   await bootGate()
 
   activity.attach()
-  if (!isContentWindow.value) {
-    activity.withTask(t('activity.optimizing'), () => invoke('migrate_shared_dirs')).catch(() => {})
-  }
   instances.ensureLoaded()
   telemetry.init()
   if (!isContentWindow.value) {
+    jobs.attach().then(stop => addonUnlisteners.push(stop)).catch(() => {})
     updateTray()
+    invoke<boolean>('in_onedrive').then((inside) => {
+      if (inside) toast.add({ title: t('settings.launcher.onedrive'), color: 'warning', duration: 20_000 })
+    }).catch(() => {})
     accountRefreshTimer = setInterval(() => {
       if (spectra.user.value?.emailVerified === false) refreshAccount()
     }, 60_000)

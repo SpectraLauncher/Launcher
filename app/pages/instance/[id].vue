@@ -27,6 +27,10 @@
                 <UIcon name="i-lucide-calendar" class="size-3.5 text-dimmed" />
                 {{ lastPlayed }}
               </span>
+              <span v-if="isProtected" class="inline-flex items-center gap-1.5" :title="$t('sandbox.desc')">
+                <UIcon name="i-lucide-shield-check" class="size-3.5 text-success" />
+                {{ $t('sandbox.on') }}
+              </span>
               <UBadge v-if="instance.group" color="neutral" variant="soft" size="sm" :label="instance.group" />
             </div>
           </div>
@@ -125,7 +129,7 @@
                 :label="$t('instance.showChangelog')"
                 @click="toggleChangelog"
               />
-              <UButton color="primary" size="xs" :loading="updatingModpack" :label="$t('instance.updateNow')" @click="updateModpack" />
+              <UButton color="primary" size="xs" :loading="updatingModpack" :label="$t('instance.updateNow')" @click="updateModpack()" />
             </div>
           </div>
           <div v-if="showChangelog && changelogHtml" class="mk-md mt-3 max-h-64 overflow-y-auto border-t border-primary/20 pt-3 text-sm" v-html="changelogHtml" />
@@ -158,6 +162,7 @@
       </UModal>
 
       <ChangeLoaderModal />
+      <ModpackVersionModal v-model:open="packVersionsOpen" :instance="instance" @pick="updateModpack" />
 
       <div class="sticky top-0 z-20 -mx-8 border-b border-default bg-default px-8">
         <div class="flex items-center gap-1">
@@ -172,7 +177,7 @@
               <span class="max-w-40 truncate text-sm font-semibold text-highlighted">{{ instance.name }}</span>
             </div>
           </Transition>
-          <div class="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none]" role="tablist">
+          <div ref="tabsEl" class="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none]" role="tablist">
             <button
               v-for="tab in tabs"
               :key="tab.key"
@@ -190,7 +195,7 @@
               @click="selectTab(tab.key)"
             >
               <UIcon :name="tab.icon" class="size-4" />
-              <span :class="{ 'sr-only': compact && MANAGE_TABS.includes(tab.key) }">{{ $t(tab.label) }}</span>
+              <span :class="{ 'sr-only': MANAGE_TABS.includes(tab.key) && (compact || (tight && tab.key !== 'share')) }">{{ $t(tab.label) }}</span>
             </button>
             <button
               v-for="tab in addonTabs"
@@ -249,9 +254,11 @@
       <div v-else>
         <InstanceLogs v-if="activeTab === 'logs'" :instance-id="id" :initial-rel="initialCrashRel" />
 
-        <InstanceContent v-else-if="activeTab === 'content'" :key="instance.share_origin?.revision ?? 0" :instance-id="id" :initial-kind="initialKind" />
+        <InstanceContent v-else-if="activeTab === 'content'" :key="`${instance.share_origin?.revision}/${instance.modpack_version_id}`" :instance-id="id" :initial-kind="initialKind" />
 
         <InstanceGameFiles v-else-if="isGameFileTab" :instance-id="id" :tab="activeTab as GameFileTab" @quick-play="handleQuickPlay" />
+
+        <InstanceFiles v-else-if="activeTab === 'files'" :instance-id="id" />
 
         <InstanceConfigs v-else-if="activeTab === 'configs'" :instance-id="id" />
 
@@ -309,6 +316,9 @@ const changeLoaderModal = useChangeLoaderModal()
 
 const id = computed(() => String(route.params.id))
 const mc = useMinecraftLaunch(id)
+const { settings, load: loadSettings } = useSettings()
+onMounted(loadSettings)
+const isProtected = computed(() => (instance.value?.sandbox ?? settings.value?.sandbox)?.enabled)
 const modrinth = useModrinth()
 const activity = useActivityCenter()
 
@@ -329,6 +339,7 @@ const instance = computed(() => instances.instances.find(i => i.id === id.value)
 const modpackUpdate = ref<ModpackUpdate | null>(null)
 const showChangelog = ref(false)
 const updatingModpack = ref(false)
+const packVersionsOpen = ref(false)
 const changelogHtml = ref('')
 
 async function checkModpackUpdate() {
@@ -383,16 +394,15 @@ async function toggleChangelog() {
   }
 }
 
-async function updateModpack() {
+async function updateModpack(versionId?: string) {
   updatingModpack.value = true
   const tid = activity.startTask(t('activity.updatingModpack'))
   try {
-    await modrinth.updateModpack(id.value)
+    await modrinth.updateModpack(id.value, versionId)
     await instances.load()
-    toast.add({ title: t('instance.updated'), color: 'success' })
-    modpackUpdate.value = null
-    showChangelog.value = false
+    toast.add({ title: t(versionId ? 'packVersion.done' : 'instance.updated'), color: 'success' })
     changelogHtml.value = ''
+    void checkModpackUpdate()
   } catch (e) {
     toast.add({ title: errorText(e), color: 'error' })
   } finally {
@@ -444,13 +454,14 @@ async function stopInstance(force: boolean) {
   }
 }
 
-type TabKey = 'content' | 'worlds' | 'screenshots' | 'servers' | 'configs' | 'logs' | 'share' | 'snapshots'
+type TabKey = 'content' | 'worlds' | 'screenshots' | 'servers' | 'configs' | 'logs' | 'files' | 'share' | 'snapshots'
 const tabs: { key: TabKey; label: string; icon: string }[] = [
   { key: 'content', label: 'instance.tabs.content', icon: 'i-lucide-blocks' },
   { key: 'worlds', label: 'instance.tabs.worlds', icon: 'i-lucide-globe' },
   { key: 'servers', label: 'instance.tabs.servers', icon: 'i-lucide-server' },
   { key: 'screenshots', label: 'instance.tabs.screenshots', icon: 'i-lucide-camera' },
   { key: 'logs', label: 'instance.tabs.logs', icon: 'i-lucide-scroll-text' },
+  { key: 'files', label: 'instance.tabs.files', icon: 'i-lucide-folder' },
   { key: 'configs', label: 'instance.tabs.configs', icon: 'i-lucide-sliders-horizontal' },
   { key: 'snapshots', label: 'instance.tabs.snapshots', icon: 'i-lucide-history' },
   { key: 'share', label: 'instance.tabs.share', icon: 'i-lucide-share-2' },
@@ -476,6 +487,23 @@ onMounted(() => {
   })
 })
 onBeforeUnmount(() => headerObserver?.disconnect())
+
+// Whether the names of all tabs fit. The width they need is only known while they are shown.
+const tabsEl = ref<HTMLElement | null>(null)
+const tight = ref(false)
+let needed = 0
+const tabsObserver = new ResizeObserver(() => {
+  const el = tabsEl.value
+  if (!el || compact.value) return
+  if (!tight.value) needed = el.scrollWidth
+  tight.value = needed > el.clientWidth
+})
+watch(tabsEl, (el) => {
+  tabsObserver.disconnect()
+  if (el) tabsObserver.observe(el)
+})
+onBeforeUnmount(() => tabsObserver.disconnect())
+
 const activeTab = ref<TabKey>('content')
 const settingsOpen = ref(false)
 
@@ -490,12 +518,13 @@ const addonTabs = computed(() => addons.active.flatMap(a => a.instanceTabs.map(t
 }))))
 const currentAddonTab = computed(() => addonTabs.value.find(tab => tab.key === addonTab.value) ?? null)
 
-type ContentTabKind = 'mod' | 'resourcepack' | 'shader' | 'datapack'
+type ContentTabKind = 'mod' | 'resourcepack' | 'shader' | 'datapack' | 'schematic'
 const MERGED_TABS: Record<string, ContentTabKind> = {
   mods: 'mod',
   resourcepacks: 'resourcepack',
   shaders: 'shader',
   datapacks: 'datapack',
+  schematics: 'schematic',
 }
 
 const initialCrashRel = ref<string | null>(null)
@@ -520,11 +549,17 @@ const GAME_FILE_TABS: GameFileTab[] = ['screenshots', 'worlds', 'servers']
 const isGameFileTab = computed(() => (GAME_FILE_TABS as string[]).includes(activeTab.value))
 
 const menuItems = computed(() => [[
-  {
-    label: t('ctx.openFolder'),
-    icon: 'i-lucide-folder',
-    onSelect: openGameFolder,
-  },
+  ...(accounts.accounts.length > 1
+    ? [{
+        label: t('instance.playAs'),
+        icon: 'i-lucide-user-round',
+        disabled: isBusy.value,
+        children: accounts.accounts.map(a => ({
+          label: a.username,
+          onSelect: () => { playAs.value = a.uuid; launchWith() },
+        })),
+      }]
+    : []),
   {
     label: t('instance.export'),
     icon: 'i-lucide-package',
@@ -535,6 +570,14 @@ const menuItems = computed(() => [[
     icon: 'i-lucide-layers',
     onSelect: () => changeLoaderModal.open(id.value),
   },
+  ...(instance.value?.modpack_project_id
+    ? [{
+        label: t('packVersion.menu'),
+        icon: 'i-lucide-replace',
+        disabled: isBusy.value || updatingModpack.value,
+        onSelect: () => { packVersionsOpen.value = true },
+      }]
+    : []),
   {
     label: t('instance.createShortcut'),
     icon: 'i-lucide-app-window',
@@ -591,7 +634,7 @@ async function launchWith(qp?: QuickPlay) {
 
 function doLaunch(qp?: QuickPlay) {
   if (!instance.value) return
-  mc.launch(instance.value.id, qp).catch(() => {  })
+  mc.launch(instance.value.id, qp, false, playAs.value).catch(() => {  })
 }
 
 function confirmLaunch() {
@@ -600,8 +643,10 @@ function confirmLaunch() {
   pendingQuickPlay = undefined
 }
 
-const play = () => launchWith()
-const handleQuickPlay = (qp: QuickPlay) => launchWith(qp)
+/** The account picked for this one launch. */
+const playAs = ref<string>()
+const play = () => { playAs.value = undefined; launchWith() }
+const handleQuickPlay = (qp: QuickPlay) => { playAs.value = undefined; launchWith(qp) }
 
 async function createShortcut() {
   try {

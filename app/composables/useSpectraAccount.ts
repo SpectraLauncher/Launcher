@@ -48,7 +48,10 @@ export const useSpectraAccount = () => {
   // How friends see you; shared so the titlebar avatar and the account panel agree.
   const presence = useState<PresenceMode>('spectra-presence', () => 'visible')
 
-  async function api<T>(method: 'GET' | 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown) {
+  /** Friends who see that you are playing; null means all of them. */
+  const playingFor = useState<string[] | null>('spectra-playing-for', () => null)
+
+  async function api<T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: string, body?: unknown) {
     return invoke<T>('spectra_api', { method, path, body: body ?? null })
   }
 
@@ -66,6 +69,11 @@ export const useSpectraAccount = () => {
     } finally {
       loading.value = false
     }
+  }
+
+  async function setPlayingFor(friends: string[] | null) {
+    const saved = await api<{ playingFor?: string[] | null }>('POST', '/api/presence', { playingFor: friends })
+    playingFor.value = saved.playingFor ?? null
   }
 
   /** Shown at once and taken back if the server refuses. */
@@ -103,7 +111,7 @@ export const useSpectraAccount = () => {
 
   const displayName = computed(() => user.value?.username || user.value?.name || '')
 
-  return { user, loading, error, isSignedIn, hasRail, presence, displayName, api, refresh, login, logout, linkMinecraft, setPresence }
+  return { user, loading, error, isSignedIn, hasRail, presence, displayName, api, refresh, login, logout, linkMinecraft, setPresence, playingFor, setPlayingFor }
 }
 
 export function spectraInitial(name?: string | null) {

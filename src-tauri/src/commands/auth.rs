@@ -24,7 +24,7 @@ impl From<microsoft::MinecraftAccount> for Account {
     }
 }
 
-fn load_accounts() -> AppResult<AccountsFile> {
+pub(super) fn load_accounts() -> AppResult<AccountsFile> {
     Ok(store::read_json_private(&paths::accounts_file(), has_credentials)?.unwrap_or_default())
 }
 
@@ -236,21 +236,19 @@ fn token_still_valid(exp: u64, now: u64) -> bool {
 
 const TOKEN_MARGIN_SECS: u64 = 900;
 
-pub async fn refresh_active_account() -> AppResult<Account> {
+pub async fn refresh_active_account() -> AppResult<Account> { refresh_account(None).await }
+
+/// The account asked for, or the active one. Also when the one asked for was removed.
+fn chosen<'a>(file: &'a AccountsFile, uuid: Option<&str>) -> Option<&'a Account> {
+    let find = |uuid: &str| file.accounts.iter().find(|a| a.uuid == uuid);
+    uuid.and_then(find).or_else(|| file.active_uuid.as_deref().and_then(find))
+}
+
+async fn refresh_account(uuid: Option<&str>) -> AppResult<Account> {
     let _guard = account_lock().lock().await;
 
     let mut file = crate::blocking(load_accounts).await?;
-    let active_uuid = file
-        .active_uuid
-        .clone()
-        .ok_or_else(|| "no active account".to_string())?;
-
-    let current = file
-        .accounts
-        .iter()
-        .find(|a| a.uuid == active_uuid)
-        .cloned()
-        .ok_or_else(|| "active account missing".to_string())?;
+    let current = chosen(&file, uuid).cloned().ok_or("no active account")?;
 
     if current.kind == AccountKind::Offline {
         return Ok(current);
@@ -270,9 +268,23 @@ pub async fn refresh_active_account() -> AppResult<Account> {
 
     let refreshed: Account = attempt.map_err(|e| explain_refresh_failure(&current, e))?.into();
 
+    let active = file.active_uuid.take();
     upsert_account(&mut file, refreshed.clone());
+    file.active_uuid = active;
     crate::blocking(move || save_accounts(&file)).await?;
     Ok(refreshed)
+}
+
+/// Without a connection the saved account still plays single-player worlds.
+pub async fn account_for_launch(uuid: Option<&str>) -> AppResult<Account> {
+    match refresh_account(uuid).await {
+        Err(e) if e.code == "network" => {
+            log::warn!("starting with the saved session: {}", e.message);
+            let file = crate::blocking(load_accounts).await?;
+            chosen(&file, uuid).cloned().ok_or(e)
+        }
+        result => result,
+    }
 }
 
 #[tauri::command]
@@ -288,12 +300,12 @@ fn is_transient(e: &lyceris::error::Error) -> bool {
     }
 }
 
-fn explain_refresh_failure(account: &Account, e: lyceris::error::Error) -> String {
+fn explain_refresh_failure(account: &Account, e: lyceris::error::Error) -> AppError {
     let who = &account.username;
-    match &e {
-        lyceris::error::Error::Reqwest(re) if re.is_connect() || re.is_timeout() => {
-            format!("Could not reach Microsoft to renew the session for {who}. Check your connection and try again.")
-        }
+    if is_transient(&e) {
+        return AppError::network(format!("Could not reach Microsoft to renew the session for {who}. Check your connection and try again."));
+    }
+    AppError::auth(match &e {
         lyceris::error::Error::Reqwest(re) if re.is_decode() || re.is_status() => {
             format!(
                 "Microsoft would not renew the session for {who} — usually because it \
@@ -305,11 +317,19 @@ Remove the account and add it again."
             format!("Microsoft refused the session for {who}: {msg}")
         }
         other => format!("Could not renew the session for {who}: {other}"),
-    }
+    })
 }
 
 #[cfg(test)]
 mod token_tests {
+    #[test]
+    fn an_instance_plays_on_its_account_or_the_active_one() {
+        let account = |uuid: &str| super::Account { uuid: uuid.into(), ..serde_json::from_str(r#"{"uuid":"","username":""}"#).unwrap() };
+        let file = super::AccountsFile { accounts: vec![account("a"), account("b")], active_uuid: Some("a".into()) };
+        let picked = |uuid| super::chosen(&file, uuid).map(|a| a.uuid.as_str());
+        assert_eq!([picked(None), picked(Some("b")), picked(Some("removed"))], [Some("a"), Some("b"), Some("a")]);
+    }
+
     use super::{token_still_valid, TOKEN_MARGIN_SECS};
     use crate::models::{Account, PublicAccount, PublicAccountsFile};
 

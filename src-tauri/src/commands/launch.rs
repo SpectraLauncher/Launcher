@@ -1,16 +1,17 @@
+use std::path::Path;
+use std::time::SystemTime;
+
 use lyceris::auth::AuthMethod;
-use lyceris::minecraft::config::{ConfigBuilder, Memory};
+use lyceris::minecraft::config::{Config, ConfigBuilder, Memory, Profile};
 use lyceris::minecraft::emitter::{Emitter, Event};
-use lyceris::minecraft::install::install;
-use lyceris::minecraft::launch::launch;
 use lyceris::minecraft::loader::{
-    fabric::Fabric, quilt::Quilt, Loader as LyLoader,
+    fabric::Fabric, Loader as LyLoader,
 };
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter as _, Manager, State, WebviewUrl, WebviewWindowBuilder};
 
-use crate::commands::auth::refresh_active_account;
-use crate::commands::instances;
+use crate::commands::auth::account_for_launch;
+use crate::commands::{game, instances, java, jobs, sandbox, shared_files};
 use crate::commands::settings::load as load_settings;
 use crate::models::{AccountKind, Instance, Loader};
 use crate::{paths, store, AppState};
@@ -153,6 +154,11 @@ pub struct ConsoleChunk {
     reset: bool,
 }
 
+/// What the game has printed since it was started.
+pub(super) fn console_text(state: &AppState, id: &str) -> String {
+    state.console.lock().ok().and_then(|console| console.get(id).map(|b| b.since(0).lines.join("\n"))).unwrap_or_default()
+}
+
 #[tauri::command]
 pub fn read_console(
     state: State<'_, AppState>,
@@ -177,115 +183,63 @@ struct ExitInfo {
 }
 
 #[derive(Clone, Serialize)]
-struct CrashInfo {
+pub(super) struct CrashInfo {
     instance_id: String,
-    code: Option<i32>,
-    crash_report_rel: Option<String>,
+    pub(super) code: Option<i32>,
+    pub(super) crash_report_rel: Option<String>,
 }
 
-#[cfg(unix)]
-fn symlink_dir(target: &std::path::Path, link: &std::path::Path) -> std::io::Result<()> {
-    std::os::unix::fs::symlink(target, link)
-}
-
-#[cfg(windows)]
-fn symlink_dir(target: &std::path::Path, link: &std::path::Path) -> std::io::Result<()> {
-    std::os::windows::fs::symlink_dir(target, link).or_else(|_| {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x08000000;
-        let status = std::process::Command::new("cmd")
-            .args(["/C", "mklink", "/J"])
-            .arg(link)
-            .arg(target)
-            .creation_flags(CREATE_NO_WINDOW)
-            .status()?;
-        if status.success() {
-            Ok(())
-        } else {
-            Err(std::io::Error::other("mklink /J failed"))
-        }
-    })
-}
-
-fn merge_move(from: &std::path::Path, to: &std::path::Path) -> std::io::Result<()> {
-    std::fs::create_dir_all(to)?;
-    for entry in std::fs::read_dir(from)? {
-        let entry = entry?;
-        let dest = to.join(entry.file_name());
-        if entry.file_type()?.is_dir() {
-            merge_move(&entry.path(), &dest)?;
-        } else if !dest.exists() {
-            if std::fs::rename(entry.path(), &dest).is_err() {
-                std::fs::copy(entry.path(), &dest)?;
-            }
-        }
-    }
-    Ok(())
-}
-
-fn link_shared_dirs(id: &str) {
-    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _guard = LOCK.lock();
+/// Older launchers kept version files in the game's own folder, next to links to the shared
+/// assets and libraries. The game must not reach them, so they go once the links are found.
+/// The files themselves are installed again outside the instance.
+fn drop_old_game_files(id: &str) {
     let game_dir = paths::instance_game_dir(id);
-    for (name, shared) in [
-        ("assets", paths::shared_assets_dir()),
-        ("libraries", paths::shared_libraries_dir()),
-    ] {
+    let is_link = |name: &str| game_dir.join(name).symlink_metadata().is_ok_and(|m| m.is_symlink());
+    if !is_link("libraries") && !is_link("assets") { return; }
+    for name in ["versions", "natives", ".forge"] {
+        let dir = game_dir.join(name);
+        if dir.symlink_metadata().is_ok_and(|m| m.is_dir()) {
+            if let Err(e) = std::fs::remove_dir_all(&dir) {
+                log::warn!("removing old {name} of instance {id}: {e}");
+            }
+        }
+    }
+    for name in ["assets", "libraries"].into_iter().filter(|name| is_link(name)) {
         let link = game_dir.join(name);
-        let is_link = link.symlink_metadata().map(|m| m.is_symlink()).unwrap_or(false);
-        if is_link {
-            if let Err(e) = std::fs::create_dir_all(&shared) {
-                log::warn!("shared {name} dir: {e}");
-            }
-            continue;
-        }
-        if link.is_dir() {
-            if let Err(e) = merge_move(&link, &shared) {
-                log::warn!("migrating {name} of instance {id}: {e}");
-                continue;
-            }
-            if let Err(e) = std::fs::remove_dir_all(&link) {
-                log::warn!("removing migrated {name} of instance {id}: {e}");
-                continue;
-            }
-        } else if let Err(e) = std::fs::create_dir_all(&shared).and_then(|_| std::fs::create_dir_all(&game_dir)) {
-            log::warn!("shared {name} dir: {e}");
-            continue;
-        }
-        if let Err(e) = symlink_dir(&shared, &link) {
-            log::warn!("linking shared {name} into instance {id}: {e}");
+        // Windows removes a link to a folder as a folder; neither call follows it.
+        if let Err(e) = std::fs::remove_file(&link).or_else(|_| std::fs::remove_dir(&link)) {
+            log::warn!("removing the {name} link of instance {id}: {e}");
         }
     }
 }
 
-#[tauri::command]
-pub async fn migrate_shared_dirs() {
-    let _ = crate::blocking(|| {
-        migrate_shared_dirs_blocking();
-        Ok(())
-    })
-    .await;
-}
-
-fn migrate_shared_dirs_blocking() {
-    let Ok(entries) = std::fs::read_dir(paths::instances_dir()) else { return };
-    for entry in entries.flatten() {
-        let id = entry.file_name().to_string_lossy().into_owned();
-        if paths::instance_config_file(&id).is_file() {
-            link_shared_dirs(&id);
-        }
-    }
-}
-
-fn to_lyceris_loader(loader: &Loader, mc: &str) -> Option<Box<dyn LyLoader>> {
+pub(super) fn to_lyceris_loader(loader: &Loader, mc: &str) -> Option<Box<dyn LyLoader>> {
     match loader {
         Loader::Vanilla => None,
         Loader::Fabric(v) if super::legacy_fabric::GAMES.contains(&mc) => Some(Box::new(super::legacy_fabric::LegacyFabric(v.clone()))),
         Loader::Fabric(v) => Some(Fabric(v.clone()).into()),
-        Loader::Quilt(v) => Some(Quilt(v.clone()).into()),
+        Loader::Quilt(v) => Some(Box::new(super::quilt_compat::NamedQuilt(v.clone()))),
         Loader::Forge(v) => Some(Box::new(super::forge_compat::CompatibleForge(v.strip_prefix(&format!("{mc}-")).unwrap_or(v).to_string()))),
         Loader::NeoForge(v) => Some(Box::new(super::neo_compat::CompatibleNeoForge(v.clone()))),
     }
+}
+
+fn print_to_console(app: &AppHandle, id: &str, line: String) {
+    super::friend_world::watch(app, id, &line);
+    if let Some(state) = app.try_state::<AppState>() {
+        if let Ok(mut console) = state.console.lock() {
+            console.entry(id.to_string()).or_default().push(line);
+        }
+    }
+}
+
+/// Version files, libraries, assets and Java are shared; only `minecraft/` belongs to the instance.
+pub(super) fn game_config(id: &str, mc_version: &str, auth: AuthMethod, memory_mb: u64) -> ConfigBuilder<()> {
+    ConfigBuilder::new(paths::data_root(), mc_version.to_string(), auth)
+        .profile(Profile::new("minecraft".into(), paths::instance_dir(id)))
+        .memory(Memory::Megabyte(memory_mb))
+        .runtime_dir(paths::runtimes_dir())
+        .client(crate::http().clone())
 }
 
 async fn build_emitter(app: &AppHandle, id: &str) -> Emitter {
@@ -299,10 +253,12 @@ async fn build_emitter(app: &AppHandle, id: &str) -> Emitter {
 
     let app_multi = app.clone();
     let id_multi = id.to_string();
+    let counter = jobs::file_counter();
     emitter
         .on(
             Event::MultipleDownloadProgress,
             move |(_, current, total, _): (String, u64, u64, String)| {
+                counter(current, total);
                 let _ = app_multi.emit(
                     "mc://multi-progress",
                     MultiProgress {
@@ -315,18 +271,6 @@ async fn build_emitter(app: &AppHandle, id: &str) -> Emitter {
         )
         .await;
 
-    let app_console = app.clone();
-    let id_console = id.to_string();
-    emitter
-        .on(Event::Console, move |line: String| {
-            if let Some(state) = app_console.try_state::<AppState>() {
-                if let Ok(mut console) = state.console.lock() {
-                    console.entry(id_console.clone()).or_default().push(line);
-                }
-            }
-        })
-        .await;
-
     emitter
 }
 
@@ -336,7 +280,10 @@ pub async fn launch_instance(
     state: State<'_, AppState>,
     id: String,
     quick_play: Option<QuickPlay>,
+    without_sandbox: Option<bool>,
+    account: Option<String>,
 ) -> AppResult<()> {
+    super::data_folder::check_idle()?;
     {
         let mut running = state.running.lock().map_err(|e| e.to_string())?;
         if !running.insert(id.clone()) {
@@ -344,10 +291,10 @@ pub async fn launch_instance(
         }
     }
 
-    if let Some(pid) = read_lock_pid(&id) {
-        if is_game_pid_alive(pid) {
+    if let Some(game) = read_lock(&id) {
+        if is_game_alive(game) {
             if let Ok(mut pids) = state.pids.lock() {
-                pids.insert(id.clone(), pid);
+                pids.insert(id.clone(), game.pid);
             }
             if let Ok(mut adopted) = state.adopted.lock() {
                 adopted.insert(id.clone());
@@ -357,8 +304,10 @@ pub async fn launch_instance(
         remove_lock(&id);
     }
 
-    let result = launch_inner(&app, &id, quick_play).await;
-    if result.is_err() {
+    let result = launch_inner(&app, &id, quick_play, without_sandbox == Some(true), account).await;
+    if let Err(e) = &result {
+        // The player may still start it without the sandbox, to play in the same world.
+        if e.code != "sandbox" { super::friend_world::leave(&id); }
         if let Ok(mut running) = state.running.lock() {
             running.remove(&id);
         }
@@ -366,14 +315,29 @@ pub async fn launch_instance(
     result
 }
 
-async fn launch_inner(app: &AppHandle, id: &str, quick_play: Option<QuickPlay>) -> AppResult<()> {
+async fn prepare_game<T: LyLoader>(config: &Config<T>, app: &AppHandle, id: &str) -> AppResult<game::Game> {
+    let own = id.to_string();
+    crate::blocking(move || shared_files::separate(&own)).await?;
+    let emitter = build_emitter(app, id).await;
+    let state = app.state::<AppState>();
+    let _install_guard = state.install_lock.lock().await;
+    // This game is in the set too.
+    let in_use = state.running.lock().is_ok_and(|running| running.len() > 1);
+    game::install(config, Some(&emitter), in_use).await?;
+    game::command(config).await
+}
+
+async fn launch_inner(app: &AppHandle, id: &str, quick_play: Option<QuickPlay>, without_sandbox: bool, account: Option<String>) -> AppResult<()> {
     let instance: Instance =
         store::read_json(&paths::instance_config_file(id))?.ok_or("instance not found")?;
     let _ = instances::touch_last_played(id);
     let settings = load_settings()?;
-    let account = refresh_active_account().await?;
+    let account = account_for_launch(account.as_deref().or(instance.account_uuid.as_deref())).await?;
     let cosmetics_account = account.clone();
     let cosmetics_enabled = crate::commands::cosmetics::is_enabled(&instance, &settings);
+
+    let protection = instance.sandbox.as_ref().unwrap_or(&settings.sandbox);
+    let session = if protection.enabled && !without_sandbox { Some(sandbox::Session::new(&account)?) } else { None };
 
     let auth = match account.kind {
         AccountKind::Offline => AuthMethod::Offline {
@@ -384,8 +348,8 @@ async fn launch_inner(app: &AppHandle, id: &str, quick_play: Option<QuickPlay>) 
             username: account.username,
             xuid: account.xuid,
             uuid: account.uuid,
-            access_token: account.access_token,
-            refresh_token: account.refresh_token,
+            access_token: session.as_ref().map_or(account.access_token, sandbox::Session::token),
+            refresh_token: String::new(),
         },
     };
 
@@ -413,11 +377,12 @@ async fn launch_inner(app: &AppHandle, id: &str, quick_play: Option<QuickPlay>) 
     } else {
         (settings.default_fullscreen, settings.default_width, settings.default_height)
     };
-    let (pre_launch, post_exit) = if instance.override_hooks {
-        (instance.pre_launch.clone(), instance.post_exit.clone())
+    let (pre_launch, wrapper, post_exit) = if instance.override_hooks {
+        (instance.pre_launch.clone(), instance.wrapper.clone(), instance.post_exit.clone())
     } else {
-        (settings.default_pre_launch.clone(), settings.default_post_exit.clone())
+        (settings.default_pre_launch.clone(), settings.default_wrapper.clone(), settings.default_post_exit.clone())
     };
+    let environment = if instance.override_env { &instance.env_vars } else { &settings.default_env_vars };
 
     let mut game_args: Vec<String> = Vec::new();
     if fullscreen {
@@ -438,12 +403,7 @@ async fn launch_inner(app: &AppHandle, id: &str, quick_play: Option<QuickPlay>) 
             game_args.push(world);
         }
         Some(QuickPlay::Multiplayer { host, port }) => {
-            game_args.push("--quickPlayMultiplayer".into());
-            let addr = match port {
-                Some(p) if p != 25565 => format!("{host}:{p}"),
-                _ => host,
-            };
-            game_args.push(addr);
+            game_args.extend(join_args(&instance.mc_version, host, port));
         }
         None => {}
     }
@@ -452,50 +412,54 @@ async fn launch_inner(app: &AppHandle, id: &str, quick_play: Option<QuickPlay>) 
         run_hook(cmd, true);
     }
 
-    link_shared_dirs(id);
+    drop_old_game_files(id);
     if let Err(e) = crate::commands::sync::pull(id, &instance.mc_version) {
         log::warn!("could not apply synced options to {id}: {e}");
     }
     if restore_window.is_some_and(|w| w.fullscreen.is_some()) {
         crate::commands::game_window::start_windowed(id);
     }
-    let builder = ConfigBuilder::new(paths::instance_game_dir(id), instance.mc_version.clone(), auth)
-        .memory(Memory::Megabyte(memory_mb))
-        .runtime_dir(paths::runtimes_dir())
-        .client(crate::http().clone())
+    let builder = game_config(id, &instance.mc_version, auth, memory_mb)
         .custom_java_args(java_args)
         .custom_args(game_args);
 
-    let emitter = build_emitter(app, id).await;
     let app_state = app.state::<AppState>();
 
-    let mut child = match to_lyceris_loader(&launch_loader, &instance.mc_version) {
-        None => {
-            let config = builder.build();
-            {
-                let _install_guard = app_state.install_lock.lock().await;
-                install(&config, Some(&emitter))
-                    .await
-                    .map_err(|e| format!("install failed: {e}"))?;
-            }
-            crate::commands::cosmetics::connect(&instance, &cosmetics_account, cosmetics_enabled).await;
-            launch(&config, Some(&emitter))
-                .await
-                .map_err(|e| format!("launch failed: {e}"))?
+    let mut game = jobs::run(app, "game", &instance.name, Some(id), async {
+        match to_lyceris_loader(&launch_loader, &instance.mc_version) {
+            None => prepare_game(&builder.build(), app, id).await,
+            Some(loader) => prepare_game(&builder.loader(loader).build(), app, id).await,
         }
-        Some(loader) => {
-            let config = builder.loader(loader).build();
-            {
-                let _install_guard = app_state.install_lock.lock().await;
-                install(&config, Some(&emitter))
-                    .await
-                    .map_err(|e| format!("install failed: {e}"))?;
-            }
-            crate::commands::cosmetics::connect(&instance, &cosmetics_account, cosmetics_enabled).await;
-            launch(&config, Some(&emitter))
-                .await
-                .map_err(|e| format!("launch failed: {e}"))?
+    }).await?;
+    game.wrapper = split_command(wrapper.as_deref().unwrap_or_default());
+    // The system refuses to start a program with any other name.
+    game.environment = environment.iter().map(|var| (var.key.trim().to_string(), var.value.clone()))
+        .filter(|(key, value)| !key.is_empty() && !key.contains(['=', '\0']) && !value.contains('\0')).collect();
+    match chosen_java(&instance, &settings, game.java_major).await? {
+        ChosenJava::Launchers => {}
+        ChosenJava::Players(major, home) => {
+            game.java = java::java_in(&home);
+            game.java_home = home;
+            game.java_major = major;
         }
+        ChosenJava::DoesNotFit(why) => print_to_console(app, id, format!("[Spectra] The default Java is not used: {why}")),
+    }
+    game.jvm_args.extend(java4shell_guard(game.java_major));
+    log::info!("starting {id}: Minecraft {}, loader {:?}, {} (Java {}), protection: {}, wrapper: {}",
+        instance.mc_version, instance.loader, game.java.display(), game.java_major, session.is_some(), !game.wrapper.is_empty());
+    crate::commands::cosmetics::connect(&instance, &cosmetics_account, cosmetics_enabled).await;
+    let (app_console, id_console) = (app.clone(), id.to_string());
+    let output = move |line| print_to_console(&app_console, &id_console, line);
+    let game_start = SystemTime::now();
+    let mut child = match session {
+        Some(session) => {
+            print_to_console(app, id, "[Spectra] Starting in the sandbox".into());
+            let java_home = game.java_home.clone();
+            let child = sandbox::start(game, session, protection, output).await?;
+            if let Ok(mut sandboxed) = app_state.sandboxed.lock() { sandboxed.insert(id.to_string(), java_home); }
+            child
+        }
+        None => game.start(output).await?,
     };
 
     crate::commands::window::game_started(app, &settings.while_playing);
@@ -510,7 +474,7 @@ async fn launch_inner(app: &AppHandle, id: &str, quick_play: Option<QuickPlay>) 
     let share_activity = settings.share_activity;
     let started = std::time::Instant::now();
 
-    if let Some(pid) = child.id() {
+    if let Some(pid) = child.child.id() {
         if let Ok(mut pids) = app_state.pids.lock() {
             pids.insert(id.to_string(), pid);
         }
@@ -561,13 +525,9 @@ async fn launch_inner(app: &AppHandle, id: &str, quick_play: Option<QuickPlay>) 
     let app_bg = app.clone();
     let id_bg = id.to_string();
     let sync_version = instance.mc_version.clone();
-    let game_start = std::time::SystemTime::now();
     tauri::async_runtime::spawn(async move {
-        let _keep_emitter = emitter;
-        let code = match child.wait().await {
-            Ok(status) => status.code(),
-            Err(_) => None,
-        };
+        let status = child.wait().await.ok();
+        let code = status.and_then(|status| status.code());
         let mut stopped_by_user = false;
         if let Some(state) = app_bg.try_state::<AppState>() {
             if let Ok(mut stopping) = state.stopping.lock() {
@@ -579,6 +539,9 @@ async fn launch_inner(app: &AppHandle, id: &str, quick_play: Option<QuickPlay>) 
             if let Ok(mut pids) = state.pids.lock() {
                 pids.remove(&id_bg);
             }
+            if let Ok(mut sandboxed) = state.sandboxed.lock() {
+                sandboxed.remove(&id_bg);
+            }
             if discord_rpc {
                 if let Ok(mut map) = state.discord_playing.lock() {
                     map.remove(&id_bg);
@@ -586,6 +549,7 @@ async fn launch_inner(app: &AppHandle, id: &str, quick_play: Option<QuickPlay>) 
                 crate::discord::update_presence(&state);
             }
         }
+        super::friend_world::game_ended(&app_bg, &id_bg);
         crate::commands::window::game_ended(&app_bg);
         remove_lock(&id_bg);
         if let Err(e) = crate::commands::sync::push(&id_bg, &sync_version) {
@@ -599,18 +563,12 @@ async fn launch_inner(app: &AppHandle, id: &str, quick_play: Option<QuickPlay>) 
             run_hook(cmd, false);
         }
 
-        let is_crash = !stopped_by_user && code.map(|c| c != 0).unwrap_or(false);
-        if is_crash {
-            let crash_rel = find_latest_crash_report(&id_bg, game_start);
-            let _ = app_bg.emit_to(
-                "main",
-                "mc://crashed",
-                CrashInfo {
-                    instance_id: id_bg.clone(),
-                    code,
-                    crash_report_rel: crash_rel,
-                },
-            );
+        log::info!("{id_bg} ended after {} s with code {code:?}{}", started.elapsed().as_secs(), if stopped_by_user { ", stopped by the player" } else { "" });
+        print_to_console(&app_bg, &id_bg, format!("[Spectra] The game ended after {} s, {}", started.elapsed().as_secs(),
+            code.map_or("stopped by the system".into(), |code| format!("exit code {code}"))));
+        if !stopped_by_user {
+            // The system can end a game without any code, for example when memory runs out.
+            report_crash(&app_bg, &id_bg, code, status.is_some_and(|status| !status.success()), game_start);
         }
         let _ = app_bg.emit(
             "mc://exited",
@@ -622,6 +580,56 @@ async fn launch_inner(app: &AppHandle, id: &str, quick_play: Option<QuickPlay>) 
     });
 
     Ok(())
+}
+
+#[derive(Debug, PartialEq)]
+enum ChosenJava {
+    Launchers,
+    Players(u32, std::path::PathBuf),
+    DoesNotFit(String),
+}
+
+/// CVE-2026-114938: a Java older than the November 2026 fixes can run code sent by a server.
+/// Last on the list, so no other option turns the broken part back on.
+fn java4shell_guard(major: u32) -> Option<String> {
+    (major >= 17).then(|| "-XX:-UseBASE64Intrinsics".into())
+}
+
+/// The Java picked for an instance is used as it is. The default one serves only the games
+/// made for its version, because no single Java starts every Minecraft.
+async fn chosen_java(instance: &Instance, settings: &crate::models::Settings, needed: u32) -> AppResult<ChosenJava> {
+    let set = |path: &Option<String>| path.as_deref().map(str::trim).filter(|path| !path.is_empty()).map(std::path::PathBuf::from);
+    if let Some(path) = set(&instance.java_path).filter(|_| instance.override_java) {
+        let shown = path.display().to_string();
+        return match crate::blocking(move || java::version_and_home(&path)).await {
+            Ok((major, home)) => Ok(ChosenJava::Players(major, home)),
+            Err(e) => Err(AppError::invalid(format!("the Java chosen for this instance does not start ({shown}): {}", e.message))),
+        };
+    }
+    let Some(path) = set(&settings.default_java_path) else { return Ok(ChosenJava::Launchers) };
+    Ok(match crate::blocking(move || java::version_and_home(&path)).await {
+        Ok((major, home)) if major == needed => ChosenJava::Players(major, home),
+        Ok((major, _)) => ChosenJava::DoesNotFit(format!("it is Java {major} and this game needs Java {needed}")),
+        Err(e) => ChosenJava::DoesNotFit(e.message),
+    })
+}
+
+/// Splits a command into words. Quotes keep spaces together, and a backslash is an ordinary
+/// character, as in Windows paths.
+fn split_command(command: &str) -> Vec<String> {
+    let mut words = Vec::new();
+    let mut word: Option<String> = None;
+    let mut quote = None;
+    for c in command.chars() {
+        match c {
+            '"' | '\'' if quote.is_none() => { quote = Some(c); word.get_or_insert_default(); }
+            c if quote == Some(c) => quote = None,
+            c if quote.is_none() && c.is_whitespace() => words.extend(word.take()),
+            c => word.get_or_insert_default().push(c),
+        }
+    }
+    words.extend(word);
+    words
 }
 
 fn run_hook(cmd: &str, wait: bool) {
@@ -652,19 +660,18 @@ pub async fn repair_instance(app: AppHandle, id: String) -> AppResult<()> {
     let auth = AuthMethod::Offline { username: "Player".into(), uuid: None };
     let memory_mb = instance.memory_mb.unwrap_or(settings.default_memory_mb) as u64;
 
-    link_shared_dirs(&id);
-    let builder = ConfigBuilder::new(paths::instance_game_dir(&id), instance.mc_version.clone(), auth)
-        .memory(Memory::Megabyte(memory_mb))
-        .runtime_dir(paths::runtimes_dir())
-        .client(crate::http().clone());
+    drop_old_game_files(&id);
+    let builder = game_config(&id, &instance.mc_version, auth, memory_mb);
     let emitter = build_emitter(&app, &id).await;
 
+    let state = app.state::<AppState>();
+    let _install_guard = state.install_lock.lock().await;
     let result = match to_lyceris_loader(&instance.loader, &instance.mc_version) {
-        None => install(&builder.build(), Some(&emitter)).await,
-        Some(loader) => install(&builder.loader(loader).build(), Some(&emitter)).await,
+        None => game::repair(&builder.build(), Some(&emitter)).await,
+        Some(loader) => game::repair(&builder.loader(loader).build(), Some(&emitter)).await,
     };
     let _ = app.emit("mc://exited", ExitInfo { instance_id: id, code: Some(0) });
-    (result.map_err(|e| format!("repair failed: {e}"))).map_err(Into::into)
+    result
 }
 
 #[tauri::command]
@@ -707,60 +714,91 @@ pub async fn stop_instance(
     Ok(())
 }
 
-fn find_latest_crash_report(id: &str, since: std::time::SystemTime) -> Option<String> {
-    let dir = paths::instance_game_dir(id).join("crash-reports");
-    let entries = std::fs::read_dir(&dir).ok()?;
-    let mut best: Option<(std::time::SystemTime, String)> = None;
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if !path.is_file() {
-            continue;
-        }
-        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
-        if ext != "txt" && ext != "log" {
-            continue;
-        }
-        let Some(modified) = entry.metadata().ok().and_then(|m| m.modified().ok()) else {
-            continue;
-        };
-        if modified < since {
-            continue;
-        }
-        if best.as_ref().map(|(t, _)| modified > *t).unwrap_or(true) {
-            let Some(name) = path.file_name().map(|n| n.to_string_lossy().into_owned()) else {
-                continue;
-            };
-            best = Some((modified, format!("crash-reports/{name}")));
-        }
+/// The newest report written since then: Minecraft's own or, when Java itself fell, the one Java leaves.
+fn find_crash_report(game: &Path, since: SystemTime) -> Option<(SystemTime, String)> {
+    let newest = |dir: &str, is_report: fn(&str) -> bool| {
+        std::fs::read_dir(game.join(dir)).into_iter().flatten().flatten().filter_map(|entry| {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let written = entry.metadata().ok().filter(|m| m.is_file())?.modified().ok()?;
+            (is_report(&name) && written >= since).then(|| (written, format!("{dir}{name}")))
+        }).max()
+    };
+    newest("crash-reports/", |name| name.ends_with(".txt") || name.ends_with(".log"))
+        .or_else(|| newest("", |name| name.starts_with("hs_err_pid") && name.ends_with(".log")))
+}
+
+/// Forge and NeoForge show their own screen when mods cannot be loaded, and closing it ends the
+/// game with code 0. This is what they write while it is open.
+const BROKEN_MODS: &str = "to a broken mod state";
+
+/// A mod or a wrapper can end with code 0 too although the game fell. The report it left says so,
+/// unless the player went on playing after it or the game was only slow to close.
+fn fell_quietly(game: &Path, written: SystemTime, report: &str) -> bool {
+    let at_the_end = written.elapsed().unwrap_or_default() < std::time::Duration::from_secs(60);
+    at_the_end && !std::fs::read(game.join(report)).is_ok_and(|text| String::from_utf8_lossy(&text).contains("Watchdog (Client shutdown"))
+}
+
+/// What the game printed, kept where the other logs are. A game that falls before Minecraft
+/// starts leaves nothing else.
+pub(super) const CONSOLE_LOG: &str = "logs/spectra-console.log";
+
+pub(super) fn crash_info(id: &str, code: Option<i32>, failed: bool, since: SystemTime, console: &str) -> Option<CrashInfo> {
+    let game = paths::instance_game_dir(id);
+    let report = find_crash_report(&game, since);
+    if !failed && !console.contains(BROKEN_MODS) && !report.as_ref().is_some_and(|(written, rel)| fell_quietly(&game, *written, rel)) { return None; }
+    let rel = report.map(|(_, rel)| rel).or_else(|| {
+        if console.is_empty() { return None; }
+        let saved = std::fs::create_dir_all(game.join("logs")).and_then(|()| std::fs::write(game.join(CONSOLE_LOG), console));
+        if let Err(e) = &saved { log::warn!("could not save the output of {id}: {e}"); }
+        saved.is_ok().then(|| CONSOLE_LOG.into())
+    });
+    Some(CrashInfo { instance_id: id.into(), code: code.filter(|code| *code != 0), crash_report_rel: rel })
+}
+
+fn report_crash(app: &AppHandle, id: &str, code: Option<i32>, failed: bool, since: SystemTime) {
+    let console = console_text(&app.state::<AppState>(), id);
+    if let Some(crash) = crash_info(id, code, failed, since, &console) {
+        let _ = app.emit_to("main", "mc://crashed", crash);
     }
-    best.map(|(_, rel)| rel)
+}
+
+/// The process and when it started: a system gives the same number to another program later.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct GameProcess {
+    pid: u32,
+    /// Missing in locks written by launchers before 1.4.
+    started: Option<u64>,
 }
 
 fn write_lock(id: &str, pid: u32) {
-    let _ = std::fs::write(paths::instance_lock_file(id), pid.to_string());
+    let started = process_start(pid).map(|(_, started)| format!(" {started}")).unwrap_or_default();
+    let _ = std::fs::write(paths::instance_lock_file(id), format!("{pid}{started}"));
 }
 
-fn read_lock_pid(id: &str) -> Option<u32> {
-    std::fs::read_to_string(paths::instance_lock_file(id))
-        .ok()?
-        .trim()
-        .parse()
-        .ok()
+fn read_lock(id: &str) -> Option<GameProcess> {
+    let text = std::fs::read_to_string(paths::instance_lock_file(id)).ok()?;
+    let mut parts = text.split_whitespace();
+    Some(GameProcess { pid: parts.next()?.parse().ok()?, started: parts.next().and_then(|s| s.parse().ok()) })
 }
 
 fn remove_lock(id: &str) {
     let _ = std::fs::remove_file(paths::instance_lock_file(id));
 }
 
-fn is_game_pid_alive(pid: u32) -> bool {
+fn process_start(pid: u32) -> Option<(String, u64)> {
     use sysinfo::{Pid, ProcessesToUpdate, System};
-    let p = Pid::from_u32(pid);
+    let pid = Pid::from_u32(pid);
     let mut sys = System::new();
-    sys.refresh_processes(ProcessesToUpdate::Some(&[p]), true);
-    match sys.process(p) {
-        Some(proc_) => proc_.name().to_string_lossy().to_lowercase().contains("java"),
-        None => false,
-    }
+    sys.refresh_processes(ProcessesToUpdate::Some(&[pid]), true);
+    sys.process(pid).map(|p| (p.name().to_string_lossy().to_lowercase(), p.start_time()))
+}
+
+fn is_game_alive(game: GameProcess) -> bool {
+    process_start(game.pid).is_some_and(|(name, now)| match game.started {
+        // Linux derives this from the boot time, which can move by a second.
+        Some(then) => now.abs_diff(then) <= 2,
+        None => name.contains("java"),
+    })
 }
 
 pub fn reconcile_running(app: &AppHandle) {
@@ -771,29 +809,29 @@ pub fn reconcile_running(app: &AppHandle) {
             continue;
         }
         let id = entry.file_name().to_string_lossy().into_owned();
-        let Some(pid) = read_lock_pid(&id) else { continue };
-        if is_game_pid_alive(pid) {
+        let Some(game) = read_lock(&id) else { continue };
+        if is_game_alive(game) {
             if let Ok(mut running) = state.running.lock() {
                 running.insert(id.clone());
             }
             if let Ok(mut pids) = state.pids.lock() {
-                pids.insert(id.clone(), pid);
+                pids.insert(id.clone(), game.pid);
             }
             if let Ok(mut adopted) = state.adopted.lock() {
                 adopted.insert(id.clone());
             }
-            spawn_adopted_watcher(app.clone(), id, pid);
+            spawn_adopted_watcher(app.clone(), id, game);
         } else {
             remove_lock(&id);
         }
     }
 }
 
-fn spawn_adopted_watcher(app: AppHandle, id: String, pid: u32) {
+fn spawn_adopted_watcher(app: AppHandle, id: String, game: GameProcess) {
     tauri::async_runtime::spawn(async move {
         loop {
             tokio::time::sleep(std::time::Duration::from_secs(4)).await;
-            if !is_game_pid_alive(pid) {
+            if !is_game_alive(game) {
                 if let Some(state) = app.try_state::<AppState>() {
                     if let Ok(mut r) = state.running.lock() { r.remove(&id); }
                     if let Ok(mut p) = state.pids.lock()    { p.remove(&id); }
@@ -803,6 +841,10 @@ fn spawn_adopted_watcher(app: AppHandle, id: String, pid: u32) {
                 }
                 crate::commands::window::game_ended(&app);
                 remove_lock(&id);
+                // Only a report can tell how a game ended that another run of the launcher started.
+                if let Some(started) = game.started {
+                    report_crash(&app, &id, None, false, SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(started));
+                }
                 let _ = app.emit("mc://exited", ExitInfo { instance_id: id, code: None });
                 break;
             }
@@ -810,7 +852,27 @@ fn spawn_adopted_watcher(app: AppHandle, id: String, pid: u32) {
     });
 }
 
-fn kill_process_tree(pid: u32, force: bool) -> AppResult<()> {
+/// A process and everything it started, so a wrapper command still leads to the game.
+pub(super) fn family(root: u32) -> Vec<u32> {
+    use sysinfo::{ProcessesToUpdate, System};
+    let mut system = System::new();
+    system.refresh_processes(ProcessesToUpdate::All, true);
+    let mut found = vec![root];
+    let mut grew = true;
+    while grew {
+        grew = false;
+        for (pid, process) in system.processes() {
+            let pid = pid.as_u32();
+            if !found.contains(&pid) && process.parent().is_some_and(|parent| found.contains(&parent.as_u32())) {
+                found.push(pid);
+                grew = true;
+            }
+        }
+    }
+    found
+}
+
+pub(super) fn kill_process_tree(pid: u32, force: bool) -> AppResult<()> {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -830,17 +892,33 @@ fn kill_process_tree(pid: u32, force: bool) -> AppResult<()> {
         let sig = if force { "-KILL" } else { "-TERM" };
         let pgid = unsafe { libc::getpgid(pid as libc::pid_t) };
         let own = unsafe { libc::getpgid(0) };
-        let target = if pgid > 0 && pgid != own {
-            format!("-{pgid}")
+        let targets = if pgid > 0 && pgid != own {
+            vec![format!("-{pgid}")]
         } else {
-            pid.to_string()
+            // With a wrapper, the game is a child of what we started.
+            family(pid).iter().map(u32::to_string).collect()
         };
         std::process::Command::new("kill")
-            .args([sig, &target])
+            .arg(sig)
+            .args(&targets)
             .status()
             .map(|_| ())
             .map_err(|e| AppError::new("io", format!("kill: {e}")))
     }
+}
+
+/// Minecraft before 1.20 takes the address of a server in two older arguments.
+pub(super) fn join_args(version: &str, host: String, port: Option<u16>) -> Vec<String> {
+    let mut parts = version.split(['.', '-']).map(|part| part.parse::<u32>().unwrap_or(0));
+    let old = parts.next() == Some(1) && parts.next().is_some_and(|minor| minor < 20);
+    if old {
+        return vec!["--server".into(), host, "--port".into(), port.unwrap_or(25565).to_string()];
+    }
+    let address = match port {
+        Some(port) if port != 25565 => format!("{host}:{port}"),
+        _ => host,
+    };
+    vec!["--quickPlayMultiplayer".into(), address]
 }
 
 pub fn instance_id_from_url(url: &str) -> Option<String> {
@@ -902,7 +980,17 @@ mod console_tests {
 
 #[cfg(test)]
 mod deep_link_tests {
-    use super::instance_id_from_url;
+    use super::{instance_id_from_url, join_args};
+
+    #[test]
+    fn old_versions_get_the_older_arguments() {
+        let host = || "play.example.com".to_string();
+        assert_eq!(join_args("1.21.4", host(), None), ["--quickPlayMultiplayer", "play.example.com"]);
+        assert_eq!(join_args("1.20", host(), Some(25570)), ["--quickPlayMultiplayer", "play.example.com:25570"]);
+        assert_eq!(join_args("26.1", host(), Some(25565)), ["--quickPlayMultiplayer", "play.example.com"]);
+        assert_eq!(join_args("1.8.9", host(), None), ["--server", "play.example.com", "--port", "25565"]);
+        assert_eq!(join_args("1.19.4", host(), Some(25570)), ["--server", "play.example.com", "--port", "25570"]);
+    }
 
     #[test]
     fn parses_launch_links() {
@@ -917,63 +1005,80 @@ mod deep_link_tests {
 }
 
 #[cfg(test)]
-mod shared_dir_tests {
-    use super::{link_shared_dirs, migrate_shared_dirs_blocking};
+mod old_layout_tests {
+    use super::drop_old_game_files;
     use crate::paths;
-    use std::fs;
+    use std::{fs, path::Path};
 
-    fn seed(id: &str, name: &str, file: &str, body: &str) {
-        let dir = paths::instance_game_dir(id).join(name).join("sub");
-        fs::create_dir_all(&dir).unwrap();
-        fs::write(dir.join(file), body).unwrap();
+    fn link(target: &Path, link: &Path) {
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(target, link).unwrap();
+        #[cfg(windows)]
+        assert!(std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(link).arg(target).output().unwrap().status.success());
     }
 
     #[test]
-    fn migrates_existing_instances_and_links_new_ones() {
+    fn old_version_files_leave_the_game_folder_and_shared_ones_stay() {
         let _guard = paths::lock_data_dir();
         let root = std::env::temp_dir().join(format!("spectra-{}", uuid::Uuid::new_v4()));
         std::env::set_var("SPECTRA_DATA_DIR", &root);
 
-        seed("old", "assets", "a.bin", "one");
-        seed("old", "libraries", "l.jar", "lib");
-        link_shared_dirs("old");
+        fs::create_dir_all(paths::shared_libraries_dir()).unwrap();
+        fs::write(paths::shared_libraries_dir().join("l.jar"), "lib").unwrap();
+        fs::create_dir_all(paths::shared_assets_dir()).unwrap();
+        fs::write(paths::shared_assets_dir().join("a.bin"), "one").unwrap();
 
-        let link = paths::instance_game_dir("old").join("assets");
-        assert!(link.symlink_metadata().unwrap().is_symlink());
-        assert_eq!(fs::read_to_string(link.join("sub/a.bin")).unwrap(), "one");
-        assert_eq!(fs::read_to_string(paths::shared_assets_dir().join("sub/a.bin")).unwrap(), "one");
-        assert!(paths::shared_libraries_dir().join("sub/l.jar").is_file());
+        let old = paths::instance_game_dir("old");
+        for dir in ["versions/1.21.1", "natives/1.21.1", ".forge/profiles", "mods"] {
+            fs::create_dir_all(old.join(dir)).unwrap();
+            fs::write(old.join(dir).join("file"), "x").unwrap();
+        }
+        link(&paths::shared_libraries_dir(), &old.join("libraries"));
+        link(&paths::shared_assets_dir(), &old.join("assets"));
+        drop_old_game_files("old");
 
-        seed("second", "assets", "a.bin", "clobbered");
-        seed("second", "assets", "b.bin", "two");
-        link_shared_dirs("second");
+        for gone in ["versions", "natives", ".forge", "libraries", "assets"] {
+            assert!(old.join(gone).symlink_metadata().is_err(), "{gone} stayed");
+        }
+        assert!(old.join("mods/file").is_file());
+        assert_eq!(fs::read_to_string(paths::shared_libraries_dir().join("l.jar")).unwrap(), "lib");
+        assert_eq!(fs::read_to_string(paths::shared_assets_dir().join("a.bin")).unwrap(), "one");
 
-        let shared = paths::shared_assets_dir();
-        assert_eq!(fs::read_to_string(shared.join("sub/a.bin")).unwrap(), "one");
-        assert_eq!(fs::read_to_string(shared.join("sub/b.bin")).unwrap(), "two");
-        assert!(paths::instance_game_dir("second").join("assets").symlink_metadata().unwrap().is_symlink());
-
-        link_shared_dirs("second");
-        assert_eq!(fs::read_to_string(shared.join("sub/b.bin")).unwrap(), "two");
-
-        seed("fresh", "mods", "m.jar", "mod");
-        link_shared_dirs("fresh");
-        assert_eq!(
-            fs::read_to_string(paths::instance_game_dir("fresh").join("assets/sub/a.bin")).unwrap(),
-            "one"
-        );
-
-        seed("third", "assets", "c.bin", "three");
-        fs::write(paths::instance_config_file("third"), "{}").unwrap();
-        seed("stray", "assets", "d.bin", "four");
-        migrate_shared_dirs_blocking();
-
-        assert_eq!(fs::read_to_string(shared.join("sub/c.bin")).unwrap(), "three");
-        assert!(paths::instance_game_dir("third").join("assets").symlink_metadata().unwrap().is_symlink());
-        assert!(!shared.join("sub/d.bin").exists());
-        assert!(!paths::instance_game_dir("stray").join("assets").symlink_metadata().unwrap().is_symlink());
+        // A mod's own folders with these names are not ours to delete.
+        fs::create_dir_all(old.join("versions")).unwrap();
+        fs::create_dir_all(old.join("assets")).unwrap();
+        drop_old_game_files("old");
+        assert!(old.join("versions").is_dir() && old.join("assets").is_dir());
 
         fs::remove_dir_all(&root).unwrap();
+        std::env::remove_var("SPECTRA_DATA_DIR");
+    }
+}
+
+#[cfg(test)]
+mod lock_tests {
+    use super::*;
+
+    #[test]
+    fn a_lock_only_matches_the_process_that_wrote_it() {
+        let pid = std::process::id();
+        let (_, started) = process_start(pid).unwrap();
+        assert!(is_game_alive(GameProcess { pid, started: Some(started) }));
+        assert!(!is_game_alive(GameProcess { pid, started: Some(started - 60) }), "a reused number is another program");
+        assert!(!is_game_alive(GameProcess { pid, started: None }), "an old lock still needs a Java process");
+    }
+
+    #[test]
+    fn locks_of_older_launchers_are_still_read() {
+        let _guard = paths::lock_data_dir();
+        let root = std::env::temp_dir().join(format!("spectra-{}", uuid::Uuid::new_v4()));
+        std::env::set_var("SPECTRA_DATA_DIR", &root);
+        std::fs::create_dir_all(paths::instance_dir("a")).unwrap();
+        std::fs::write(paths::instance_lock_file("a"), "1234").unwrap();
+        assert_eq!(read_lock("a"), Some(GameProcess { pid: 1234, started: None }));
+        write_lock("a", std::process::id());
+        assert!(is_game_alive(read_lock("a").unwrap()));
+        std::fs::remove_dir_all(&root).unwrap();
         std::env::remove_var("SPECTRA_DATA_DIR");
     }
 }
@@ -1054,5 +1159,45 @@ mod last_session_tests {
     #[test]
     fn an_empty_session_leaves_nothing() {
         assert_eq!(last_session(""), None);
+    }
+}
+
+#[cfg(test)]
+mod start_option_tests {
+    use super::*;
+    use crate::models::Settings;
+
+    #[test]
+    fn java_from_17_up_gets_the_java4shell_guard() {
+        assert_eq!([8, 16, 17, 21, 25].map(|major| java4shell_guard(major).is_some()), [false, false, true, true, true]);
+    }
+
+    #[test]
+    fn a_wrapper_is_split_into_words() {
+        assert_eq!(split_command("  gamescope -f  -- "), ["gamescope", "-f", "--"]);
+        assert_eq!(split_command(r#""C:\Program Files\Tool\run.exe" --name='my game' "" "#), [r"C:\Program Files\Tool\run.exe", "--name=my game", ""]);
+        assert!(split_command("  ").is_empty());
+    }
+
+    #[tokio::test]
+    async fn the_default_java_serves_only_games_made_for_it() {
+        let java = if cfg!(windows) { "java.exe" } else { "java" };
+        let Some(path) = std::env::var_os("PATH").and_then(|path| std::env::split_paths(&path).map(|dir| dir.join(java)).find(|java| java.is_file())) else { return };
+        let (major, home) = java::version_and_home(&path).unwrap();
+        assert!(java::java_in(&home).is_file());
+
+        let mut instance = Instance::default();
+        let mut settings = Settings::default();
+        assert_eq!(chosen_java(&instance, &settings, major).await.unwrap(), ChosenJava::Launchers);
+        settings.default_java_path = Some(path.display().to_string());
+        assert_eq!(chosen_java(&instance, &settings, major).await.unwrap(), ChosenJava::Players(major, home.clone()));
+        assert!(matches!(chosen_java(&instance, &settings, major + 1).await.unwrap(), ChosenJava::DoesNotFit(_)));
+
+        instance.java_path = settings.default_java_path.take();
+        assert_eq!(chosen_java(&instance, &settings, major + 1).await.unwrap(), ChosenJava::Launchers, "the switch is off");
+        instance.override_java = true;
+        assert_eq!(chosen_java(&instance, &settings, major + 1).await.unwrap(), ChosenJava::Players(major, home));
+        instance.java_path = Some("nowhere/java".into());
+        assert!(chosen_java(&instance, &settings, major).await.is_err());
     }
 }

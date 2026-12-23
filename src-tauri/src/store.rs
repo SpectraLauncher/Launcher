@@ -129,6 +129,29 @@ fn unseal(path: &Path, bytes: &[u8]) -> AppResult<Vec<u8>> {
         .map_err(|e| format!("read from the system credential store: {e}").into())
 }
 
+/// The system credential store files a secret under the path it belongs to, so a file
+/// copied to another folder needs one of its own.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+pub fn copy_private(from: &Path, to: &Path) -> AppResult<()> {
+    let _guard = PRIVATE_STORE.lock().map_err(|_| "credential store is unavailable")?;
+    let Some(bytes) = read_optional(from)?.filter(|bytes| bytes == KEYRING_MARKER) else { return Ok(()) };
+    credential_entry(to)?.set_secret(&unseal(from, &bytes)?)
+        .map_err(|e| format!("save to the system credential store: {e}").into())
+}
+
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+pub fn forget_private(path: &Path) {
+    if path.is_file() {
+        if let Ok(entry) = credential_entry(path) { let _ = entry.delete_credential(); }
+    }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+pub fn copy_private(_from: &Path, _to: &Path) -> AppResult<()> { Ok(()) }
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+pub fn forget_private(_path: &Path) {}
+
 #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
 fn unseal(_path: &Path, _bytes: &[u8]) -> AppResult<Vec<u8>> {
     Err("system credential storage is unavailable on this platform".into())

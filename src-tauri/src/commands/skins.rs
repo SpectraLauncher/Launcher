@@ -403,19 +403,10 @@ fn default_skins_dir() -> PathBuf {
 }
 
 fn client_jars() -> Vec<PathBuf> {
-    let mut jars = Vec::new();
-    let Ok(instances) = std::fs::read_dir(paths::instances_dir()) else { return jars };
-    for instance in instances.flatten() {
-        let versions = instance.path().join("minecraft").join("versions");
-        let Ok(dirs) = std::fs::read_dir(&versions) else { continue };
-        for dir in dirs.flatten() {
-            let name = dir.file_name().to_string_lossy().into_owned();
-            let jar = dir.path().join(format!("{name}.jar"));
-            if jar.is_file() {
-                jars.push(jar);
-            }
-        }
-    }
+    let mut jars: Vec<PathBuf> = std::fs::read_dir(paths::versions_dir()).into_iter().flatten().flatten()
+        .map(|dir| dir.path().join(format!("{}.jar", dir.file_name().to_string_lossy())))
+        .filter(|jar| jar.is_file())
+        .collect();
     jars.sort_by_key(|p| {
         std::cmp::Reverse(
             std::fs::metadata(p)

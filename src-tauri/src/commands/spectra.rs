@@ -71,7 +71,7 @@ pub fn allowed(method: &str, path: &str) -> bool {
             | ("GET", ["api", "notifications"])
             | ("DELETE", ["api", "notifications", _])
             | ("POST", ["api", "notifications", "read"])
-            | ("POST", ["api", "presence"])
+            | ("POST", ["api", "presence" | "translate"])
             | ("GET" | "POST", ["api", "chats"])
             | ("PATCH", ["api", "chats", _])
             | ("GET" | "POST", ["api", "chats", _, "messages"])
@@ -87,6 +87,8 @@ pub fn allowed(method: &str, path: &str) -> bool {
             | ("GET", ["api", "cosmetics", "looks"])
             | ("GET", ["api", "catalog", "decorations"])
             | ("GET" | "PUT", ["api", "catalog", "decorations", "wardrobe"])
+            | ("GET", ["api", "catalog", "decorations", "outfits"])
+            | ("PUT" | "DELETE", ["api", "catalog", "decorations", "outfits", _])
             | ("POST", ["api", "catalog", "decorations", "checkout"])
             | ("POST", ["api", "me", "activity" | "minecraft"])
             | ("GET", ["api", "auth", "get-session"])
@@ -125,6 +127,10 @@ async fn call_with_agent(method: &str, path: &str, body: Option<Value>, agent: O
     }
     if path == "/api/catalog/decorations/checkout" || path == "/api/catalog/decorations/wardrobe" {
         req = req.timeout(std::time::Duration::from_secs(30));
+    }
+
+    if path == "/api/translate" {
+        req = req.timeout(std::time::Duration::from_secs(60));
     }
 
     let resp = req.send().await.map_err(|e| AppError::network(format!("network error: {e}")))?;
@@ -346,6 +352,7 @@ mod tests {
             ("POST", "/api/notifications/read"),
             ("DELETE", "/api/notifications/9"),
             ("POST", "/api/presence"),
+            ("POST", "/api/translate"),
             ("GET", "/api/chats"),
             ("POST", "/api/chats"),
             ("PATCH", "/api/chats/aB3"),
@@ -368,6 +375,9 @@ mod tests {
             ("GET", "/api/catalog/decorations"),
             ("GET", "/api/catalog/decorations/wardrobe"),
             ("PUT", "/api/catalog/decorations/wardrobe"),
+            ("GET", "/api/catalog/decorations/outfits"),
+            ("PUT", "/api/catalog/decorations/outfits/2f1c-9a"),
+            ("DELETE", "/api/catalog/decorations/outfits/2f1c-9a"),
             ("POST", "/api/catalog/decorations/checkout"),
             ("POST", "/api/me/activity"),
             ("POST", "/api/me/minecraft"),
@@ -403,6 +413,7 @@ mod tests {
             ("POST", "/api/catalog/decorations/checkout/confirm"),
             ("POST", "/api/payments/paddle"),
             ("DELETE", "/api/catalog/decorations/wardrobe"),
+            ("DELETE", "/api/catalog/decorations/outfits"),
             ("GET", "/api/catalog/decorations/files/aa/bundle.spectra-cosmetic"),
             // traversal and near misses
             ("GET", "/api/friends/../admin/users"),

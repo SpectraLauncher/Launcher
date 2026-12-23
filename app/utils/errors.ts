@@ -2,7 +2,8 @@ export interface AppError { code: string, message: string }
 
 const CODES = new Set([
   'network', 'http', 'not_found', 'permission', 'disk_full',
-  'io', 'invalid', 'auth', 'busy', 'panic', 'unknown',
+  'io', 'invalid', 'auth', 'busy', 'sandbox', 'cancelled', 'panic', 'unknown',
+  'world_closed', 'world_invite_used', 'world_sandbox',
 ])
 
 export function errorCode(e: unknown): string {
@@ -26,6 +27,7 @@ export function errorText(e: unknown): string {
     const t = useNuxtApp().$i18n?.t
     if (typeof t === 'function') {
       const label = t(`errors.${code}`)
+      if (code === 'cancelled' || code.startsWith('world_')) return label
       if (label && label !== `errors.${code}`) return `${label} — ${detail}`
     }
   } catch {

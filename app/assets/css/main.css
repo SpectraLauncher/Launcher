@@ -1,6 +1,12 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
 
+/* The name above the 3D character. */
+@font-face {
+	font-family: 'Minecraft';
+	src: url('skinview3d/assets/minecraft.woff2') format('woff2');
+}
+
 @theme {
 	--font-sans: 'Inter', system-ui, sans-serif;
 	--font-mono: 'JetBrains Mono', ui-monospace, monospace;

@@ -1,3 +1,39 @@
+## Changes (v1.4.0-1)
+
+This is the first Ultraviolet beta. It changes how the game is started, so back up worlds you care about and tell us about anything that breaks.
+
+### ✨ Features & Improvements
+- **Play in a friend's world without a server**: Open your world to LAN, invite a friend from the launcher, and they press Play. The two launchers connect over an encrypted link, directly or through our relay, and you can hide your IP address. Simple Voice Chat and Plasmo Voice work too. You both need this beta, a Spectra account, the same Minecraft version and mods, and a bought copy of the game.
+- **Servers**: A new page lists servers with filters for type, version, region and language. Press Play and the launcher prepares the right version, or the modpack the server needs.
+- **Help after a crash**: The launcher reads the report and tells you what happened: a missing dependency, two copies of one mod, too little memory, the wrong Java. Damaged mod files can be downloaded again with one click. You can send the report to us, and nothing is sent until you click.
+- **Downloads list**: Downloads sit in one place, where you can pause and resume them. If one fails, the instance goes back to how it was.
+- **More control over mods**: Lock a mod on the version that works, sort mods into groups, pick which updates to install, and choose whether you are offered beta versions. Removing a mod that others need now warns you first.
+- **Filters for installed content**: Show mods by author, or by whether they run on the client or the server.
+- **Modpack versions**: Move an installed modpack to any of its versions, newer or older.
+- **Files**: Browse, edit and add an instance's files without leaving the launcher.
+- **Maps and schematics**: Download maps straight into an instance, and drop schematics for Litematica or Create onto it.
+- **Translated descriptions**: Read a project's description in your language. Names of mods stay as they are.
+- **Screenshot editor**: Crop, draw on, rotate or cover parts of a screenshot before you share it.
+- **Move the launcher folder**: Put your instances and worlds on another disk from Settings → Launcher.
+- **Less disk space**: Instances with the same mod can share one file.
+- **An account for each instance**: An instance can always start with the account you choose.
+- **Template for new instances**: Your options and server list can be copied to every new instance.
+- **Export to packwiz**: Save an instance as text files you can keep in git.
+- **Outfits on your account**: Saved sets of decorations follow you to your other computers.
+- **Who sees that you are playing**: All friends, only the ones you choose, or nobody.
+- **Settings in the search**: The main search finds settings as well as instances.
+
+### 🔒 Security
+- **Protection from mods (beta)**: Run the game in a sandbox where mods reach only their own instance and the folders you choose. They can still use the internet, unless you turn it off, and your microphone. It is off by default, in Settings → Minecraft.
+- **Old versions patched**: Minecraft versions open to Log4Shell now start with the hole closed.
+- **Modpacks with unknown files**: You get a warning before installing a pack that carries programs from outside Modrinth and CurseForge.
+
+### 🐛 Bug Fixes
+- **Crashes with an empty window**: When Minecraft wrote no report of its own, the crash window had nothing to show. It now shows what the game printed.
+- **Settings that did nothing**: The wrapper command, environment variables and default Java path now work.
+- **Your files in modpacks**: Updating a modpack keeps the options and server list you changed yourself.
+- **Name above the 3D character**: It sometimes appeared in the wrong font.
+
 ## Changes (v1.3.4)
 
 ### ✨ Features & Improvements

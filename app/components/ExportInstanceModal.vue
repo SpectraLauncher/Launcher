@@ -27,7 +27,7 @@
             <UFormField :label="$t('export.version')">
               <UInput v-model="version" placeholder="1.0.0" class="w-full" />
             </UFormField>
-            <UFormField :label="isCf ? $t('export.author') : $t('export.summary')">
+            <UFormField :label="asksAuthor ? $t('export.author') : $t('export.summary')">
               <UInput v-model="meta" :placeholder="$t('export.summaryPlaceholder')" class="w-full" />
             </UFormField>
           </div>
@@ -46,7 +46,7 @@
               :toggle="toggle"
             />
           </div>
-          <p v-if="isModpack" class="mt-2 text-xs text-muted">{{ $t('export.mrpackHint') }}</p>
+          <p v-if="isModpack" class="mt-2 text-xs text-muted">{{ $t(format === 'packwiz' ? 'export.packwizHint' : 'export.mrpackHint') }}</p>
         </div>
 
         <p v-if="error" class="text-sm text-error">{{ error }}</p>
@@ -77,7 +77,7 @@ const activity = useActivityCenter()
 const toast = useToast()
 const { t } = useI18n()
 
-type Format = 'mrpack' | 'curseforge' | 'backup'
+type Format = 'mrpack' | 'curseforge' | 'packwiz' | 'backup'
 const format = ref<Format>('mrpack')
 const version = ref('1.0.0')
 const meta = ref('')
@@ -88,7 +88,7 @@ const exporting = ref(false)
 const error = ref<string | null>(null)
 const cfEnabled = ref(false)
 
-const isCf = computed(() => format.value === 'curseforge')
+const asksAuthor = computed(() => format.value === 'curseforge' || format.value === 'packwiz')
 const isModpack = computed(() => format.value !== 'backup')
 
 const DEFAULT_EXCLUDE = ['saves', 'screenshots', 'crash-reports', 'backups']
@@ -96,6 +96,7 @@ const DEFAULT_EXCLUDE = ['saves', 'screenshots', 'crash-reports', 'backups']
 const formats = computed<{ value: Format, label: string, desc: string, icon: string }[]>(() => {
   const list = [{ value: 'mrpack' as Format, label: 'Modrinth (.mrpack)', desc: t('export.mrpackDesc'), icon: 'i-lucide-package' }]
   if (cfEnabled.value) list.push({ value: 'curseforge' as Format, label: 'CurseForge (.zip)', desc: t('export.cfDesc'), icon: 'i-lucide-flame' })
+  list.push({ value: 'packwiz' as Format, label: 'packwiz (.zip)', desc: t('export.packwizDesc'), icon: 'i-lucide-git-branch' })
   list.push({ value: 'backup' as Format, label: t('export.backup'), desc: t('export.backupDesc'), icon: 'i-lucide-archive' })
   return list
 })
@@ -143,7 +144,7 @@ async function doExport() {
   const ext = format.value === 'mrpack' ? 'mrpack' : 'zip'
   const filterName = format.value === 'mrpack'
     ? 'Modrinth modpack'
-    : format.value === 'curseforge' ? 'CurseForge modpack' : 'Spectra backup'
+    : { curseforge: 'CurseForge modpack', packwiz: 'packwiz modpack', backup: 'Spectra backup' }[format.value]
   const safe = tgt.name.replace(/[^\w.\- ]+/g, '_').trim() || 'instance'
 
   try {
@@ -162,8 +163,8 @@ async function doExport() {
         await invoke('export_mrpack', {
           id: tgt.id, dest, version: version.value || null, summary: meta.value || null, exclude, include, optionalDisabled: optionalDisabled.value,
         })
-      } else if (format.value === 'curseforge') {
-        await invoke('export_curseforge', {
+      } else if (asksAuthor.value) {
+        await invoke(format.value === 'packwiz' ? 'export_packwiz' : 'export_curseforge', {
           id: tgt.id, dest, version: version.value || null, author: meta.value || null, exclude, include, optionalDisabled: optionalDisabled.value,
         })
       } else {

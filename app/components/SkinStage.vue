@@ -66,6 +66,7 @@ const spinning = ref(!window.matchMedia('(prefers-reduced-motion: reduce)').matc
 /* eslint-disable @typescript-eslint/no-explicit-any */
 let viewer: any = null
 let lib: any = null
+let three: any = null
 const on = new Map<string, { item: WornCosmetic, look: string }>()
 const { looks, refresh: refreshLooks } = useCosmeticLooks()
 const { isSignedIn } = useSpectraAccount()
@@ -88,6 +89,8 @@ function frameIt() {
   viewer.zoom = props.worn.length ? 0.6 : 0.75
   const crowned = props.worn.some(id => cosmeticSlot(id) === 'head')
   viewer.nameTag = crowned ? null : props.name
+  // Shown smaller than painted: without smoothing the letters lose some of their pixels.
+  if (viewer.nameTag) viewer.nameTag.textMaterial.map.minFilter = three.LinearFilter
 }
 
 async function showSkin() {
@@ -131,7 +134,8 @@ async function dress() {
 let observer: ResizeObserver | null = null
 let frame = 0
 onMounted(async () => {
-  lib = await import('skinview3d')
+  // The name is painted once, so its font has to be there first.
+  ;[lib, three] = await Promise.all([import('skinview3d'), import('three'), document.fonts.load('48px Minecraft').catch(() => [])])
   if (!canvas.value || !box.value) return
   viewer = new lib.SkinViewer({ canvas: canvas.value, width: box.value.clientWidth, height: box.value.clientHeight })
   frameIt()

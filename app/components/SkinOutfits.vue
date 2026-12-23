@@ -18,6 +18,7 @@
             <p class="flex items-center gap-2 text-sm font-medium text-highlighted">
               {{ o.name }}
               <UIcon v-if="isWorn(o)" name="i-lucide-circle-check" class="size-4 text-primary" :aria-label="$t('skins.outfits.worn')" :title="$t('skins.outfits.worn')" />
+              <UIcon v-if="!o.account && !syncing" name="i-lucide-cloud-off" class="size-4 text-dimmed" :aria-label="$t('skins.outfits.onlyHere')" :title="$t('skins.outfits.onlyHere')" />
             </p>
             <p class="mt-0.5 text-[13px] text-muted">
               {{ o.wear.map(title).join(', ') }}
@@ -25,7 +26,7 @@
             </p>
           </div>
           <UButton size="sm" icon="i-lucide-shirt" :disabled="locked || isWorn(o) || !usable(o).length" :label="$t('skins.outfits.wear')" @click="apply(o)" />
-          <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-trash-2" :aria-label="$t('skins.outfits.delete', { name: o.name })" :title="$t('skins.outfits.delete', { name: o.name })" @click="remove(o.id)" />
+          <UButton size="sm" color="neutral" variant="ghost" icon="i-lucide-trash-2" :aria-label="$t('skins.outfits.delete', { name: o.name })" :title="$t('skins.outfits.delete', { name: o.name })" @click="remove(o)" />
         </li>
       </ul>
     </template>
@@ -33,7 +34,14 @@
 </template>
 
 <script setup lang="ts">
-interface Outfit { id: string, name: string, wear: string[], settings: Record<string, DecorationSettings> }
+interface Outfit {
+  id: string
+  name: string
+  wear: string[]
+  settings: Record<string, DecorationSettings>
+  /** The Spectra account that has it too. Without one it is still only on this computer. */
+  account?: string
+}
 
 const props = defineProps<{
   items: WardrobeItem[]
@@ -46,13 +54,42 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ apply: [wear: string[], settings: Record<string, DecorationSettings>] }>()
 
-// ponytail: kept in this launcher only; move to the website wardrobe if outfits should follow the account.
+const { user, api } = useSpectraAccount()
+const { t } = useI18n()
+const toast = useToast()
+
+// The account has the outfits; the copy here is for when there is no connection.
 const KEY = 'spectra:outfits'
-const outfits = ref<Outfit[]>((() => {
+const PATH = '/api/catalog/decorations/outfits'
+const all = ref<Outfit[]>((() => {
   try { return JSON.parse(localStorage.getItem(KEY) ?? '[]') }
   catch { return [] }
 })())
-const store = () => localStorage.setItem(KEY, JSON.stringify(outfits.value))
+const store = () => localStorage.setItem(KEY, JSON.stringify(all.value))
+const outfits = computed(() => all.value.filter(o => !o.account || o.account === user.value?.id))
+const syncing = ref(false)
+
+/** Sends the outfits the account does not have yet, then shows what it has. */
+async function sync() {
+  const me = user.value?.id
+  if (!me || syncing.value) return
+  syncing.value = true
+  try {
+    for (const o of all.value.filter(o => !o.account)) {
+      await api('PUT', `${PATH}/${o.id}`, { name: o.name, wear: o.wear, settings: o.settings })
+        .then(() => { o.account = me; store() })
+        .catch(() => {})
+    }
+    const { outfits: there } = await api<{ outfits: Outfit[] }>('GET', PATH)
+    all.value = [...all.value.filter(o => o.account !== me), ...there.map(o => ({ ...o, account: me }))]
+    store()
+  } catch {
+    // No connection: the copy here stays, and what was not sent goes next time.
+  } finally {
+    syncing.value = false
+  }
+}
+watch(() => props.ready && user.value?.id, (id) => { if (id) void sync() }, { immediate: true })
 const name = ref('')
 
 const itemOf = (id: string) => props.items.find(item => item.id === id)
@@ -74,13 +111,19 @@ const isWorn = (o: Outfit) => key(props.worn, props.settings) === key(usable(o),
 
 function saveCurrent() {
   if (!props.worn.length || !name.value.trim()) return
-  outfits.value = [...outfits.value, { id: crypto.randomUUID(), name: name.value.trim(), wear: [...props.worn], settings: optionsOf(props.worn, props.settings) }]
+  all.value = [...all.value, { id: crypto.randomUUID(), name: name.value.trim(), wear: [...props.worn], settings: optionsOf(props.worn, props.settings) }]
   store()
   name.value = ''
+  void sync()
 }
 
-function remove(id: string) {
-  outfits.value = outfits.value.filter(o => o.id !== id)
+async function remove(o: Outfit) {
+  // Taken off the account first, or it would come back from there.
+  if (o.account) {
+    try { await api('DELETE', `${PATH}/${o.id}`) }
+    catch (e) { return toast.add({ title: errorText(e), color: 'error' }) }
+  }
+  all.value = all.value.filter(one => one.id !== o.id)
   store()
 }
 

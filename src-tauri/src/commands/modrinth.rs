@@ -1,13 +1,13 @@
 use std::collections::{HashMap, HashSet};
-use std::io::{Cursor, Read, Write};
+use std::io::{Cursor, Read, Seek, Write};
 use std::path::{Component, Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri::ipc::{Channel, JavaScriptChannelId};
 
-use super::content_progress::{ContentProgress, PackProgress};
-use super::{modgrade, spectra_content};
+use super::content_progress::{self, ContentProgress, Fetch, PackProgress};
+use super::{jobs, modgrade, spectra_content};
 use crate::commands::instances;
 use crate::models::{Instance, Loader};
 use crate::{paths, store};
@@ -37,7 +37,7 @@ fn rate_gate() -> &'static tokio::sync::Semaphore {
     SEM.get_or_init(|| tokio::sync::Semaphore::new(6))
 }
 
-async fn send(req: reqwest::RequestBuilder) -> AppResult<reqwest::Response> {
+pub(super) async fn send(req: reqwest::RequestBuilder) -> AppResult<reqwest::Response> {
     let _permit = rate_gate().acquire().await.map_err(|e| e.to_string())?;
     let mut attempt: u32 = 0;
     loop {
@@ -287,6 +287,7 @@ async fn bulk_latest_versions(
     hashes: &[String],
     loaders: &Option<Vec<String>>,
     game_versions: &Option<Vec<String>>,
+    channels: Option<&[&str]>,
 ) -> AppResult<HashMap<String, Version>> {
     if hashes.is_empty() {
         return Ok(HashMap::new());
@@ -297,6 +298,9 @@ async fn bulk_latest_versions(
     }
     if let Some(g) = game_versions.as_ref().filter(|g| !g.is_empty()) {
         body["game_versions"] = serde_json::json!(g);
+    }
+    if let Some(channels) = channels {
+        body["version_types"] = serde_json::json!(channels);
     }
     let resp = send(http().post(format!("{API}/version_files/update")).json(&body)).await?;
     if !resp.status().is_success() {
@@ -312,15 +316,24 @@ pub async fn check_mod_updates(
     game_versions: Option<Vec<String>>,
 ) -> AppResult<Vec<ModUpdate>> {
     let index = read_content_index(&instance_id);
+    let channels = super::mod_lists::read(&instance_id).channels();
     let mut out = Vec::new();
 
     let hashed = hash_modrinth_mods(&instance_id, &index);
     if !hashed.is_empty() {
         let hashes: Vec<String> = hashed.iter().map(|(h, _)| h.clone()).collect();
-        if let Ok(map) = bulk_latest_versions(&hashes, &loaders, &game_versions).await {
+        if let Ok(map) = bulk_latest_versions(&hashes, &loaders, &game_versions, channels).await {
+            // The newest version of a channel can be older than the one installed.
+            let installed: HashMap<String, Version> = match channels {
+                Some(_) => {
+                    let ids: Vec<&str> = hashed.iter().map(|(_, item)| item.version_id.as_str()).collect();
+                    fetch_versions(&ids).await?.into_iter().map(|version| (version.id.clone(), version)).collect()
+                }
+                None => HashMap::new(),
+            };
             for (hash, item) in &hashed {
                 if let Some(v) = map.get(hash) {
-                    if v.id != item.version_id {
+                    if v.id != item.version_id && installed.get(&item.version_id).is_none_or(|old| v.date_published > old.date_published) {
                         out.push(ModUpdate {
                             project_id: item.project_id.clone(),
                             version_id: v.id.clone(),
@@ -336,10 +349,11 @@ pub async fn check_mod_updates(
         index.items.iter().filter(|i| i.kind == "mod" && i.provider == "curseforge").collect();
     if !cf_items.is_empty() {
         let pids: Vec<String> = cf_items.iter().map(|i| i.project_id.clone()).collect();
-        let map = crate::commands::curseforge::bulk_latest_files(&pids, &loaders, &game_versions).await;
+        let map = crate::commands::curseforge::bulk_latest_files(&pids, &loaders, &game_versions, channels).await;
         for item in cf_items {
             if let Some((vid, vnum)) = map.get(&item.project_id) {
-                if vid != &item.version_id {
+                let newer = || vid.parse::<i64>().ok() > item.version_id.parse().ok();
+                if vid != &item.version_id && (channels.is_none() || newer()) {
                     out.push(ModUpdate {
                         project_id: item.project_id.clone(),
                         version_id: vid.clone(),
@@ -350,102 +364,123 @@ pub async fn check_mod_updates(
         }
     }
     out.extend(spectra_content::updates(
-        &index.items, loaders.as_deref().unwrap_or_default(), game_versions.as_deref().unwrap_or_default(),
+        &index.items, loaders.as_deref().unwrap_or_default(), game_versions.as_deref().unwrap_or_default(), channels,
     ).await);
     Ok(out)
 }
 
+#[derive(Deserialize, Clone)]
+pub struct Pick {
+    pub(super) project_id: String,
+    pub(super) version_id: String,
+}
+
+/// Moves the picked mods to the picked versions, whichever catalog each came from.
 #[tauri::command]
-pub async fn update_all_mods(
+pub async fn update_mods(
+    app: AppHandle,
     instance_id: String,
-    loaders: Option<Vec<String>>,
-    game_versions: Option<Vec<String>>,
+    picks: Vec<Pick>,
+    loader: Option<String>,
+    game_version: Option<String>,
 ) -> AppResult<usize> {
-    let mut updated = update_modrinth_mods(&instance_id, &loaders, &game_versions).await?;
-    let index = read_content_index(&instance_id);
-    let spectra_updates = spectra_content::updates(
-        &index.items, loaders.as_deref().unwrap_or_default(), game_versions.as_deref().unwrap_or_default(),
-    ).await;
-    let pinned = spectra_updates.iter().map(|update| update.project_id.clone()).collect();
-    let loader = loaders.as_ref().and_then(|values| values.first()).cloned();
-    let game_version = game_versions.as_ref().and_then(|values| values.first()).cloned();
-    for update in spectra_updates {
-        let target = InstallTarget::spectra(update.project_id, update.version_id);
-        updated += install_target(&instance_id, &target, &game_version, &loader, &pinned, None).await?
-            .into_iter().filter(|item| !item.dependency).count();
+    jobs::run(&app, "update", "", Some(&instance_id), async {
+        let index = read_content_index(&instance_id);
+        let from = |provider: &str| picks.iter().filter(|pick| index.items.iter()
+            .any(|item| item.project_id == pick.project_id && item.provider == provider)).cloned().collect::<Vec<_>>();
+        let mut updated = update_modrinth_mods(&instance_id, from("modrinth"), &loader, &game_version).await?;
+        updated += super::curseforge::update_mods(&instance_id, from("curseforge")).await?;
+        let pinned = picks.iter().map(|pick| pick.project_id.clone()).collect();
+        for pick in from("spectra") {
+            let target = InstallTarget::spectra(pick.project_id, pick.version_id);
+            install_target(&instance_id, &target, &game_version, &loader, &pinned, None).await?;
+            updated += 1;
+        }
+        Ok(updated)
+    }).await
+}
+
+async fn fetch_versions(ids: &[&str]) -> AppResult<Vec<Version>> {
+    let mut versions = Vec::new();
+    for batch in ids.chunks(100) {
+        let response = send(http().get(format!("{API}/versions")).query(&[("ids", serde_json::to_string(batch)?)])).await?.error_for_status()?;
+        versions.extend(response.json::<Vec<Version>>().await?);
     }
-    Ok(updated)
+    Ok(versions)
 }
 
 async fn update_modrinth_mods(
     instance_id: &str,
-    loaders: &Option<Vec<String>>,
-    game_versions: &Option<Vec<String>>,
+    picks: Vec<Pick>,
+    loader: &Option<String>,
+    game_version: &Option<String>,
 ) -> AppResult<usize> {
+    if picks.is_empty() { return Ok(0); }
     let mut index = read_content_index(instance_id);
-    let mods_dir = paths::instance_game_dir(instance_id).join("mods");
-
-    let hashed = hash_modrinth_mods(instance_id, &index);
-    if hashed.is_empty() {
-        return Ok(0);
-    }
-    let hashes: Vec<String> = hashed.iter().map(|(h, _)| h.clone()).collect();
-    let map = bulk_latest_versions(&hashes, loaders, game_versions).await?;
-
-    let mut plan: Vec<(usize, Version)> = Vec::new();
-    for (hash, item) in &hashed {
-        if let Some(v) = map.get(hash) {
-            if v.id != item.version_id {
-                if let Some(pos) = index.items.iter().position(|i| i.project_id == item.project_id && i.provider == "modrinth") {
-                    plan.push((pos, v.clone()));
-                }
-            }
-        }
-    }
-    if plan.is_empty() {
-        return Ok(0);
-    }
+    let versions = fetch_versions(&picks.iter().map(|pick| pick.version_id.as_str()).collect::<Vec<_>>()).await?;
 
     let sem = std::sync::Arc::new(tokio::sync::Semaphore::new(8));
     let mut set = tokio::task::JoinSet::new();
-    for (pos, v) in plan {
-        let Some(file) = v.files.iter().find(|f| f.primary).or_else(|| v.files.first()).cloned() else { continue };
-        let mods_dir = mods_dir.clone();
-        let http = http();
+    for version in versions {
+        let Some(file) = primary_file(&version).cloned() else { continue };
+        if !picks.iter().any(|pick| pick.version_id == version.id && pick.project_id == version.project_id) { continue; }
+        let target = content_file(instance_id, &index, "mod", &version.project_id, &file.filename);
         let sem = sem.clone();
-        set.spawn(async move {
-            let _permit = sem.acquire_owned().await.ok()?;
-            let bytes = download_direct(&http, &file.url).await.ok()?;
-            std::fs::write(mods_dir.join(safe_name(&file.filename)), &bytes).ok()?;
-            Some((pos, v, file.filename))
-        });
+        set.spawn(jobs::inherit(async move {
+            let _permit = sem.acquire_owned().await.map_err(|e| e.to_string())?;
+            let bytes = content_progress::download(&http(), of_version(&file), None).await?;
+            jobs::write(&target, &bytes)?;
+            Ok::<_, AppError>((version, safe_name(&file.filename)))
+        }));
     }
 
-    let mut updated = 0usize;
-    while let Some(res) = set.join_next().await {
-        let Ok(Some((pos, v, new_filename))) = res else { continue };
-        let item = &mut index.items[pos];
-        let old = item.filename.clone();
-        if old != new_filename {
-            let _ = std::fs::remove_file(mods_dir.join(&old));
-            let _ = std::fs::remove_file(mods_dir.join(format!("{old}.disabled")));
-        }
-        item.version_id = v.id;
-        item.version_number = v.version_number;
-        item.filename = new_filename;
-        item.game_versions = v.game_versions;
-        item.loaders = v.loaders;
-        item.dependencies = v
-            .dependencies
-            .iter()
-            .filter(|d| d.dependency_type == "required")
-            .filter_map(|d| d.project_id.clone())
-            .collect();
+    let mut updated = 0;
+    let mut needed: Vec<Dependency> = Vec::new();
+    while let Some(result) = set.join_next().await {
+        let (version, filename) = result.map_err(|e| e.to_string())??;
+        needed.extend(version.dependencies.iter().filter(|d| d.dependency_type == "required").cloned());
+        let Some(old) = index.items.iter().find(|item| item.project_id == version.project_id).cloned() else { continue };
+        remove_replaced(instance_id, &mut index, &version.project_id, &filename)?;
+        index.items.push(InstalledItem {
+            version_id: version.id,
+            version_number: version.version_number,
+            filename,
+            game_versions: version.game_versions,
+            loaders: version.loaders,
+            dependencies: version.dependencies.into_iter().filter(|d| d.dependency_type == "required").filter_map(|d| d.project_id).collect(),
+            installed_at: chrono::Utc::now().to_rfc3339(),
+            ..old
+        });
         updated += 1;
     }
 
+    // A newer version can need a mod the old one did not.
+    let mut visited: HashSet<String> = index.items.iter().map(|item| item.project_id.clone()).collect();
+    for dependency in needed {
+        let Some(project) = dependency.project_id.filter(|id| !visited.contains(id)) else { continue };
+        let version = match dependency.version_id {
+            Some(id) => Some(id),
+            None => resolve_latest_version(&http(), &project, loader, game_version).await?,
+        };
+        if let Some(version) = version {
+            install_rec(&http(), instance_id, &InstallTarget::Modrinth(version), true, game_version, loader, &mut visited, &mut index, &mut Vec::new(), None).await?;
+        }
+    }
     write_content_index(instance_id, &index)?;
     Ok(updated)
+}
+
+/// Where a project's file goes. The new version of a mod that is turned off stays off.
+pub(super) fn content_file(instance_id: &str, index: &ContentIndex, kind: &str, project_id: &str, filename: &str) -> PathBuf {
+    let folder = paths::instance_game_dir(instance_id).join(crate::commands::share::folder_for_kind(kind));
+    let off = index.items.iter().any(|old| old.project_id == project_id
+        && folder.join(format!("{}.disabled", safe_name(&old.filename))).is_file()
+        && !folder.join(safe_name(&old.filename)).is_file());
+    folder.join(if off { format!("{}.disabled", safe_name(filename)) } else { safe_name(filename) })
+}
+
+fn of_version(file: &VersionFile) -> Fetch<'_> {
+    Fetch { url: &file.url, filename: &file.filename, size: Some(file.size), sha1: file.hashes.sha1.as_deref() }
 }
 
 #[derive(Deserialize)]
@@ -513,7 +548,9 @@ pub fn read_content_index(instance_id: &str) -> ContentIndex {
 }
 
 pub fn write_content_index(instance_id: &str, index: &ContentIndex) -> AppResult<()> {
-    store::write_json(&paths::instance_content_index(instance_id), index)
+    let path = paths::instance_content_index(instance_id);
+    jobs::keep_copy(&path)?;
+    store::write_json(&path, index)
 }
 
 pub fn installed_by_other_provider(
@@ -753,10 +790,8 @@ pub(crate) fn env_from_sides(client: Option<&str>, server: Option<&str>) -> Opti
         (true, true) => Some("both".into()),
         (true, false) => Some("client".into()),
         (false, true) => Some("server".into()),
-        (false, false) => match (client, server) {
-            (None, None) => None,
-            _ => Some("singleplayer".into()),
-        },
+        // Nobody filled it in, or it says the mod runs nowhere.
+        (false, false) => None,
     }
 }
 
@@ -765,6 +800,7 @@ fn kind_and_folder(version: &Version, project: &ProjectInfo) -> (&'static str, &
         "resourcepack" => ("resourcepack", "resourcepacks"),
         "shader" => ("shader", "shaderpacks"),
         "datapack" => ("datapack", "datapacks"),
+        "schematic" => ("schematic", "schematics"),
         _ => {
             let is_datapack =
                 version.loaders.iter().any(|l| l == "datapack") || project.categories.iter().any(|c| c == "datapack");
@@ -838,8 +874,10 @@ pub async fn modrinth_install_with_deps(
     progress: Option<JavaScriptChannelId>,
 ) -> AppResult<Vec<InstalledItem>> {
     let target = InstallTarget::Modrinth(version_id);
+    let app = webview.app_handle().clone();
     let progress = progress.map(|id| id.channel_on(webview));
-    install_target(&instance_id, &target, &game_version, &loader, &Default::default(), progress.as_ref()).await
+    jobs::run(&app, "content", "", Some(&instance_id),
+        install_target(&instance_id, &target, &game_version, &loader, &Default::default(), progress.as_ref())).await
 }
 
 pub(crate) enum InstallTarget {
@@ -907,7 +945,8 @@ pub(crate) async fn install_target(
 
 /// Drops a project's previous entry from the index together with its file, so
 /// a new version never ends up next to the old one.
-pub(crate) fn remove_replaced(instance_id: &str, index: &mut ContentIndex, project_id: &str, filename: &str) {
+pub(crate) fn remove_replaced(instance_id: &str, index: &mut ContentIndex, project_id: &str, filename: &str) -> AppResult<()> {
+    let mut result = Ok(());
     index.items.retain(|old| {
         if old.project_id != project_id {
             return true;
@@ -917,11 +956,13 @@ pub(crate) fn remove_replaced(instance_id: &str, index: &mut ContentIndex, proje
             let dir = paths::instance_game_dir(instance_id)
                 .join(crate::commands::share::folder_for_kind(&old.kind));
             let name = safe_name(&old.filename);
-            let _ = std::fs::remove_file(dir.join(&name));
-            let _ = std::fs::remove_file(dir.join(format!("{name}.disabled")));
+            for name in [format!("{name}.disabled"), name] {
+                if let Err(e) = jobs::remove(&dir.join(name)) { result = Err(e); }
+            }
         }
         false
     });
+    result
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -949,7 +990,7 @@ fn install_rec<'a>(
             }
             InstallTarget::Spectra { project_id, version_id } => {
                 let entry = spectra_content::version_and_project(project_id, version_id).await?;
-                if !matches!(entry.1.project_type.as_str(), "mod" | "plugin" | "datapack" | "resourcepack" | "shader") {
+                if !matches!(entry.1.project_type.as_str(), "mod" | "plugin" | "datapack" | "resourcepack" | "shader" | "schematic") {
                     return Err(AppError::invalid("Unsupported Spectra content type"));
                 }
                 entry
@@ -957,6 +998,7 @@ fn install_rec<'a>(
         };
         let provider = target.provider();
         let (kind, folder) = kind_and_folder(&version, &project);
+        jobs::call_it(&project.title);
 
         let file = primary_file(&version).ok_or("content version has no downloadable file")?;
 
@@ -982,8 +1024,8 @@ fn install_rec<'a>(
         }
         let dir = paths::instance_game_dir(instance_id).join(folder);
         std::fs::create_dir_all(&dir).map_err(|e| format!("create {folder}: {e}"))?;
-        let bytes = download_with_progress(http, &file.url, progress, &file.filename, Some(file.size)).await?;
-        std::fs::write(dir.join(safe_name(&file.filename)), &bytes).map_err(|e| format!("write file: {e}"))?;
+        let bytes = content_progress::download(http, of_version(file), progress).await?;
+        jobs::write(&content_file(instance_id, index, kind, &version.project_id, &file.filename), &bytes)?;
 
         visited.insert(version.project_id.clone());
         let item = InstalledItem {
@@ -1003,7 +1045,7 @@ fn install_rec<'a>(
             author: None,
             env: None,
         };
-        remove_replaced(instance_id, index, &item.project_id, &item.filename);
+        remove_replaced(instance_id, index, &item.project_id, &item.filename)?;
         index.items.push(item.clone());
         added.push(item);
 
@@ -1051,6 +1093,8 @@ struct MrFile {
     hashes: Option<MrHashes>,
     #[serde(default)]
     env: Option<MrEnv>,
+    #[serde(default, rename = "fileSize")]
+    size: u64,
 }
 
 #[derive(Deserialize)]
@@ -1138,10 +1182,15 @@ pub(super) async fn install_remote_pack(
     pack: RemotePack<'_>,
     progress: Option<&Channel<ContentProgress>>,
 ) -> AppResult<Instance> {
+    let name = pack.name_override.clone().unwrap_or_else(|| pack.filename.trim_end_matches(".mrpack").to_owned());
+    jobs::run(app, "modpack", &name, None, make_from_pack(app, window, pack, progress)).await
+}
+
+async fn make_from_pack(app: &AppHandle, window: &str, pack: RemotePack<'_>, progress: Option<&Channel<ContentProgress>>) -> AppResult<Instance> {
     let http = client()?;
     let pack_bytes = download_with_progress(&http, pack.url, progress, pack.filename, pack.size).await?;
     let (raw_index, index) = parse_mrpack(&pack_bytes)?;
-    let excluded = review_mrpack(app, window, pack.filename, &pack_bytes, &index).await?;
+    let excluded = review_mrpack(app, window, pack.filename, &pack_bytes, &index, None).await?;
 
     let mc_version = index
         .dependencies
@@ -1155,6 +1204,8 @@ pub(super) async fn install_remote_pack(
         .unwrap_or_else(|| index.name.clone());
 
     let mut instance = instances::make_instance(name, mc_version, loader, None, None)?;
+    jobs::made_instance(&instance.id)?;
+    instances::use_template(&instance.id, false)?;
 
     if let Some(icon) = pack.icon_url.filter(|u| !u.trim().is_empty()) {
         if let Ok(bytes) = download(&http, &icon).await {
@@ -1188,6 +1239,11 @@ pub(super) async fn import_file_in_window(
     path: String,
     name_override: Option<String>,
 ) -> AppResult<Instance> {
+    let name = Path::new(&path).file_stem().unwrap_or_default().to_string_lossy().into_owned();
+    jobs::run(app, "modpack", &name, None, make_from_file(app, window, path, name_override)).await
+}
+
+async fn make_from_file(app: &AppHandle, window: &str, path: String, name_override: Option<String>) -> AppResult<Instance> {
     let pack_bytes = std::fs::read(&path).map_err(|e| format!("read file: {e}"))?;
 
     if crate::commands::import::is_backup_zip(&pack_bytes) {
@@ -1196,7 +1252,7 @@ pub(super) async fn import_file_in_window(
 
     if let Ok((raw_index, index)) = parse_mrpack(&pack_bytes) {
         let filename = Path::new(&path).file_name().and_then(|name| name.to_str()).unwrap_or("modpack.mrpack");
-        let excluded = review_mrpack(app, window, filename, &pack_bytes, &index).await?;
+        let excluded = review_mrpack(app, window, filename, &pack_bytes, &index, None).await?;
         let mc_version = index
             .dependencies
             .get("minecraft")
@@ -1208,13 +1264,15 @@ pub(super) async fn import_file_in_window(
             .unwrap_or_else(|| index.name.clone());
         let http = client()?;
         let instance = instances::make_instance(name, mc_version, loader, None, None)?;
+        jobs::made_instance(&instance.id)?;
+        instances::use_template(&instance.id, false)?;
         apply_mrpack_files(app, &http, &instance.id, &pack_bytes, &index, &raw_index, &instance.name, None, &excluded).await?;
         return Ok(instance);
     }
 
     if zip_has_curseforge_manifest(&pack_bytes) {
         if crate::commands::curseforge::cf_enabled() {
-            return crate::commands::curseforge::install_modpack_bytes(app, pack_bytes, name_override, None).await;
+            return crate::commands::curseforge::install_modpack_bytes(app, window, pack_bytes, name_override, None).await;
         }
         return Err("This is a CurseForge modpack — add a CurseForge API key to import it.".into());
     }
@@ -1266,29 +1324,20 @@ struct MrpackEnv {
     server: String,
 }
 
-#[tauri::command]
-pub async fn export_mrpack(
-    id: String,
-    dest: String,
-    version: Option<String>,
-    summary: Option<String>,
-    exclude: Vec<String>,
-    include: Vec<String>,
-    optional_disabled: bool,
-) -> AppResult<()> {
+/// A mod or a pack that an export takes along.
+pub(super) struct ExportedFile {
+    pub rel: String,
+    pub sha1: String,
+    pub disabled: bool,
+    /// The same file on Modrinth, when it is there.
+    pub on_modrinth: Option<(Version, VersionFile)>,
+}
+
+pub(super) async fn exported_files(id: &str, filter: &crate::commands::import::ExportFilter, optional_disabled: bool) -> AppResult<Vec<ExportedFile>> {
     use sha1::{Digest, Sha1};
 
-    let instance: Instance =
-        store::read_json(&paths::instance_config_file(&id))?.ok_or("instance not found")?;
-    let game_dir = paths::instance_game_dir(&id);
-    let filter = crate::commands::import::ExportFilter::new(include, exclude);
-
-    struct Cand {
-        rel: String,
-        sha1: String,
-        disabled: bool,
-    }
-    let mut cands: Vec<Cand> = Vec::new();
+    let game_dir = paths::instance_game_dir(id);
+    let mut cands: Vec<ExportedFile> = Vec::new();
     for sub in ["mods", "resourcepacks", "shaderpacks"] {
         let Ok(entries) = std::fs::read_dir(game_dir.join(sub)) else { continue };
         for e in entries.flatten() {
@@ -1306,14 +1355,10 @@ pub async fn export_mrpack(
                 continue;
             }
             let Ok(bytes) = std::fs::read(&path) else { continue };
-            let mut h = Sha1::new();
-            h.update(&bytes);
-            cands.push(Cand { rel, sha1: format!("{:x}", h.finalize()), disabled });
+            cands.push(ExportedFile { rel, sha1: format!("{:x}", Sha1::digest(&bytes)), disabled, on_modrinth: None });
         }
     }
 
-    let mut files: Vec<MrpackFile> = Vec::new();
-    let mut matched: std::collections::HashSet<String> = std::collections::HashSet::new();
     if !cands.is_empty() {
         let hashes: Vec<&str> = cands.iter().map(|c| c.sha1.as_str()).collect();
         let resp = send(
@@ -1324,37 +1369,54 @@ pub async fn export_mrpack(
         .await?;
         if resp.status().is_success() {
             let versions: HashMap<String, Version> = resp.json().await.map_err(|e| e.to_string())?;
-            for c in &cands {
+            for c in &mut cands {
                 let Some(version) = versions.get(&c.sha1) else { continue };
-                let Some(file) = version.files.iter().find(|f| f.hashes.sha1.as_deref() == Some(c.sha1.as_str())) else { continue };
-                let (Some(sha1), Some(sha512)) = (file.hashes.sha1.clone(), file.hashes.sha512.clone()) else { continue };
-                if !file.url.starts_with("https://cdn.modrinth.com/") {
-                    continue;
-                }
-                let path_out = if c.disabled {
-                    c.rel.strip_suffix(".disabled").unwrap_or(&c.rel).to_string()
-                } else {
-                    c.rel.clone()
-                };
-                let env = if c.disabled {
-                    Some(MrpackEnv { client: "optional".into(), server: "optional".into() })
-                } else if c.rel.starts_with("resourcepacks/") || c.rel.starts_with("shaderpacks/") {
-                    Some(MrpackEnv { client: "required".into(), server: "unsupported".into() })
-                } else {
-                    None
-                };
-                files.push(MrpackFile {
-                    path: path_out,
-                    hashes: MrpackHashes { sha1, sha512 },
-                    env,
-                    downloads: vec![file.url.clone()],
-                    file_size: file.size,
-                });
-                matched.insert(c.rel.clone());
+                c.on_modrinth = version.files.iter()
+                    .find(|f| f.hashes.sha1.as_deref() == Some(c.sha1.as_str()) && f.url.starts_with("https://cdn.modrinth.com/"))
+                    .map(|file| (version.clone(), file.clone()));
             }
         }
     }
+    Ok(cands)
+}
 
+#[tauri::command]
+pub async fn export_mrpack(
+    id: String,
+    dest: String,
+    version: Option<String>,
+    summary: Option<String>,
+    exclude: Vec<String>,
+    include: Vec<String>,
+    optional_disabled: bool,
+) -> AppResult<()> {
+    let instance: Instance =
+        store::read_json(&paths::instance_config_file(&id))?.ok_or("instance not found")?;
+    let game_dir = paths::instance_game_dir(&id);
+    let filter = crate::commands::import::ExportFilter::new(include, exclude);
+
+    let mut files: Vec<MrpackFile> = Vec::new();
+    let mut matched: std::collections::HashSet<String> = std::collections::HashSet::new();
+    for c in exported_files(&id, &filter, optional_disabled).await? {
+        let Some((_, file)) = c.on_modrinth else { continue };
+        let (Some(sha1), Some(sha512)) = (file.hashes.sha1, file.hashes.sha512) else { continue };
+        let path_out = c.rel.strip_suffix(".disabled").unwrap_or(&c.rel).to_string();
+        let env = if c.disabled {
+            Some(MrpackEnv { client: "optional".into(), server: "optional".into() })
+        } else if c.rel.starts_with("resourcepacks/") || c.rel.starts_with("shaderpacks/") {
+            Some(MrpackEnv { client: "required".into(), server: "unsupported".into() })
+        } else {
+            None
+        };
+        files.push(MrpackFile {
+            path: path_out,
+            hashes: MrpackHashes { sha1, sha512 },
+            env,
+            downloads: vec![file.url],
+            file_size: file.size,
+        });
+        matched.insert(c.rel);
+    }
     let mut dependencies = HashMap::new();
     dependencies.insert("minecraft".to_string(), instance.mc_version.clone());
     match &instance.loader {
@@ -1383,21 +1445,24 @@ pub async fn export_mrpack(
     zip.start_file("modrinth.index.json", opts).map_err(|e| e.to_string())?;
     zip.write_all(&json).map_err(|e| e.to_string())?;
 
-    add_overrides(&mut zip, &game_dir, "", &filter, &matched, optional_disabled, opts, &mut |_| {})?;
+    add_overrides(&mut zip, &game_dir, "", "overrides/", &filter, &matched, optional_disabled, opts, &mut |_, _| {})?;
 
     zip.finish().map_err(|e| e.to_string())?;
     Ok(())
 }
 
+/// Zips the files nobody else brings, from `rel` down, each under `prefix`.
+#[allow(clippy::too_many_arguments)]
 pub fn add_overrides(
     zip: &mut zip::ZipWriter<std::fs::File>,
     base: &Path,
     rel: &str,
+    prefix: &str,
     filter: &crate::commands::import::ExportFilter,
     matched: &std::collections::HashSet<String>,
     optional_disabled: bool,
     opts: zip::write::SimpleFileOptions,
-    on_file: &mut dyn FnMut(u64),
+    on_file: &mut dyn FnMut(&str, &[u8]),
 ) -> AppResult<()> {
     let dir = if rel.is_empty() { base.to_path_buf() } else { base.join(rel) };
     let Ok(entries) = std::fs::read_dir(&dir) else { return Ok(()) };
@@ -1410,7 +1475,7 @@ pub fn add_overrides(
         let path = e.path();
         if path.is_dir() {
             if filter.should_descend(&child_rel) {
-                add_overrides(zip, base, &child_rel, filter, matched, optional_disabled, opts, on_file)?;
+                add_overrides(zip, base, &child_rel, prefix, filter, matched, optional_disabled, opts, on_file)?;
             }
             continue;
         }
@@ -1421,10 +1486,10 @@ pub fn add_overrides(
             continue;
         }
         let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
-        zip.start_file(format!("overrides/{child_rel}"), entry_opts(&child_rel, opts))
+        zip.start_file(format!("{prefix}{child_rel}"), entry_opts(&child_rel, opts))
             .map_err(|e| e.to_string())?;
         zip.write_all(&bytes).map_err(|e| e.to_string())?;
-        on_file(bytes.len() as u64);
+        on_file(&child_rel, &bytes);
     }
     Ok(())
 }
@@ -1485,6 +1550,38 @@ fn client_override(name: &str) -> Option<&str> {
         .filter(|path| !super::cosmetics_managed::is_private_path(path))
 }
 
+/// Names the mods and packs a modpack had inside itself, for its next version to take away.
+pub(super) const CARRIED: &str = "pack-files.json";
+
+fn carried_by<R: Read + Seek>(pack: &zip::ZipArchive<R>) -> Vec<String> {
+    pack.file_names().filter_map(client_override)
+        .filter(|path| !path.ends_with('/') && ["mods/", "resourcepacks/", "shaderpacks/"].iter().any(|folder| path.starts_with(folder)))
+        .map(str::to_owned).collect()
+}
+
+pub(super) fn carried(instance_id: &str) -> Vec<String> {
+    store::read_json(&paths::instance_dir(instance_id).join(CARRIED)).ok().flatten().unwrap_or_default()
+}
+
+/// Removes what a pack had inside itself and now neither has there (`now`) nor downloads (`brought`).
+pub(super) fn replace_carried(instance_id: &str, now: &[String], brought: &HashSet<String>) -> AppResult<()> {
+    let game_dir = paths::instance_game_dir(instance_id);
+    for path in carried(instance_id) {
+        if now.contains(&path) || brought.contains(&path) { continue; }
+        let Ok(file) = join_safe(&game_dir, path.strip_suffix(".disabled").unwrap_or(&path)) else { continue };
+        jobs::remove(&PathBuf::from(format!("{}.disabled", file.display())))?;
+        jobs::remove(&file)?;
+    }
+    jobs::write(&paths::instance_dir(instance_id).join(CARRIED), &serde_json::to_vec(now)?)
+}
+
+/// Unpacks what a pack has inside itself, and takes away what its last version had there.
+pub(super) fn unpack_carried(instance_id: &str, pack: &[u8], excluded: &HashSet<usize>, brought: &HashSet<String>) -> AppResult<()> {
+    let mut archive = zip::ZipArchive::new(Cursor::new(pack)).map_err(|e| format!("open modpack: {e}"))?;
+    replace_carried(instance_id, &carried_by(&archive), brought)?;
+    extract_overrides(&mut archive, &paths::instance_game_dir(instance_id), excluded)
+}
+
 fn inspect_pack(filename: &str, pack_bytes: &[u8], index: &MrIndex, feed: &modgrade::Feed) -> AppResult<PackReport> {
     use sha1::Digest;
     let mut report = PackReport {
@@ -1543,7 +1640,51 @@ fn inspect_pack(filename: &str, pack_bytes: &[u8], index: &MrIndex, feed: &modgr
     Ok(report)
 }
 
-async fn review_mrpack(app: &AppHandle, window: &str, filename: &str, pack_bytes: &[u8], index: &MrIndex) -> AppResult<PackExclusions> {
+/// Programs a pack carries inside itself, with a path in the game folder and a hash.
+fn carried_programs(pack: &[u8]) -> AppResult<Vec<(String, String, Vec<u8>)>> {
+    const PROGRAMS: &[&str] = &["jar", "exe", "msi", "scr", "com", "dll", "bat", "cmd", "ps1", "vbs", "js", "lnk", "sh", "so", "dylib", "command"];
+    let mut zip = zip::ZipArchive::new(Cursor::new(pack)).map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    for i in 0..zip.len() {
+        let mut entry = zip.by_index(i).map_err(|e| e.to_string())?;
+        let name = entry.name().replace('\\', "/");
+        let Some(rel) = name.strip_prefix("overrides/").or_else(|| name.strip_prefix("client-overrides/")) else { continue };
+        let plain = rel.to_lowercase();
+        let Some((_, kind)) = plain.trim_end_matches(".disabled").rsplit_once('.') else { continue };
+        // KubeJS packs are full of scripts, which only KubeJS runs.
+        if !PROGRAMS.contains(&kind) || (kind == "js" && plain.starts_with("kubejs/")) { continue; }
+        let mut bytes = Vec::new();
+        entry.read_to_end(&mut bytes)?;
+        out.push((rel.to_owned(), format!("{:x}", <sha1::Sha1 as sha1::Digest>::digest(&bytes)), bytes));
+    }
+    Ok(out)
+}
+
+/// Stops for the player's decision when a pack carries programs that no catalog has checked.
+pub(super) async fn warn_about_unknown(app: &AppHandle, window: &str, pack: &[u8], instance: Option<&str>) -> AppResult<()> {
+    let mut programs = carried_programs(pack)?;
+    if let Some(game) = instance.map(paths::instance_game_dir) {
+        // The player has already agreed to the ones that are here.
+        programs.retain(|(rel, _, bytes)| !join_safe(&game, rel).is_ok_and(|path| std::fs::read(path).is_ok_and(|mine| mine == *bytes)));
+    }
+    if programs.is_empty() { return Ok(()); }
+    let hashes: Vec<&str> = programs.iter().map(|(_, sha1, _)| sha1.as_str()).collect();
+    let known: HashMap<String, Version> = match send(http().post(format!("{API}/version_files")).json(&serde_json::json!({ "hashes": hashes, "algorithm": "sha1" }))).await {
+        Ok(response) => response.json().await.unwrap_or_default(),
+        Err(_) => HashMap::new(),
+    };
+    programs.retain(|(_, sha1, _)| !known.contains_key(sha1));
+    let prints = programs.iter().map(|(rel, _, bytes)| (rel.clone(), u64::from(super::curseforge::cf_fingerprint(bytes)))).collect();
+    let on_curseforge = super::curseforge::known_files(prints).await.unwrap_or_default();
+    let unknown: Vec<String> = programs.into_iter().map(|(rel, ..)| rel).filter(|rel| !on_curseforge.contains(rel)).collect();
+    if !unknown.is_empty() && modgrade::ask_about_unknown(app, window, unknown).await? {
+        return Err(AppError::new("cancelled", "Modpack installation cancelled"));
+    }
+    Ok(())
+}
+
+async fn review_mrpack(app: &AppHandle, window: &str, filename: &str, pack_bytes: &[u8], index: &MrIndex, instance: Option<&str>) -> AppResult<PackExclusions> {
+    warn_about_unknown(app, window, pack_bytes, instance).await?;
     let Some(feed) = modgrade::feed().await else {
         let _ = app.emit_to(window, "modgrade://pack-check", "unavailable");
         return Ok(PackExclusions::default());
@@ -1580,14 +1721,25 @@ async fn apply_mrpack_files(
         .collect();
     let checksums = downloadable.iter().map(|file| mrpack_checksums(file)).collect::<Result<Vec<_>, _>>()?;
     let total = downloadable.len() as u64;
+    jobs::expect_in_all(downloadable.iter().map(|file| file.size).sum());
     let pack_progress = std::sync::Arc::new(PackProgress::new(progress, total));
 
+    let installed = read_content_index(instance_id);
     let sem = std::sync::Arc::new(tokio::sync::Semaphore::new(10));
     let done = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
     let mut set = tokio::task::JoinSet::new();
     for (file, (expected_sha1, expected_sha512)) in downloadable.into_iter().zip(checksums) {
         let Some(src) = file.downloads.first().cloned() else { continue };
-        let dest = join_safe(&game_dir, &file.path)?;
+        let mut dest = join_safe(&game_dir, &file.path)?;
+        let kind = match file.path.split_once('/') {
+            Some(("mods", name)) if !name.contains('/') => "mod",
+            Some(("resourcepacks", name)) if !name.contains('/') => "resourcepack",
+            Some(("shaderpacks", name)) if !name.contains('/') => "shader",
+            _ => "",
+        };
+        if let Some(project) = pack_project(file).filter(|_| !kind.is_empty()) {
+            dest = content_file(instance_id, &installed, kind, &project, &file.path);
+        }
         let path_label = file.path.clone();
         let http = http.clone();
         let sem = sem.clone();
@@ -1596,18 +1748,19 @@ async fn apply_mrpack_files(
         let app = app.clone();
         let id = instance_id.to_string();
         let name = name.to_string();
-        set.spawn(async move {
+        set.spawn(jobs::inherit(async move {
             let _permit = sem.acquire_owned().await.map_err(|e| e.to_string())?;
             if let Some(parent) = dest.parent() {
                 std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
             }
             pack_progress.started(&path_label);
-            let bytes = download_direct(&http, &src).await
+            let file = Fetch { url: &src, filename: &path_label, size: None, sha1: Some(&expected_sha1) };
+            let bytes = content_progress::download(&http, file, None).await
                 .map_err(|e| format!("download {path_label}: {e}"))?;
             if !verify_mrpack_download(&bytes, &expected_sha1, &expected_sha512) {
                 return Err(format!("{path_label} did not match its modpack checksums"));
             }
-            std::fs::write(&dest, &bytes).map_err(|e| format!("write {path_label}: {e}"))?;
+            jobs::write(&dest, &bytes).map_err(|e| format!("write {path_label}: {e}"))?;
             pack_progress.finished(&path_label);
             let current = done.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
             let _ = app.emit(
@@ -1615,18 +1768,15 @@ async fn apply_mrpack_files(
                 ModpackProgress { instance_id: id, current, total, name },
             );
             Ok::<(), String>(())
-        });
+        }));
     }
     while let Some(res) = set.join_next().await {
         res.map_err(|e| format!("modpack download task failed: {e}"))??;
     }
 
-    let mut archive =
-        zip::ZipArchive::new(Cursor::new(pack_bytes)).map_err(|e| format!("open mrpack: {e}"))?;
-    extract_overrides(&mut archive, &game_dir, &excluded.overrides)?;
-
     let installed_index = installed_pack_index(raw_index, &excluded.downloads)?;
-    let _ = std::fs::write(paths::instance_dir(instance_id).join("modrinth.index.json"), installed_index);
+    jobs::write(&paths::instance_dir(instance_id).join("modrinth.index.json"), installed_index.as_bytes())?;
+    unpack_carried(instance_id, pack_bytes, &excluded.overrides, &pack_paths(instance_id).into_iter().map(|(path, _)| path).collect())?;
 
     if let Err(e) = index_modpack_content(http, instance_id, &index.files.iter().enumerate()
         .filter(|(index, file)| client_download(file) && !excluded.downloads.contains(index))
@@ -1691,35 +1841,81 @@ pub async fn check_modpack_update(instance_id: String) -> AppResult<Option<Modpa
     }))
 }
 
+/// Every version of the modpack an instance was made from, the newest first.
 #[tauri::command]
-pub async fn update_modpack(app: AppHandle, webview: tauri::Webview, instance_id: String) -> AppResult<()> {
-    crate::commands::snapshots::snapshot_before(&app, &instance_id, "before modpack update").await;
-
-    let mut instance: Instance =
+pub async fn list_modpack_versions(instance_id: String) -> AppResult<Vec<Version>> {
+    let instance: Instance =
         store::read_json(&paths::instance_config_file(&instance_id))?.ok_or("instance not found")?;
+    let id = instance.modpack_project_id.ok_or("not a modpack instance")?;
+    modpack_versions(id, instance.modpack_provider.as_deref()).await
+}
+
+/// Moves the instance to the given version of its modpack, or to the newest one for its game.
+#[tauri::command]
+pub async fn update_modpack(app: AppHandle, webview: tauri::Webview, instance_id: String, version_id: Option<String>) -> AppResult<()> {
+    let window = webview.label().to_owned();
+    crate::commands::snapshots::snapshot_before(&app, &instance_id, "before modpack update").await;
+    let name = store::read_json::<Instance>(&paths::instance_config_file(&instance_id))?.ok_or("instance not found")?.name;
+    jobs::run(&app, "modpack", &name, Some(&instance_id), move_to_pack(&app, &window, &instance_id, version_id.as_deref())).await
+}
+
+async fn move_to_pack(app: &AppHandle, window: &str, instance_id: &str, version_id: Option<&str>) -> AppResult<()> {
+    let config = paths::instance_config_file(instance_id);
+    let instance: Instance = store::read_json(&config)?.ok_or("instance not found")?;
     let pid = instance.modpack_project_id.clone().ok_or("not a modpack instance")?;
 
-    let http = http();
     let versions = modpack_versions(pid, instance.modpack_provider.as_deref()).await?;
-    let latest = pick_modpack_candidate(versions, &instance.mc_version)
-        .ok_or("no compatible modpack version")?;
-    let file = latest
-        .files
-        .iter()
-        .find(|f| f.primary)
-        .or_else(|| latest.files.first())
-        .ok_or("modpack version has no file")?;
+    let version = match version_id {
+        Some(id) => versions.into_iter().find(|version| version.id == id),
+        None => pick_modpack_candidate(versions, &instance.mc_version),
+    }.ok_or("no compatible modpack version")?;
+    let file = primary_file(&version).ok_or("modpack version has no file")?;
+    if file.url.is_empty() { return Err("this modpack file is not available for third-party download".into()); }
 
-    let pack_bytes = download(&http, &file.url).await?;
+    // The settings and the server list are the player's by now, though packs bring them too.
+    let game_dir = paths::instance_game_dir(instance_id);
+    let own: Vec<(PathBuf, Vec<u8>)> = super::share::KEEP_ON_SYNC.iter().map(|name| game_dir.join(name))
+        .filter_map(|path| std::fs::read(&path).ok().map(|bytes| (path, bytes))).collect();
+
+    let bytes = download(&http(), &file.url).await?;
+    let (mc_version, loader) = if instance.modpack_provider.as_deref() == Some("curseforge") {
+        super::curseforge::replace_pack(app, window, &instance, bytes).await?
+    } else {
+        replace_pack(app, window, &instance, &file.filename, bytes).await?
+    };
+    for (path, bytes) in own { jobs::write(&path, &bytes)?; }
+
+    // Read again: the player can change the settings while the pack downloads.
+    let mut instance: Instance = store::read_json(&config)?.ok_or("instance not found")?;
+    instance.modpack_version_id = Some(version.id);
+    instance.mc_version = mc_version;
+    instance.loader = loader;
+    jobs::keep_copy(&config)?;
+    store::write_json(&config, &instance)
+}
+
+/// Puts the files of another version of the pack in place of the installed one.
+async fn replace_pack(app: &AppHandle, window: &str, instance: &Instance, filename: &str, pack_bytes: Vec<u8>) -> AppResult<(String, Loader)> {
+    let instance_id = instance.id.as_str();
     let (raw_index, index) = parse_mrpack(&pack_bytes)?;
-    let excluded = review_mrpack(&app, webview.label(), &file.filename, &pack_bytes, &index).await?;
-    delete_pack_files(&instance_id);
-    apply_mrpack_files(&app, &http, &instance_id, &pack_bytes, &index, &raw_index, &instance.name, None, &excluded).await?;
+    let mut excluded = review_mrpack(app, window, filename, &pack_bytes, &index, Some(instance_id)).await?;
+    let old = pack_paths(instance_id);
+    let locked = super::mod_lists::read(instance_id).locked;
+    for (position, file) in index.files.iter().enumerate() {
+        if pack_project(file).is_some_and(|project| locked.contains(&project)) { excluded.downloads.insert(position); }
+    }
+    apply_mrpack_files(app, &http(), instance_id, &pack_bytes, &index, &raw_index, &instance.name, None, &excluded).await?;
     remove_existing_detections(&paths::instance_game_dir(&instance_id), &excluded.detected_paths)?;
+    let new: HashSet<String> = pack_paths(instance_id).into_iter().map(|(path, _)| path).chain(carried(instance_id)).collect();
+    for (path, project) in old {
+        if new.contains(&path) || project.is_some_and(|project| locked.contains(&project)) { continue; }
+        for path in [format!("{path}.disabled"), path] {
+            if let Ok(path) = join_safe(&paths::instance_game_dir(instance_id), &path) { jobs::remove(&path)?; }
+        }
+    }
 
-    instance.modpack_version_id = Some(latest.id);
-    store::write_json(&paths::instance_config_file(&instance_id), &instance)?;
-    Ok(())
+    let mc_version = index.dependencies.get("minecraft").cloned().unwrap_or_else(|| instance.mc_version.clone());
+    Ok((mc_version, loader_from_deps(&index.dependencies)))
 }
 
 fn remove_existing_detections(game_dir: &Path, detected: &[(String, String)]) -> AppResult<()> {
@@ -1741,7 +1937,7 @@ fn remove_existing_detections(game_dir: &Path, detected: &[(String, String)]) ->
             std::io::copy(&mut file, &mut digest)?;
         }
         if format!("{:x}", digest.finalize()) == *sha1 {
-            std::fs::remove_file(path)?;
+            jobs::remove(&path)?;
         }
     }
     Ok(())
@@ -1751,22 +1947,27 @@ async fn modpack_versions(id: String, provider: Option<&str>) -> AppResult<Vec<V
     if provider == Some("spectra") {
         return spectra_content::spectra_content_versions(id, None, None).await;
     }
+    if provider == Some("curseforge") {
+        let versions = super::curseforge::curseforge_versions(id, None, None).await?;
+        return Ok(serde_json::from_value(serde_json::to_value(versions)?)?);
+    }
     modrinth_versions(id, None, None).await
 }
 
-fn delete_pack_files(instance_id: &str) {
-    let path = paths::instance_dir(instance_id).join("modrinth.index.json");
-    let Ok(raw) = std::fs::read_to_string(&path) else { return };
-    let Ok(index) = serde_json::from_str::<MrIndex>(&raw) else { return };
-    let game_dir = paths::instance_game_dir(instance_id);
-    for f in index.files {
-        if let Ok(dest) = join_safe(&game_dir, &f.path) {
-            let _ = std::fs::remove_file(dest);
-        }
-    }
+/// The files the installed modpack brought, with their projects.
+fn pack_paths(instance_id: &str) -> Vec<(String, Option<String>)> {
+    std::fs::read_to_string(paths::instance_dir(instance_id).join("modrinth.index.json")).ok()
+        .and_then(|raw| serde_json::from_str::<MrIndex>(&raw).ok())
+        .map(|index| index.files.into_iter().map(|file| { let project = pack_project(&file); (file.path, project) }).collect())
+        .unwrap_or_default()
 }
 
-fn modrinth_cdn_version(download: &str) -> Option<String> {
+fn pack_project(file: &MrFile) -> Option<String> {
+    file.downloads.iter().find_map(|url| modrinth_cdn_ids(url)).map(|(project, _)| project)
+}
+
+/// The project and the version a download on Modrinth belongs to.
+fn modrinth_cdn_ids(download: &str) -> Option<(String, String)> {
     let url = reqwest::Url::parse(download).ok()?;
     if url.scheme() != "https" || url.host_str() != Some("cdn.modrinth.com") || url.port().is_some()
         || !url.username().is_empty() || url.password().is_some()
@@ -1776,7 +1977,7 @@ fn modrinth_cdn_version(download: &str) -> Option<String> {
     let segments = url.path_segments()?.collect::<Vec<_>>();
     let ["data", project, "versions", version, filename] = segments.as_slice() else { return None };
     let public_id = |id: &str| id.len() == 8 && id.bytes().all(|byte| byte.is_ascii_alphanumeric());
-    (public_id(project) && public_id(version) && !filename.is_empty()).then(|| (*version).to_owned())
+    (public_id(project) && public_id(version) && !filename.is_empty()).then(|| ((*project).to_owned(), (*version).to_owned()))
 }
 
 async fn index_modpack_content(
@@ -1787,7 +1988,7 @@ async fn index_modpack_content(
     // The CDN path carries public IDs. Verify the API's metadata against the
     // manifest locally, keeping file digests out of requests.
     let candidates: Vec<(&MrFile, String)> = files.iter().filter_map(|file| {
-        let version = file.downloads.iter().find_map(|url| modrinth_cdn_version(url))?;
+        let version = file.downloads.iter().find_map(|url| modrinth_cdn_ids(url))?.1;
         Some((*file, version))
     }).collect();
     if candidates.is_empty() {
@@ -1849,7 +2050,8 @@ async fn index_modpack_content(
             author: None,
             env: None,
         };
-        index.items.retain(|i| i.project_id != item.project_id);
+        // Also removes the version the player chose in place of the pack's one.
+        remove_replaced(instance_id, &mut index, &item.project_id, &item.filename)?;
         index.items.push(item);
     }
     write_content_index(instance_id, &index)?;
@@ -1970,7 +2172,7 @@ fn loader_from_deps(deps: &HashMap<String, String>) -> Loader {
 }
 
 fn extract_overrides(
-    archive: &mut zip::ZipArchive<Cursor<&Vec<u8>>>,
+    archive: &mut zip::ZipArchive<impl Read + Seek>,
     game_dir: &Path,
     excluded: &HashSet<usize>,
 ) -> AppResult<()> {
@@ -1983,13 +2185,16 @@ fn extract_overrides(
         let name = entry.name().to_string();
         let Some(rel) = client_override(&name) else { continue; };
 
-        let dest = join_safe(game_dir, rel)?;
+        let mut dest = join_safe(game_dir, rel)?;
+        // A mod the player turned off stays off in the next version of the pack.
+        let off = PathBuf::from(format!("{}.disabled", dest.display()));
+        if off.is_file() && !dest.exists() { dest = off; }
         if let Some(parent) = dest.parent() {
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
         let mut buf = Vec::new();
         entry.read_to_end(&mut buf).map_err(|e| e.to_string())?;
-        std::fs::write(&dest, &buf).map_err(|e| e.to_string())?;
+        jobs::write(&dest, &buf)?;
     }
     Ok(())
 }
@@ -2012,18 +2217,7 @@ async fn download_with_progress(
     filename: &str,
     size: Option<u64>,
 ) -> AppResult<Vec<u8>> {
-    https_only(url)?;
-    let resp = send(client.get(url)).await?;
-    super::content_progress::download_body(resp, url, progress, filename, size).await
-}
-
-async fn download_direct(client: &reqwest::Client, url: &str) -> AppResult<Vec<u8>> {
-    https_only(url)?;
-    let resp = client.get(url).send().await.map_err(|e| e.to_string())?;
-    if !resp.status().is_success() {
-        return Err(AppError::network(format!("download failed ({}): {url}", resp.status())));
-    }
-    Ok(resp.bytes().await.map_err(|e| e.to_string())?.to_vec())
+    content_progress::download(client, Fetch { url, filename, size, sha1: None }, progress).await
 }
 
 fn safe_name(name: &str) -> String {
@@ -2116,7 +2310,7 @@ mod tests {
 
     #[test]
     fn mrpack_content_metadata_uses_public_cdn_ids() {
-        let get = super::modrinth_cdn_version;
+        let get = |url| super::modrinth_cdn_ids(url).map(|(_, version)| version);
         assert_eq!(get("https://cdn.modrinth.com/data/AABBCCDD/versions/EEFFGGHH/example.jar").as_deref(), Some("EEFFGGHH"));
         assert!(get("https://example.test/data/AABBCCDD/versions/EEFFGGHH/example.jar").is_none());
         assert!(get("https://cdn.modrinth.com/data/AABBCCDD/versions/0123456789012345678901234567890123456789/example.jar").is_none());
@@ -2188,4 +2382,44 @@ fn join_safe(base: &Path, rel: &str) -> AppResult<PathBuf> {
         }
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod carried_tests {
+    use super::*;
+
+    #[test]
+    fn the_next_version_of_a_pack_replaces_what_the_last_one_carried() {
+        let _lock = paths::lock_data_dir();
+        let root = std::env::temp_dir().join(format!("spectra-carried-{}", uuid::Uuid::new_v4()));
+        std::env::set_var("SPECTRA_DATA_DIR", &root);
+        let game = paths::instance_game_dir("one");
+        let mods = game.join("mods");
+        std::fs::create_dir_all(&mods).unwrap();
+        std::fs::write(mods.join("mine.jar"), "mine").unwrap();
+        let pack = |version: &str, files: &[&str]| {
+            let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
+            for name in files {
+                zip.start_file(format!("overrides/{name}"), zip::write::SimpleFileOptions::default()).unwrap();
+                zip.write_all(version.as_bytes()).unwrap();
+            }
+            zip.finish().unwrap().into_inner()
+        };
+        let there = || {
+            let mut names: Vec<String> = std::fs::read_dir(&mods).unwrap().map(|file| file.unwrap().file_name().into_string().unwrap()).collect();
+            names.sort();
+            names
+        };
+        unpack_carried("one", &pack("1", &["mods/own-1.jar", "mods/off.jar", "mods/moved.jar", "config/a.toml"]), &HashSet::new(), &HashSet::new()).unwrap();
+        assert_eq!(there(), ["mine.jar", "moved.jar", "off.jar", "own-1.jar"]);
+
+        // The player turns one off, and the next version downloads another instead.
+        std::fs::rename(mods.join("off.jar"), mods.join("off.jar.disabled")).unwrap();
+        unpack_carried("one", &pack("2", &["mods/own-2.jar", "mods/off.jar"]), &HashSet::new(), &["mods/moved.jar".to_owned()].into()).unwrap();
+        assert_eq!(there(), ["mine.jar", "moved.jar", "off.jar.disabled", "own-2.jar"]);
+        assert_eq!(std::fs::read_to_string(mods.join("off.jar.disabled")).unwrap(), "2");
+        assert!(game.join("config/a.toml").exists(), "settings stay");
+        std::env::remove_var("SPECTRA_DATA_DIR");
+        std::fs::remove_dir_all(root).unwrap();
+    }
 }

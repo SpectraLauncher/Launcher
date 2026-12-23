@@ -1,6 +1,17 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 
-const APP_DIR_NAME: &str = "SpectraLauncher";
+use serde::{Deserialize, Serialize};
+
+use crate::error::AppResult;
+use crate::store;
+
+pub const APP_DIR_NAME: &str = "SpectraLauncher";
+/// Stays in the default folder when the player moves the rest, and says where it is.
+pub const PLACE_FILE: &str = "location.json";
+/// Used for a moment when the chosen folder cannot be reached, so that nothing is written
+/// where the player would not find it later.
+pub const UNAVAILABLE: &str = "unavailable";
 
 #[cfg(test)]
 pub static DATA_DIR_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -16,9 +27,49 @@ pub fn data_root() -> PathBuf {
             return PathBuf::from(custom);
         }
     }
+    PLACE.0.clone()
+}
+
+static PLACE: LazyLock<(PathBuf, Option<PathBuf>)> = LazyLock::new(|| place(&default_root()));
+
+pub fn default_root() -> PathBuf {
     dirs::data_dir()
         .unwrap_or_else(|| PathBuf::from("."))
         .join(APP_DIR_NAME)
+}
+
+/// The folder the player chose, when it is not there now, such as on a disk that is unplugged.
+pub fn missing() -> Option<PathBuf> {
+    if std::env::var_os("SPECTRA_DATA_DIR").is_some() { None } else { PLACE.1.clone() }
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct Place {
+    pub root: PathBuf,
+    /// The folder everything was moved from, until it is removed.
+    #[serde(default)]
+    pub old: Option<PathBuf>,
+}
+
+impl Place {
+    pub fn load(default: &Path) -> Option<Self> {
+        store::read_json(&default.join(PLACE_FILE)).unwrap_or_else(|e| {
+            eprintln!("{}", e.message);
+            None
+        })
+    }
+
+    pub fn save(&self, default: &Path) -> AppResult<()> { store::write_json(&default.join(PLACE_FILE), self) }
+}
+
+/// Where the data is, and the chosen folder when it is missing.
+pub fn place(default: &Path) -> (PathBuf, Option<PathBuf>) {
+    match Place::load(default) {
+        None => (default.into(), None),
+        // An empty folder is what an unplugged disk leaves behind on Linux.
+        Some(place) if place.root.join("instances").is_dir() => (place.root, None),
+        Some(place) => (default.join(UNAVAILABLE), Some(place.root)),
+    }
 }
 
 pub fn launcher_config_file() -> PathBuf {
@@ -35,6 +86,21 @@ pub fn spectra_account_file() -> PathBuf {
 
 pub fn instances_dir() -> PathBuf {
     data_root().join("instances")
+}
+
+/// What the player wants in every new instance, such as `options.txt`.
+pub fn template_dir() -> PathBuf {
+    data_root().join("template")
+}
+
+/// OneDrive takes files away from the disk and locks them while it sends them, which breaks
+/// games in the middle of playing.
+pub fn in_onedrive(path: &std::path::Path) -> bool {
+    let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    path.components().any(|part| {
+        let name = part.as_os_str().to_string_lossy();
+        name == "OneDrive" || name.starts_with("OneDrive - ")
+    })
 }
 
 pub fn instance_dir(id: &str) -> PathBuf {
@@ -71,6 +137,10 @@ pub fn shared_assets_dir() -> PathBuf {
 
 pub fn shared_libraries_dir() -> PathBuf {
     data_root().join("libraries")
+}
+
+pub fn versions_dir() -> PathBuf {
+    data_root().join("versions")
 }
 
 pub fn skins_dir() -> PathBuf {
@@ -200,6 +270,9 @@ pub struct LauncherPaths {
     pub skins: String,
     pub cache: String,
     pub logs: String,
+    pub missing: Option<PathBuf>,
+    /// The folder is set from outside, so the launcher cannot move it.
+    pub fixed: bool,
 }
 
 #[tauri::command]
@@ -211,6 +284,8 @@ pub fn get_launcher_paths() -> LauncherPaths {
         skins: skins_dir().to_string_lossy().into_owned(),
         cache: cache_dir().to_string_lossy().into_owned(),
         logs: logs_dir().to_string_lossy().into_owned(),
+        missing: missing(),
+        fixed: std::env::var_os("SPECTRA_DATA_DIR").is_some(),
     }
 }
 
@@ -241,5 +316,12 @@ mod tests {
         move_once(&old, &new).unwrap();
         assert_eq!(std::fs::read_to_string(new.join("layout")).unwrap(), "mine");
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn onedrive_folders_are_recognized() {
+        let inside = |path: &str| super::in_onedrive(std::path::Path::new(path));
+        assert!(inside("X:/Users/me/OneDrive/SpectraLauncher") && inside("X:/Users/me/OneDrive - School/Games"));
+        assert!(!inside("X:/Users/me/AppData/Roaming/SpectraLauncher") && !inside("X:/OneDriveBackup/x"));
     }
 }

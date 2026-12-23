@@ -82,7 +82,7 @@
 
             <div v-else-if="currentStep.key === 'privacy'" class="space-y-1">
               <div v-for="key in ONBOARDING_PRIVACY_KEYS" :key="key" class="onboarding-preference">
-                <div class="min-w-0"><h3 class="flex flex-wrap items-center gap-2">{{ t(`settings.privacy.${key}`) }}<UBadge v-if="key === 'crash_reports'" color="neutral" variant="subtle" size="xs" label="WIP" /></h3><p>{{ t(`settings.privacy.${key}Desc`) }}</p></div>
+                <div class="min-w-0"><h3>{{ t(`settings.privacy.${key}`) }}</h3><p>{{ t(`settings.privacy.${key}Desc`) }}</p></div>
                 <USwitch v-if="settings" v-model="settings[key]" :aria-label="t(`settings.privacy.${key}`)" class="shrink-0" />
               </div>
             </div>

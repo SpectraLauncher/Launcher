@@ -7,12 +7,23 @@ export type Loader =
   | { type: 'forge'; version: string }
   | { type: 'neoforge'; version: string }
 
+/** How the game is kept away from the rest of the computer. */
+export interface Sandbox {
+  enabled: boolean
+  network: boolean
+  folders: string[]
+}
+
 export interface Instance {
   id: string
   name: string
   mc_version: string
   loader: Loader
   cosmetics_enabled?: boolean | null
+  /** The account that plays here; without one, the active account does. */
+  account_uuid?: string | null
+  /** Replaces the launcher's sandbox settings for this instance. */
+  sandbox?: Sandbox | null
   memory_mb?: number | null
   java_args: string[]
   icon?: string | null
@@ -40,6 +51,8 @@ export interface Instance {
   modpack_project_id?: string | null
   modpack_version_id?: string | null
   modpack_provider?: string | null
+  /** The server on Spectra this instance was made to join. */
+  server?: string | null
 }
 
 export interface EnvVar {
@@ -62,6 +75,7 @@ export interface AccountsFile {
 
 export interface Settings {
   cosmetics_enabled: boolean
+  sandbox: Sandbox
   default_memory_mb: number
   last_instance_id?: string | null
   theme: string
@@ -81,6 +95,8 @@ export interface Settings {
   anonymous_stats: boolean
   snapshot_before_updates: boolean
   snapshot_keep: number
+  share_mod_files: boolean
+  hide_address: boolean
   addon_dev_mode: boolean
   open_console_on_launch: boolean
   remember_game_window: boolean
@@ -223,6 +239,14 @@ export interface ShareImportResult {
   needs_curseforge: number
 }
 
+export interface ModGroup { name: string, mods: string[] }
+export interface ModLists {
+  locked: string[]
+  groups: ModGroup[]
+  /** Which versions updates offer; without one, all of them. */
+  channel?: 'release' | 'beta'
+}
+
 export interface ModEntry {
   filename: string
   enabled: boolean
@@ -233,6 +257,9 @@ export interface ModEntry {
   icon_path: string | null
   project_id: string | null
   provider: 'local' | 'modrinth' | 'curseforge' | 'spectra'
+  author: string | null
+  /** Where it runs; null when nobody says. */
+  env: 'client' | 'server' | 'both' | null
   modified: number
   cloud: boolean
 }

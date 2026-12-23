@@ -1,3 +1,4 @@
+import { invoke } from '@tauri-apps/api/core'
 import { marked } from 'marked'
 import type { ModrinthGalleryItem } from '~/types/modrinth'
 
@@ -22,6 +23,49 @@ export function useProjectDetailView() {
     const n = gallery.value.length
     galleryIndex.value = (galleryIndex.value + delta + n) % n
   }
+
+  const { locale } = useI18n()
+  const translatedHtml = ref('')
+  const translating = ref(false)
+  let translation = 0
+
+  /** Shows the description in the launcher's language, or the original again. */
+  async function toggleTranslation(title = '', fallback = '') {
+    if (translatedHtml.value) {
+      translatedHtml.value = ''
+      return
+    }
+    const mine = ++translation
+    translating.value = true
+    try {
+      const DOMPurify = (await import('dompurify')).default
+      const page = new DOMParser().parseFromString(bodyHtml.value, 'text/html')
+      if (!bodyHtml.value) page.body.textContent = fallback
+      const { hide, show } = nameSwap(keptNames(title, [...page.links].map(link => ({ href: link.getAttribute('href') ?? '', text: link.textContent ?? '' }))))
+      const texts = page.createTreeWalker(page.body, NodeFilter.SHOW_TEXT)
+      while (texts.nextNode()) (texts.currentNode as Text).data = hide((texts.currentNode as Text).data)
+      // Blocks go in parts, since the server takes a limited length at once.
+      const parts = ['']
+      for (const node of page.body.childNodes) {
+        const html = node instanceof Element ? node.outerHTML : new Option(node.textContent ?? '').innerHTML
+        if (parts.at(-1)!.length + html.length > 10_000 && parts.at(-1)) parts.push('')
+        parts[parts.length - 1] += html
+      }
+      let out = ''
+      for (const html of parts) {
+        if (mine !== translation) return
+        out += html.trim()
+          ? (await invoke<{ html: string }>('spectra_api', { method: 'POST', path: '/api/translate', body: { html, to: locale.value.slice(0, 2) } })).html
+          : html
+      }
+      if (mine === translation) translatedHtml.value = DOMPurify.sanitize(show(out), { ADD_ATTR: ['target'] })
+    } finally {
+      if (mine === translation) translating.value = false
+    }
+  }
+
+  // Another project: a translation still on its way must not land here.
+  watch(bodyHtml, () => { translation++; translatedHtml.value = ''; translating.value = false })
 
   async function renderBody(md: string, isCurrent = () => true) {
     if (!md) {
@@ -53,5 +97,8 @@ export function useProjectDetailView() {
     galleryOpen,
     stepGallery,
     renderBody,
+    translatedHtml,
+    translating,
+    toggleTranslation,
   }
 }

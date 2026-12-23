@@ -1,5 +1,6 @@
 use std::collections::HashSet;
-use std::io::Read;
+use std::io::{Read, Write};
+use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
@@ -8,7 +9,7 @@ use crate::commands::share::{
     self, folder_for_kind, loader_str, plan_sync, ShareManifest, SyncPlan, FORMAT, ICON,
     KEEP_ON_SYNC, MANIFEST,
 };
-use crate::commands::{curseforge, import, modrinth, settings};
+use crate::commands::{curseforge, import, jobs, modrinth, settings};
 use crate::models::Instance;
 use crate::{paths, store};
 use crate::error::AppResult;
@@ -97,6 +98,7 @@ pub async fn create_snapshot(
 
     let _ = app.emit("snapshot://progress", serde_json::json!({ "instance_id": id, "stage": "packing" }));
     share::write_pack(&dest, &manifest, &id, &paths_set, &paths_set, &mut |_| {})?;
+    if instance.modpack_project_id.is_some() { add_modpack(&dest, &instance)?; }
 
     let size = std::fs::metadata(&dest).map(|m| m.len()).unwrap_or(0);
     let snapshot = Snapshot {
@@ -115,6 +117,50 @@ pub async fn create_snapshot(
 
     let _ = app.emit("snapshot://progress", serde_json::json!({ "instance_id": id, "stage": "done" }));
     Ok(snapshot)
+}
+
+/// What an instance keeps about its modpack next to its config: the files the pack brought.
+const MODPACK_FILES: [&str; 3] = ["modrinth.index.json", "manifest.json", modrinth::CARRIED];
+
+/// A snapshot also remembers the version of the modpack, so going back is a real return to it.
+fn add_modpack(snapshot: &Path, instance: &Instance) -> AppResult<()> {
+    let zip_error = |e: zip::result::ZipError| e.to_string();
+    let file = std::fs::OpenOptions::new().read(true).write(true).open(snapshot)?;
+    let mut zip = zip::ZipWriter::new_append(file).map_err(zip_error)?;
+    let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
+    zip.start_file("modpack/version", options).map_err(zip_error)?;
+    zip.write_all(instance.modpack_version_id.as_deref().unwrap_or_default().as_bytes())?;
+    for name in MODPACK_FILES {
+        let Ok(bytes) = std::fs::read(paths::instance_dir(&instance.id).join(name)) else { continue };
+        zip.start_file(format!("modpack/{name}"), options).map_err(zip_error)?;
+        zip.write_all(&bytes)?;
+    }
+    zip.finish().map_err(zip_error)?;
+    Ok(())
+}
+
+/// Puts back the game version, the loader and the modpack version a snapshot was made with.
+fn restore_versions(archive: &mut zip::ZipArchive<std::io::Cursor<Vec<u8>>>, manifest: &ShareManifest, instance: &mut Instance) -> AppResult<()> {
+    let mut entry = |name: &str| {
+        let mut bytes = Vec::new();
+        archive.by_name(&format!("modpack/{name}")).ok()?.read_to_end(&mut bytes).ok()?;
+        Some(bytes)
+    };
+    instance.mc_version = manifest.mc_version.clone();
+    instance.loader = manifest.loader.clone();
+    if let Some(version) = entry("version").and_then(|bytes| String::from_utf8(bytes).ok()) {
+        instance.modpack_version_id = Some(version).filter(|id| !id.is_empty());
+    }
+    if let Some(carried) = entry(modrinth::CARRIED).and_then(|bytes| serde_json::from_slice::<Vec<String>>(&bytes).ok()) {
+        let brought = manifest.items.iter().map(|item| format!("{}/{}", folder_for_kind(&item.kind), item.filename)).collect();
+        modrinth::replace_carried(&instance.id, &carried, &brought)?;
+    }
+    for name in MODPACK_FILES {
+        if let Some(bytes) = entry(name) { jobs::write(&paths::instance_dir(&instance.id).join(name), &bytes)?; }
+    }
+    let config = paths::instance_config_file(&instance.id);
+    jobs::keep_copy(&config)?;
+    store::write_json(&config, instance)
 }
 
 fn prune(id: &str, index: &mut SnapshotIndex) {
@@ -154,7 +200,11 @@ pub async fn restore_snapshot(
     }
     let path = snapshots_dir(&id).join(&file);
     let bytes = std::fs::read(&path).map_err(|e| format!("read snapshot: {e}"))?;
+    let name = store::read_json::<Instance>(&paths::instance_config_file(&id))?.ok_or("instance not found")?.name;
+    jobs::run(&app, "modpack", &name, Some(&id), restore(app.clone(), id.clone(), bytes)).await
+}
 
+async fn restore(app: AppHandle, id: String, bytes: Vec<u8>) -> AppResult<RestoreResult> {
     let _ = create_snapshot(app.clone(), id.clone(), Some("before restore".into()), true).await;
 
     let mut instance: Instance =
@@ -169,6 +219,8 @@ pub async fn restore_snapshot(
         serde_json::from_str(&text).map_err(|e| format!("parse manifest: {e}"))?
     };
 
+    restore_versions(&mut archive, &manifest, &mut instance)?;
+
     let installed_now = modrinth::read_content_index(&id).items;
     let owned: HashSet<String> = installed_now.iter().map(|i| i.project_id.clone()).collect();
     let SyncPlan { install: todo, remove } = plan_sync(&manifest.items, &installed_now, &owned);
@@ -177,8 +229,8 @@ pub async fn restore_snapshot(
     let mut removed = 0usize;
     for item in remove {
         let file = game_dir.join(folder_for_kind(&item.kind)).join(&item.filename);
-        let _ = std::fs::remove_file(&file);
-        let _ = std::fs::remove_file(file.with_extension("jar.disabled"));
+        jobs::remove(&file)?;
+        jobs::remove(&file.with_file_name(format!("{}.disabled", item.filename)))?;
         modrinth::remove_index_entry(&id, &item.filename);
         removed += 1;
     }
@@ -208,7 +260,7 @@ pub async fn restore_snapshot(
         }
         let mut buf = Vec::new();
         entry.read_to_end(&mut buf).map_err(|e| e.to_string())?;
-        std::fs::write(&dest, &buf).map_err(|e| format!("write {rel}: {e}"))?;
+        jobs::write(&dest, &buf).map_err(|e| format!("write {rel}: {e}"))?;
     }
 
     let cf_enabled = curseforge::cf_enabled();
@@ -242,6 +294,7 @@ pub async fn restore_snapshot(
             installed += 1;
         }
 
+        jobs::files(i as u64 + 1, total);
         let _ = app.emit(
             "modrinth://modpack-progress",
             serde_json::json!({
@@ -269,7 +322,47 @@ pub async fn snapshot_before(app: &AppHandle, id: &str, reason: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::{Snapshot, SnapshotIndex};
+    use super::*;
+    use crate::models::Loader;
+
+    #[test]
+    fn going_back_returns_the_version_of_the_modpack() {
+        let _lock = paths::lock_data_dir();
+        let root = std::env::temp_dir().join(format!("spectra-snapshot-{}", uuid::Uuid::new_v4()));
+        std::env::set_var("SPECTRA_DATA_DIR", &root);
+        let dir = paths::instance_dir("one");
+        std::fs::create_dir_all(paths::instance_game_dir("one")).unwrap();
+        let mut instance = Instance {
+            id: "one".into(), mc_version: "1.20.1".into(), loader: Loader::Fabric("0.15".into()),
+            modpack_project_id: Some("pack".into()), modpack_version_id: Some("old".into()), ..Default::default()
+        };
+        std::fs::write(dir.join("modrinth.index.json"), "old files").unwrap();
+        std::fs::write(dir.join(modrinth::CARRIED), r#"["mods/own-1.jar"]"#).unwrap();
+        let manifest = ShareManifest { format: FORMAT.into(), version: 1, name: String::new(), mc_version: "1.20.1".into(), loader: instance.loader.clone(), items: vec![], unresolved: vec![] };
+        let zip = root.join("snapshot.zip");
+        share::write_pack(&zip, &manifest, "one", &HashSet::new(), &HashSet::new(), &mut |_| {}).unwrap();
+        add_modpack(&zip, &instance).unwrap();
+
+        instance.mc_version = "1.21.1".into();
+        instance.loader = Loader::NeoForge("21".into());
+        instance.modpack_version_id = Some("new".into());
+        std::fs::write(dir.join("modrinth.index.json"), "new files").unwrap();
+        std::fs::write(dir.join(modrinth::CARRIED), r#"["mods/own-2.jar"]"#).unwrap();
+        let mods = paths::instance_game_dir("one").join("mods");
+        std::fs::create_dir_all(&mods).unwrap();
+        for name in ["own-1.jar", "own-2.jar", "mine.jar"] { std::fs::write(mods.join(name), name).unwrap(); }
+
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(std::fs::read(&zip).unwrap())).unwrap();
+        assert!(archive.by_name(MANIFEST).is_ok(), "the rest of the snapshot is still there");
+        restore_versions(&mut archive, &manifest, &mut instance).unwrap();
+        let saved: Instance = store::read_json(&paths::instance_config_file("one")).unwrap().unwrap();
+        assert_eq!((saved.mc_version.as_str(), saved.modpack_version_id.as_deref()), ("1.20.1", Some("old")));
+        assert!(matches!(saved.loader, Loader::Fabric(ref version) if version == "0.15"));
+        assert_eq!(std::fs::read_to_string(dir.join("modrinth.index.json")).unwrap(), "old files");
+        assert!(!mods.join("own-2.jar").exists() && mods.join("own-1.jar").exists() && mods.join("mine.jar").exists());
+        std::env::remove_var("SPECTRA_DATA_DIR");
+        std::fs::remove_dir_all(root).unwrap();
+    }
 
     fn snap(created: i64, auto: bool) -> Snapshot {
         Snapshot {

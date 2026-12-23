@@ -88,26 +88,6 @@ mod imp {
         system.process(Pid::from_u32(pid)).is_some()
     }
 
-    /// The game and anything it started, so a wrapper command still finds the game.
-    pub(super) fn family(root: u32) -> Vec<u32> {
-        use sysinfo::{ProcessesToUpdate, System};
-        let mut system = System::new();
-        system.refresh_processes(ProcessesToUpdate::All, true);
-        let mut found = vec![root];
-        let mut grew = true;
-        while grew {
-            grew = false;
-            for (pid, process) in system.processes() {
-                let pid = pid.as_u32();
-                if !found.contains(&pid) && process.parent().is_some_and(|parent| found.contains(&parent.as_u32())) {
-                    found.push(pid);
-                    grew = true;
-                }
-            }
-        }
-        found
-    }
-
     /// The game's visible top-level GLFW (or LWJGL 2) window.
     pub(super) fn find(pids: &[u32]) -> Option<HWND> {
         struct Search<'a> { pids: &'a [u32], found: Option<HWND> }
@@ -208,7 +188,7 @@ mod imp {
                     if !alive(pid) || started.elapsed() > Duration::from_secs(600) { return; }
                     // Watch closely until the window opens, so it moves at once.
                     if hwnd.is_none() && Instant::now() >= next_family {
-                        pids = family(pid);
+                        pids = crate::commands::launch::family(pid);
                         next_family = Instant::now() + Duration::from_secs(5);
                     }
                     let Some(found) = find(&pids) else {
@@ -260,7 +240,7 @@ mod tests {
     #[ignore = "needs a running game; set SPECTRA_WINDOW_PID"]
     fn restores_a_running_game_window() {
         let pid: u32 = std::env::var("SPECTRA_WINDOW_PID").expect("game pid").parse().unwrap();
-        let hwnd = find(&family(pid)).expect("the game's window");
+        let hwnd = find(&crate::commands::launch::family(pid)).expect("the game's window");
         let pause = || std::thread::sleep(std::time::Duration::from_secs(2));
         let target = Placement { window: Rect { left: 100, top: 80, right: 1100, bottom: 700 }, maximized: false, fullscreen: None };
         restore(hwnd, &target); pause();
@@ -292,7 +272,7 @@ mod tests {
         let started = std::time::Instant::now();
         loop {
             std::thread::sleep(std::time::Duration::from_secs(1));
-            if let Some(hwnd) = find(&family(pid)) {
+            if let Some(hwnd) = find(&crate::commands::launch::family(pid)) {
                 if is_fullscreen(hwnd) {
                     assert_eq!(monitor_of(hwnd), monitor, "fullscreen on the wrong monitor");
                     break;

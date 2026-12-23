@@ -24,7 +24,7 @@
             @click="open(file)"
           >
             <span class="min-w-0 flex-1 truncate">{{ label(file.rel) }}</span>
-            <span class="shrink-0 text-[10px] uppercase text-dimmed">{{ file.format }}</span>
+            <span class="shrink-0 text-[11px] uppercase text-dimmed">{{ file.format }}</span>
           </button>
         </div>
       </div>

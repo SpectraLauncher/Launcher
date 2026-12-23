@@ -1,6 +1,6 @@
 export type ModrinthProjectType = 'mod' | 'modpack' | 'resourcepack' | 'shader'
 
-export type ContentKind = 'mod' | 'modpack' | 'resourcepack' | 'shader' | 'datapack'
+export type ContentKind = 'mod' | 'modpack' | 'resourcepack' | 'shader' | 'datapack' | 'schematic' | 'world'
 export type ContentProvider = 'modrinth' | 'curseforge' | 'spectra'
 
 export type ContentInstallProgress =

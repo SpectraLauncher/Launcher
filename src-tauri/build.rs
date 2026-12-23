@@ -21,7 +21,18 @@ fn load_env_file() -> HashMap<String, String> {
     map
 }
 
+/// The sandbox library needs a JDK to build too, so this asks for nothing new.
+fn compile_world_helper() {
+    let source = "resources/world-helper/WorldHelper.java";
+    println!("cargo:rerun-if-changed={source}");
+    let javac = std::env::var_os("JAVA_HOME").filter(|home| !home.is_empty()).map(|home| std::path::Path::new(&home).join("bin").join("javac")).unwrap_or("javac".into());
+    let done = std::process::Command::new(javac).args(["--release", "8", "-g:none", "-nowarn", "-Xlint:-options", "-d"])
+        .arg(std::env::var_os("OUT_DIR").expect("build directory")).arg(source).status().expect("building needs a JDK");
+    assert!(done.success(), "{source} did not compile");
+}
+
 fn main() {
+    compile_world_helper();
     let file_env = load_env_file();
     let get = |key: &str| std::env::var(key).ok().filter(|s| !s.is_empty())
         .or_else(|| file_env.get(key).cloned())

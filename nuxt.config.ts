@@ -27,7 +27,9 @@ export default defineNuxtConfig({
 
   nitro: {
     static: true,
-    ignore: ['src-tauri/**']
+    ignore: ['src-tauri/**'],
+    // The preview in a browser has no Rust side to call the site for it.
+    devProxy: { '/api/translate': { target: 'https://usespectra.app/api/translate', changeOrigin: true } }
   },
 
   icon: {

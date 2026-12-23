@@ -29,7 +29,7 @@ pub async fn ping_server(host: String, port: Option<u16>) -> AppResult<PingResul
     .map_err(|_| "timeout".to_string())?
 }
 
-async fn do_ping(mut s: TcpStream, host: &str, port: u16) -> AppResult<PingResult> {
+pub(super) async fn do_ping(mut s: TcpStream, host: &str, port: u16) -> AppResult<PingResult> {
     {
         let mut body = Vec::new();
         write_varint(&mut body, 0x00);

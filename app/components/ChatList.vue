@@ -106,7 +106,8 @@ function preview(message: ChatMessage | null, group: boolean): string {
   const who = message.author.id === chats.me.value ? t('chat.you') : personLabel(message.author)
   if (isChatNote(message)) return t(`chat.note.${message.kind}`, { who: personLabel(message.author), name: message.body ?? '' })
   const text = message.body === null ? t('chat.deleted')
-    : message.kind === 'instance' ? t('chat.sentInstance', { name: message.body }) : message.body
+    : message.kind === 'instance' ? t('chat.sentInstance', { name: message.body })
+      : isWorldInvite(message.body) ? t('friendWorld.message') : message.body
   return group || message.author.id === chats.me.value ? `${who}: ${text}` : text
 }
 

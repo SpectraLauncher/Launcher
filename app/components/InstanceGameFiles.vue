@@ -9,8 +9,19 @@
           v-if="tab === 'servers'"
           icon="i-lucide-plus"
           size="xs"
+          color="neutral"
+          variant="soft"
           :label="$t('content.addServer')"
           @click="() => { addServerOpen = true }"
+        />
+        <UButton
+          v-if="tab === 'worlds' && mapsAvailable"
+          icon="i-lucide-map"
+          size="xs"
+          color="neutral"
+          variant="soft"
+          :label="$t('content.getMap')"
+          @click="browseMaps"
         />
         <UButton
           icon="i-lucide-refresh-cw"
@@ -23,6 +34,8 @@
         />
       </div>
     </div>
+
+    <WorldFriends v-if="tab === 'worlds'" :instance-id="instanceId" />
 
     <p v-if="error" class="text-sm text-error">{{ error }}</p>
 
@@ -117,7 +130,8 @@
         <UButton
           icon="i-lucide-trash-2"
           size="xs"
-          color="error"
+          color="neutral"
+          class="hover:text-error"
           variant="ghost"
           :title="$t('common.remove')"
           square
@@ -179,7 +193,8 @@
           />
           <UButton
             icon="i-lucide-trash-2"
-            color="error"
+            color="neutral"
+            class="hover:text-error"
             variant="ghost"
             size="xs"
             :title="$t('common.remove')"
@@ -217,6 +232,7 @@
               <span class="ml-1 text-xs text-muted">{{ (lightboxIndex ?? 0) + 1 }} / {{ screenshots.length }}</span>
             </span>
             <div class="flex items-center gap-1.5">
+              <UButton icon="i-lucide-pencil" size="xs" color="neutral" variant="soft" :label="$t('shotEditor.edit')" @click="editing = lightbox; lightboxIndex = null" />
               <UButton icon="i-lucide-download" size="xs" color="neutral" variant="soft" :label="$t('content.download')" @click="downloadShot(lightbox)" />
               <UButton icon="i-lucide-folder-open" size="xs" color="neutral" variant="soft" :label="$t('content.openLocation')" @click="revealShot(lightbox)" />
               <UButton icon="i-lucide-trash-2" size="xs" color="error" variant="soft" :label="$t('common.remove')" @click="deleteScreenshot(lightbox)" />
@@ -244,6 +260,7 @@
         </div>
       </template>
     </UModal>
+    <ScreenshotEditor v-if="editing" :instance-id="instanceId" :shot="editing" @close="editing = null" @saved="load" />
   </div>
 </template>
 
@@ -309,6 +326,21 @@ async function load() {
     loading.value = false
   }
 }
+
+// Maps come from CurseForge alone.
+const browser = useContentWindow()
+const mapsAvailable = ref(false)
+useCurseforge().enabled().then((yes) => { mapsAvailable.value = yes }).catch(() => {})
+
+function browseMaps() {
+  browser.open({ kind: 'world', mode: 'install', instanceId: props.instanceId, gameVersion: instance.value?.mc_version })
+}
+
+let unlisten: (() => void) | null = null
+onMounted(async () => {
+  unlisten = await browser.onInstalled(({ instanceId }) => { if (instanceId === props.instanceId && props.tab === 'worlds') load() })
+})
+onBeforeUnmount(() => unlisten?.())
 
 const formatDate = (ms: number) => new Date(ms).toLocaleDateString()
 
@@ -431,6 +463,7 @@ async function deleteScreenshot(s: ScreenshotInfo) {
 }
 
 const lightboxIndex = ref<number | null>(null)
+const editing = ref<ScreenshotInfo | null>(null)
 const lightbox = computed<ScreenshotInfo | null>({
   get: () => (lightboxIndex.value !== null ? screenshots.value[lightboxIndex.value] ?? null : null),
   set: (v) => { if (v === null) lightboxIndex.value = null },

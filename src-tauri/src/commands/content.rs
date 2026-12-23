@@ -319,7 +319,7 @@ pub async fn add_server(id: String, name: String, ip: String) -> AppResult<()> {
     crate::blocking(move || push_server(&id, name, ip)).await
 }
 
-fn push_server(id: &str, name: String, ip: String) -> AppResult<()> {
+pub(super) fn push_server(id: &str, name: String, ip: String) -> AppResult<()> {
     use fastnbt::Value;
     use std::collections::HashMap;
 
@@ -405,6 +405,7 @@ fn content_folder(kind: &str) -> AppResult<&'static str> {
         "resourcepack" => Ok("resourcepacks"),
         "shader" => Ok("shaderpacks"),
         "datapack" => Ok("datapacks"),
+        "schematic" => Ok("schematics"),
         other => Err(AppError::invalid(format!("unknown content kind: {other}"))),
     }
 }
@@ -472,6 +473,24 @@ pub async fn backup_world(id: String, folder: String, dest: String) -> AppResult
     .await
 }
 
+/// Saves an edited screenshot over the original or next to it, and returns its name.
+#[tauri::command]
+pub async fn save_edited_screenshot(id: String, name: String, png: String, copy: bool) -> AppResult<String> {
+    crate::blocking(move || {
+        let dir = paths::instance_game_dir(&id).join("screenshots");
+        let original = dir.join(safe_name(&name)?);
+        if !original.is_file() { return Err(AppError::not_found("the screenshot is gone")); }
+        let bytes = base64::engine::general_purpose::STANDARD.decode(png).map_err(|e| AppError::invalid(e.to_string()))?;
+        if image::guess_format(&bytes).ok() != Some(image::ImageFormat::Png) { return Err(AppError::invalid("not a PNG picture")); }
+        let stem = original.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+        let target = if !copy && has_ext(&original, &["png"]) { original } else {
+            (1..).map(|n| dir.join(format!("{stem}-{n}.png"))).find(|path| !path.exists()).unwrap_or(original)
+        };
+        crate::commands::jobs::write(&target, &bytes)?;
+        Ok(file_name(&target))
+    }).await
+}
+
 #[tauri::command]
 pub fn delete_screenshot(id: String, name: String) -> AppResult<()> {
     let safe = safe_name(&name)?;
@@ -531,13 +550,14 @@ fn log_files(id: &str) -> AppResult<Vec<LogFile>> {
         }
     }
 
-    if let Ok(entries) = std::fs::read_dir(game.join("crash-reports")) {
-        for entry in entries.flatten() {
+    // Java leaves its own report in the game's folder when it falls itself.
+    for dir in ["crash-reports/", ""] {
+        for entry in std::fs::read_dir(game.join(dir)).into_iter().flatten().flatten() {
             let path = entry.path();
-            if path.is_file() && has_ext(&path, &["txt", "log"]) {
-                let name = file_name(&path);
+            let name = file_name(&path);
+            if path.is_file() && has_ext(&path, &["txt", "log"]) && (!dir.is_empty() || name.starts_with("hs_err_pid")) {
                 out.push(LogFile {
-                    rel: format!("crash-reports/{name}"),
+                    rel: format!("{dir}{name}"),
                     name,
                     kind: "crash".into(),
                     modified: modified_millis(&entry),
@@ -564,8 +584,9 @@ pub async fn read_log_file(id: String, rel: String) -> AppResult<String> {
     .await
 }
 
-fn read_log_text(id: &str, rel: &str) -> AppResult<String> {
-    if (!rel.starts_with("logs/") && !rel.starts_with("crash-reports/")) || rel.contains("..") {
+pub(super) fn read_log_text(id: &str, rel: &str) -> AppResult<String> {
+    let javas_report = rel.starts_with("hs_err_pid") && !rel.contains(['/', '\\', ':']);
+    if (!rel.starts_with("logs/") && !rel.starts_with("crash-reports/") && !javas_report) || rel.contains("..") {
         return Err("invalid log path".into());
     }
     let path = paths::instance_game_dir(id).join(rel);
@@ -582,7 +603,14 @@ fn read_log_text(id: &str, rel: &str) -> AppResult<String> {
 }
 
 fn censor(text: &str) -> String {
-    redact_tokens(&redact_home(text))
+    redact_tokens(&redact_home(&without_environment(text)))
+}
+
+/// Java's own report lists the variables of the system, with the player's name and more.
+fn without_environment(text: &str) -> String {
+    let Some(start) = text.find("\nEnvironment Variables:") else { return text.to_string() };
+    let end = text[start + 1..].find("\n\n").or_else(|| text[start + 1..].find("\r\n\r\n")).map_or(text.len(), |end| start + 1 + end);
+    format!("{}{}", &text[..start], &text[end..])
 }
 
 fn redact_home(text: &str) -> String {
@@ -734,6 +762,137 @@ pub async fn upload_log_to_mclogs(id: String, rel: String) -> AppResult<MclogsPa
     })
 }
 
+/// Removes what says who was playing: the names given, the names the game lists in the world, and account ids.
+fn without_players(text: &str, names: &[String]) -> String {
+    let mut text = names.iter().filter(|name| name.len() >= 3)
+        .fold(text.to_string(), |text, name| replace_ascii_ignore_case(&text, name, "<player>"));
+    // Minecraft writes `Player['Name'/12, …`, but the class before the name is often scrambled.
+    let mut at = 0;
+    while let Some(start) = text[at..].find("['").map(|found| at + found + 2) {
+        let line = text[start..].lines().next().unwrap_or_default();
+        if let Some(end) = line.find("'/").filter(|end| line[end + 2..].starts_with(|c: char| c.is_ascii_digit())) {
+            text.replace_range(start..start + end, "<name>");
+        }
+        at = start;
+    }
+    let mut out = String::with_capacity(text.len());
+    for part in text.split_inclusive(|c: char| !c.is_ascii_hexdigit() && c != '-') {
+        let word = part.trim_end_matches(|c: char| !c.is_ascii_hexdigit() && c != '-');
+        if word.len() == 36 && uuid::Uuid::parse_str(word).is_ok() {
+            out.push_str("<id>");
+            out.push_str(&part[word.len()..]);
+        } else {
+            out.push_str(part);
+        }
+    }
+    out
+}
+
+/// Addresses in the launcher's log can carry a one-time key after the question mark.
+fn without_queries(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find("://") {
+        let end = rest[start..].find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | ')' | '>' | '`')).map_or(rest.len(), |end| start + end);
+        let query = rest[start..end].find(['?', '#']).map_or(end, |query| start + query);
+        out.push_str(&rest[..query]);
+        rest = &rest[end..];
+    }
+    out + rest
+}
+
+/// The end of the launcher's own log, or nothing when there is none.
+fn launcher_log(names: &[String]) -> Option<String> {
+    let bytes = std::fs::read(paths::logs_dir().join("launcher.log")).ok()?;
+    let log = without_players(&without_queries(&censor(&String::from_utf8_lossy(&bytes))), names);
+    let start = log.len().saturating_sub(MAX_SENT_BYTES);
+    Some(log[(start..=log.len()).find(|at| log.is_char_boundary(*at))?..].to_string())
+}
+
+const MAX_SENT_BYTES: usize = 256 * 1024;
+
+/// Sends one crash report and the launcher's log to Spectra, only ever after the player clicked to do it. Returns its number.
+#[tauri::command]
+pub async fn send_crash_report(id: String, rel: String, code: Option<i32>) -> AppResult<String> {
+    if !rel.starts_with("crash-reports/") { return Err(AppError::invalid("this is not a crash report")); }
+    let body = crate::blocking(move || {
+        let instance: crate::models::Instance = crate::store::read_json(&paths::instance_config_file(&id))?.ok_or("instance not found")?;
+        let names = players()?;
+        let mut report = without_players(&censor(&read_log_text(&id, &rel)?), &names);
+        // The cause is at the start; what follows is mostly the list of mods.
+        report.truncate((0..=MAX_SENT_BYTES.min(report.len())).rev().find(|at| report.is_char_boundary(*at)).unwrap_or(0));
+        Ok(serde_json::json!({
+            "version": env!("CARGO_PKG_VERSION"), "os": std::env::consts::OS, "arch": std::env::consts::ARCH,
+            "mc": instance.mc_version, "loader": serde_json::json!(instance.loader)["type"], "code": code, "report": report,
+            "log": launcher_log(&names),
+        }))
+    }).await?;
+
+    #[derive(Deserialize)]
+    struct Sent { id: String }
+    let response = crate::http().post(format!("{}/api/crash-reports", super::spectra::SITE))
+        .header("origin", super::spectra::ORIGIN).json(&body).send().await
+        .and_then(reqwest::Response::error_for_status).map_err(|e| AppError::network(e.without_url().to_string()))?;
+    Ok(response.json::<Sent>().await.map_err(|e| AppError::network(e.without_url().to_string()))?.id)
+}
+
+fn players() -> AppResult<Vec<String>> {
+    Ok(super::auth::load_accounts()?.accounts.into_iter()
+        .flat_map(|account| [account.uuid.replace('-', ""), account.username]).collect())
+}
+
+/// Everything someone needs to help with a problem, in one file the player can send. It
+/// goes through the same cleaning as a report to Spectra.
+#[tauri::command]
+pub async fn export_diagnostics(state: tauri::State<'_, crate::AppState>, id: String, dest: String) -> AppResult<()> {
+    let console = super::launch::console_text(&state, &id);
+    crate::blocking(move || diagnostics(&id, Path::new(&dest), console)).await
+}
+
+fn diagnostics(id: &str, dest: &Path, console: String) -> AppResult<()> {
+    use std::io::Write;
+    let instance: crate::models::Instance = crate::store::read_json(&paths::instance_config_file(id))?.ok_or("instance not found")?;
+    let settings = super::settings::load()?;
+    let names = players()?;
+    let clean = |text: &str| without_players(&without_queries(&censor(text)), &names);
+    let mut sys = sysinfo::System::new();
+    sys.refresh_memory();
+    sys.refresh_cpu_all();
+    let sandbox = instance.sandbox.as_ref().unwrap_or(&settings.sandbox).enabled;
+    let info = format!(
+        "Spectra Launcher {}\nSystem: {} ({})\nProcessor: {}\nMemory: {} MB\n\nInstance: {}\nMinecraft: {}\nLoader: {}\nMemory for the game: {} MB\nOwn Java: {}\nSandbox: {}\n",
+        env!("CARGO_PKG_VERSION"), sysinfo::System::long_os_version().unwrap_or_default(), std::env::consts::ARCH,
+        sys.cpus().first().map(|c| c.brand().trim().to_owned()).unwrap_or_default(), sys.total_memory() / (1024 * 1024),
+        instance.name, instance.mc_version, serde_json::json!(instance.loader), instance.memory_mb.unwrap_or(settings.default_memory_mb),
+        if instance.override_java { instance.java_path.as_deref().unwrap_or("-") } else { "-" }, sandbox,
+    );
+    let items = super::modrinth::read_content_index(id).items;
+    let mut mods: Vec<String> = std::fs::read_dir(paths::instance_game_dir(id).join("mods")).into_iter().flatten().flatten().map(|e| {
+        let name = file_name(&e.path());
+        match items.iter().find(|item| item.filename == strip_disabled(&name).0) {
+            Some(item) => format!("{name} | {} {} ({})", item.name, item.version_number, item.provider),
+            None => format!("{name} | added by hand"),
+        }
+    }).collect();
+    mods.sort();
+
+    let mut files = vec![("info.txt".to_owned(), clean(&info)), ("mods.txt".to_owned(), mods.join("\n")), ("game-output.txt".to_owned(), clean(&console))];
+    let logs = log_files(id)?;
+    let reports = logs.iter().filter(|log| log.kind == "crash").take(3);
+    for log in logs.iter().filter(|log| log.kind == "latest").chain(reports) {
+        files.push((log.rel.clone(), clean(&read_log_text(id, &log.rel)?)));
+    }
+    if let Some(log) = launcher_log(&names) { files.push(("launcher.log".to_owned(), log)); }
+
+    let mut zip = zip::ZipWriter::new(std::fs::File::create(dest)?);
+    for (name, text) in files.iter().filter(|(_, text)| !text.is_empty()) {
+        zip.start_file(name.as_str(), zip::write::SimpleFileOptions::default()).map_err(|e| e.to_string())?;
+        zip.write_all(text.as_bytes())?;
+    }
+    zip.finish().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 fn file_name(path: &Path) -> String {
     path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
 }
@@ -812,7 +971,41 @@ fn modified_millis(entry: &std::fs::DirEntry) -> u64 {
 
 #[cfg(test)]
 mod censor_tests {
-    use super::{censor, redact_tokens, replace_ascii_ignore_case};
+    use super::{censor, launcher_log, redact_tokens, replace_ascii_ignore_case, without_players, MAX_SENT_BYTES};
+
+    #[test]
+    fn the_sent_launcher_log_is_its_cleaned_end() {
+        let _guard = crate::paths::lock_data_dir();
+        let root = std::env::temp_dir().join(format!("spectra-{}", uuid::Uuid::new_v4()));
+        std::env::set_var("SPECTRA_DATA_DIR", &root);
+        assert_eq!(launcher_log(&[]), None);
+        std::fs::create_dir_all(crate::paths::logs_dir()).unwrap();
+        let home = dirs::home_dir().unwrap();
+        let line = format!("[WARN] could not read {}/x for Steve: error for url (https://a.app/b?key=one-time&x=1): 404, see https://c.app/d#e", home.display());
+        std::fs::write(crate::paths::logs_dir().join("launcher.log"), format!("{}\n{line}\n", "ą".repeat(MAX_SENT_BYTES))).unwrap();
+        let log = launcher_log(&["Steve".into()]).unwrap();
+        assert!(log.len() <= MAX_SENT_BYTES && log.len() > MAX_SENT_BYTES - 4);
+        assert!(log.ends_with("ą\n[WARN] could not read ~/x for <player>: error for url (https://a.app/b): 404, see https://c.app/d\n"), "{}", &log[log.len() - 200..]);
+        std::env::remove_var("SPECTRA_DATA_DIR");
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn javas_report_gives_away_no_key_and_no_system_variables() {
+        let report = "# Problematic frame:\n# C  [a.dll+0x1]\njava_command: Main --accessToken eyJraWQiOiIwNDkxODEifQ.abc-def --version 1\n\nEnvironment Variables:\nUSERNAME=Someone\nPATH=C:\\Secret\n\n---------------  S Y S T E M  ---------------\n";
+        let shared = censor(report);
+        assert!(shared.contains("a.dll") && shared.contains("S Y S T E M") && shared.contains("--version 1"), "{shared}");
+        for secret in ["eyJ", "Someone", "Secret"] { assert!(!shared.contains(secret), "{secret} is in {shared}"); }
+    }
+
+    #[test]
+    fn a_crash_report_does_not_say_who_was_playing() {
+        let report = "All players: 2 total; [LocalPlayer['Steve'/12, l='ClientLevel'], class_745['Ąl'ex'/7, l='x']] ['kept']\r\n\
+            for STEVE (853c80ef-3c37-49fd-aa49-938b674adae6) at net.minecraft.world.Player.tick\nmods 1.21.1-0.20.1 é";
+        let clean = without_players(report, &["steve".into(), "ab".into()]);
+        assert_eq!(clean, "All players: 2 total; [LocalPlayer['<name>'/12, l='ClientLevel'], class_745['<name>'/7, l='x']] ['kept']\r\n\
+            for <player> (<id>) at net.minecraft.world.Player.tick\nmods 1.21.1-0.20.1 é");
+    }
 
     #[test]
     fn strips_the_home_directory_whatever_the_separator() {
@@ -849,5 +1042,31 @@ mod censor_tests {
             "an ASCII-only fold must still match the ASCII part and slice cleanly"
         );
         assert_eq!(replace_ascii_ignore_case("abc", "", "~"), "abc");
+    }
+
+    #[test]
+    fn a_diagnostic_package_has_the_logs_without_the_player() {
+        use super::diagnostics;
+        use crate::paths;
+        use std::io::Read;
+        let _lock = paths::lock_data_dir();
+        let root = std::env::temp_dir().join(format!("spectra-diagnostics-{}", uuid::Uuid::new_v4()));
+        std::env::set_var("SPECTRA_DATA_DIR", &root);
+        let game = paths::instance_game_dir("one");
+        for dir in ["logs", "crash-reports", "mods"] { std::fs::create_dir_all(game.join(dir)).unwrap(); }
+        crate::store::write_json(&paths::instance_config_file("one"), &crate::models::Instance { name: "Test".into(), ..Default::default() }).unwrap();
+        crate::store::write_json(&paths::accounts_file(), &serde_json::json!({ "active_uuid": null, "accounts": [{ "kind": "offline", "uuid": "37304a44-f099-416a-a758-c14c062c8122", "username": "Steve_123" }] })).unwrap();
+        std::fs::write(game.join("logs/latest.log"), "Setting user: Steve_123\n--accessToken eyJhbGciOi.abc.def\n").unwrap();
+        std::fs::write(game.join("crash-reports/crash-1.txt"), "Description: Ticking entity").unwrap();
+        std::fs::write(game.join("mods/own.jar"), "").unwrap();
+        let dest = root.join("out.zip");
+        diagnostics("one", &dest, "Steve_123 joined".into()).unwrap();
+        let mut zip = zip::ZipArchive::new(std::fs::File::open(&dest).unwrap()).unwrap();
+        let mut all = String::new();
+        for i in 0..zip.len() { zip.by_index(i).unwrap().read_to_string(&mut all).unwrap(); }
+        assert!(zip.file_names().any(|name| name == "crash-reports/crash-1.txt") && all.contains("own.jar | added by hand") && all.contains("Ticking entity"));
+        assert!(!all.contains("Steve_123") && !all.contains("eyJhbGciOi"), "{all}");
+        std::env::remove_var("SPECTRA_DATA_DIR");
+        std::fs::remove_dir_all(root).unwrap();
     }
 }

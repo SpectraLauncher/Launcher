@@ -16,6 +16,7 @@ pub fn http() -> &'static reqwest::Client {
         reqwest::Client::builder()
             .user_agent(concat!("Spectra-Launcher/", env!("CARGO_PKG_VERSION")))
             .pool_max_idle_per_host(64)
+            .connect_timeout(std::time::Duration::from_secs(10))
             .build()
             .expect("build http client")
     })
@@ -38,11 +39,14 @@ pub struct AppState {
     pub pids: Mutex<HashMap<String, u32>>,
     pub adopted: Mutex<HashSet<String>>,
     pub stopping: Mutex<HashSet<String>>,
+    /// Games in the sandbox, which end when the launcher does, and the Java each of them runs on.
+    pub sandboxed: Mutex<HashMap<String, std::path::PathBuf>>,
     pub discord: Mutex<Option<discord_rich_presence::DiscordIpcClient>>,
     pub discord_playing: Mutex<HashMap<String, (String, String)>>,
     pub console: Mutex<HashMap<String, commands::launch::ConsoleBuffer>>,
     pub announce_cloud_sync: Mutex<bool>,
     pub pending_addon: Mutex<Option<String>>,
+    pub pending_server: Mutex<Option<String>>,
     pub staged_addons: Mutex<HashMap<String, commands::addons::Staged>>,
     pub install_lock: tokio::sync::Mutex<()>,
     pub cloud_sync_lock: tokio::sync::Mutex<()>,
@@ -65,6 +69,12 @@ fn handle_deep_link(app: &tauri::AppHandle, url: &str) {
 
     if let Some(slug) = commands::addons::slug_from_url(url) {
         commands::addons::open_from_link(app, slug);
+        commands::window::show_main(app);
+        return;
+    }
+
+    if let Some(slug) = commands::servers::slug_from_url(url) {
+        commands::servers::open_from_link(app, slug);
         commands::window::show_main(app);
         return;
     }
@@ -123,6 +133,7 @@ pub fn run() {
                 log::error!("failed to create data directories: {e}");
             }
 
+            commands::jobs::recover();
             commands::addon_host::remember_app(app.handle());
             if let Err(e) = commands::addon_host::start_server() {
                 log::error!("addon file server could not start: {e}");
@@ -139,15 +150,20 @@ pub fn run() {
             commands::launch::reconcile_running(app.handle());
             commands::window::setup_main(app.handle());
 
+            let debug_log = commands::settings::load().is_ok_and(|s| s.debug_log);
             app.handle().plugin(
                 tauri_plugin_log::Builder::default()
-                    .level(if commands::settings::load().is_ok_and(|s| s.debug_log) {
+                    .level(if debug_log {
                         log::LevelFilter::Debug
                     } else if cfg!(debug_assertions) {
                         log::LevelFilter::Info
                     } else {
                         log::LevelFilter::Warn
                     })
+                    // A crash report carries this log, so it has to say what the launcher was doing.
+                    .level_for(env!("CARGO_CRATE_NAME"), if debug_log { log::LevelFilter::Debug } else { log::LevelFilter::Info })
+                    // A full log is thrown away and started again.
+                    .max_file_size(1024 * 1024)
                     .targets([
                         tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::Stdout),
                         tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::Folder {
@@ -157,6 +173,14 @@ pub fn run() {
                     ])
                     .build(),
             )?;
+            std::thread::spawn(|| {
+                commands::shared_files::tidy();
+                commands::data_folder::finish();
+            });
+            if let Err(e) = tauri::Manager::asset_protocol_scope(app).allow_directory(paths::data_root(), true) {
+                log::error!("pictures from the launcher folder cannot be shown: {e}");
+            }
+            log::info!("Spectra Launcher {} on {} {}", env!("CARGO_PKG_VERSION"), std::env::consts::OS, std::env::consts::ARCH);
 
             #[cfg(desktop)]
             {
@@ -262,6 +286,7 @@ pub fn run() {
             commands::content::list_log_files,
             commands::content::read_log_file,
             commands::content::upload_log_to_mclogs,
+            commands::content::send_crash_report,
             commands::auth::auth_login,
             commands::auth::auth_login_offline,
             commands::auth::auth_get_login_url,
@@ -272,7 +297,6 @@ pub fn run() {
             commands::auth::remove_account,
             commands::launch::launch_instance,
             commands::launch::repair_instance,
-            commands::launch::migrate_shared_dirs,
             commands::launch::is_instance_running,
             commands::launch::read_console,
             commands::launch::clear_console,
@@ -300,6 +324,16 @@ pub fn run() {
             commands::cloud_sync::cloud_sync_set_mod_file,
             commands::launch::stop_instance,
             commands::ping::ping_server,
+            commands::friend_world::open_worlds,
+            commands::friend_world::invite_to_world,
+            commands::friend_world::stop_sharing_world,
+            commands::friend_world::join_world,
+            commands::servers::servers_search,
+            commands::servers::servers_facets,
+            commands::servers::servers_project,
+            commands::servers::servers_played,
+            commands::servers::server_instance,
+            commands::servers::take_pending_server,
             commands::meta::get_minecraft_versions,
             commands::meta::get_loader_versions,
             commands::meta::get_loader_support,
@@ -308,7 +342,25 @@ pub fn run() {
             commands::modrinth::modrinth_search,
             commands::modrinth::modrinth_versions,
             commands::modrinth::check_mod_updates,
-            commands::modrinth::update_all_mods,
+            commands::modrinth::update_mods,
+            commands::files::files_list,
+            commands::files::files_read,
+            commands::files::files_write,
+            commands::files::files_create,
+            commands::files::files_rename,
+            commands::files::files_delete,
+            commands::files::files_add,
+            commands::content::save_edited_screenshot,
+            commands::crash::explain_crash,
+            commands::content::export_diagnostics,
+            commands::storage::in_onedrive,
+            commands::jobs::list_jobs,
+            commands::jobs::control_job,
+            commands::jobs::clear_jobs,
+            commands::mod_lists::get_mod_lists,
+            commands::mod_lists::save_mod_lists,
+            commands::mod_lists::mods_that_need,
+            commands::project_details::look_up_projects,
             commands::modrinth::match_local_mods,
             commands::modrinth::modrinth_match_file,
             commands::modrinth::modrinth_project,
@@ -321,8 +373,10 @@ pub fn run() {
             commands::modgrade::modgrade_pack_decision,
             commands::modrinth::import_file,
             commands::modrinth::export_mrpack,
+            commands::packwiz::export_packwiz,
             commands::modrinth::check_modpack_update,
             commands::modrinth::update_modpack,
+            commands::modrinth::list_modpack_versions,
             commands::spectra_content::spectra_content_search,
             commands::spectra_content::spectra_content_project,
             commands::spectra_content::spectra_content_categories,
@@ -337,7 +391,6 @@ pub fn run() {
             commands::curseforge::curseforge_install_with_deps,
             commands::curseforge::curseforge_match_local,
             commands::curseforge::curseforge_match_file,
-            commands::curseforge::curseforge_update_all,
             commands::curseforge::curseforge_install_modpack,
             commands::curseforge::curseforge_import_modpack_file,
             commands::curseforge::export_curseforge,
@@ -363,12 +416,17 @@ pub fn run() {
             commands::snapshots::delete_snapshot,
             commands::share::take_pending_share,
             commands::settings::get_default_settings,
+            commands::data_folder::check_data_folder,
+            commands::data_folder::move_data_folder,
+            commands::data_folder::cancel_data_move,
+            commands::data_folder::use_data_folder,
             commands::storage::storage_usage,
             commands::storage::clean_storage,
             commands::storage::open_storage_folder,
             commands::storage::remove_java_runtime,
             commands::storage::get_system_info,
             commands::window::update_tray,
+            commands::window::game_ends_with_launcher,
             commands::chat::chat_start,
             commands::chat::open_chat_window,
             commands::chat::take_chat_target,

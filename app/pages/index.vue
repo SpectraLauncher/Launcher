@@ -93,7 +93,7 @@
           <UButton icon="i-lucide-plus" :label="$t('nav.newInstance')" class="mt-2" @click="openCreate()" />
         </div>
 
-        <div v-else-if="filtering && totalVisible === 0" class="mt-16 text-center text-sm text-muted">
+        <div v-else-if="filtering && totalVisible === 0" v-show="!foundSettings.length" class="mt-16 text-center text-sm text-muted">
           {{ $t('library.noResults') }}
         </div>
 
@@ -188,6 +188,26 @@
             </VueDraggable>
           </section>
         </VueDraggable>
+
+        <section v-if="foundSettings.length" class="mt-8" :aria-label="$t('settings.title')">
+          <h2 class="mb-3 text-[15px] font-semibold text-highlighted">{{ $t('settings.title') }}</h2>
+          <div class="grid gap-2" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">
+            <NuxtLink
+              v-for="s in foundSettings"
+              :key="s.id"
+              :to="{ path: '/settings', query: { section: s.section, setting: s.id } }"
+              class="flex items-center gap-3 rounded-xl bg-muted px-3.5 py-3 transition-colors hover:bg-elevated"
+              @click="search = ''"
+            >
+              <UIcon :name="s.icon" class="size-5 shrink-0 text-muted" />
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-sm font-medium text-highlighted">{{ s.title }}</span>
+                <span class="block truncate text-[13px] text-muted">{{ $t(`settings.sections.${s.section}`) }}</span>
+              </span>
+              <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-dimmed" />
+            </NuxtLink>
+          </div>
+        </section>
       </div>
     </div>
   </UContextMenu>
@@ -232,6 +252,7 @@ const { t, locale } = useI18n()
 const { open: openCreate } = useCreateWindow()
 const sponsor = useSponsor()
 const browser = useContentWindow()
+const addons = useAddonsStore()
 
 function onSponsorClick(s: ReturnType<typeof useSponsor>['sponsors'][number]) {
   if (s.type === 'modpack' && s.modrinthSlug) {
@@ -266,6 +287,10 @@ const loaderFilterItems = computed(() => [
   { label: 'Forge', value: 'forge' },
   { label: 'Quilt', value: 'quilt' },
 ])
+
+// One letter is in every setting. Without addons the launcher has no section for them.
+const foundSettings = computed(() => search.value.trim().length < 2 ? [] : findSettings(search.value, t,
+  SETTINGS_GROUPS.flatMap(g => g.sections.map(s => s.key)).filter(key => key !== 'addons' || addons.available)).slice(0, 6))
 
 const filtering = computed(() => !!search.value.trim() || loaderFilter.value !== 'all')
 
@@ -353,8 +378,6 @@ const emptyMenu = computed(() => [[
   { label: t('library.createGroup'), icon: 'i-lucide-folder-plus', onSelect: openCreateGroup },
   { label: t('nav.newInstance'), icon: 'i-lucide-plus', onSelect: () => openCreate() },
 ]])
-
-const addons = useAddonsStore()
 
 function addonMenu(item: Instance) {
   return addons.buttons('instance.menu').map(b => ({

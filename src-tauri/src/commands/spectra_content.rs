@@ -1,6 +1,8 @@
+use std::collections::HashMap;
+
 use futures_util::{stream, StreamExt};
 use serde::Deserialize;
-use tauri::{ipc::JavaScriptChannelId, AppHandle, Webview};
+use tauri::{ipc::JavaScriptChannelId, AppHandle, Manager, Webview};
 
 use crate::error::{AppError, AppResult};
 use crate::models::Instance;
@@ -9,6 +11,7 @@ use super::modrinth::{
     self, Category, GalleryItem, InstallTarget, InstalledItem, ModUpdate, ProjectFull, ProjectInfo,
     RemotePack, SearchHit, SearchResponse, Version, VersionFile, VersionFileHashes,
 };
+use super::project_details::Details;
 use super::spectra::SITE;
 
 const API: &str = concat!(crate::spectra_site!(), "/api/catalog");
@@ -27,6 +30,8 @@ struct CatalogProject {
     icon: Option<String>,
     categories: Vec<String>,
     game_versions: Vec<String>,
+    #[serde(default)]
+    environment: Vec<String>,
     downloads: u64,
     follows: u64,
     owner: Option<Owner>,
@@ -293,6 +298,7 @@ pub(super) async fn updates(
     items: &[InstalledItem],
     loaders: &[String],
     game_versions: &[String],
+    channels: Option<&[&str]>,
 ) -> Vec<ModUpdate> {
     let projects = items
         .iter()
@@ -307,6 +313,7 @@ pub(super) async fn updates(
                 .find(|version| version.id == version_id);
             let latest = versions.iter().find(|version| {
                 version.files.iter().any(|file| file.url.is_some())
+                    && channels.is_none_or(|channels| channels.contains(&version.channel.as_str()))
                     && matches_filter(&version.loaders, loaders)
                     && matches_filter(&version.game_versions, game_versions)
             })?;
@@ -325,6 +332,30 @@ pub(super) async fn updates(
         .filter_map(std::future::ready)
         .collect()
         .await
+}
+
+/// Who made these projects and where they run.
+pub(super) async fn details(items: &[InstalledItem]) -> AppResult<HashMap<String, Details>> {
+    let ids: Vec<String> = items.iter().map(|item| item.project_id.clone()).collect();
+    Ok(stream::iter(ids)
+        .map(|id| async move {
+            let found = match detail(&id).await {
+                Ok(ProjectDetail { project, .. }) => {
+                    let on = |side: &str| project.environment.iter().any(|one| one == side);
+                    Details {
+                        author: project.owner.and_then(|owner| owner.name.or(owner.slug)),
+                        env: Details::sides(on("client"), on("server")),
+                    }
+                }
+                Err(error) if error.code == "not_found" => Details::default(),
+                Err(_) => return None,
+            };
+            Some((id, found))
+        })
+        .buffer_unordered(6)
+        .filter_map(std::future::ready)
+        .collect()
+        .await)
 }
 
 #[tauri::command]
@@ -450,15 +481,16 @@ pub async fn spectra_content_install(
     progress: Option<JavaScriptChannelId>,
 ) -> AppResult<Vec<InstalledItem>> {
     let target = InstallTarget::spectra(project_id, version_id);
+    let app = webview.app_handle().clone();
     let progress = progress.map(|id| id.channel_on(webview));
-    modrinth::install_target(
+    super::jobs::run(&app, "content", "", Some(&instance_id), modrinth::install_target(
         &instance_id,
         &target,
         &game_version,
         &loader,
         &Default::default(),
         progress.as_ref(),
-    )
+    ))
     .await
 }
 
@@ -470,27 +502,38 @@ pub async fn spectra_content_install_modpack(
     version_id: String,
     progress: Option<JavaScriptChannelId>,
 ) -> AppResult<Instance> {
-    let (version, project, _) = version_and_project(&project_id, &version_id).await?;
+    let window = webview.label().to_owned();
+    let progress = progress.map(|id| id.channel_on(webview));
+    install_pack(&app, &window, &project_id, &version_id, None, progress.as_ref()).await
+}
+
+pub(super) async fn install_pack(
+    app: &AppHandle,
+    window: &str,
+    project_id: &str,
+    version_id: &str,
+    name: Option<String>,
+    progress: Option<&tauri::ipc::Channel<super::content_progress::ContentProgress>>,
+) -> AppResult<Instance> {
+    let (version, project, _) = version_and_project(project_id, version_id).await?;
     if project.project_type != "modpack" {
         return Err(AppError::invalid("Spectra project is not a modpack"));
     }
     let file = modrinth::primary_file(&version).ok_or("Spectra modpack has no file")?;
-    let window = webview.label().to_owned();
-    let progress = progress.map(|id| id.channel_on(webview));
     modrinth::install_remote_pack(
-        &app,
-        &window,
+        app,
+        window,
         RemotePack {
             url: &file.url,
             filename: &file.filename,
             size: Some(file.size),
-            name_override: None,
+            name_override: name,
             icon_url: project.icon_url,
             project_id: Some(project.id),
-            version_id: Some(version_id),
+            version_id: Some(version_id.to_owned()),
             provider: Some("spectra".to_owned()),
         },
-        progress.as_ref(),
+        progress,
     )
     .await
 }

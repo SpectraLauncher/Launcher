@@ -63,6 +63,10 @@ export const useAutoUpdate = () => {
       const found = await checkForUpdates(false)
       if (!found || !pendingUpdate) return
     }
+    if (await invoke<boolean>('game_ends_with_launcher').catch(() => false)) {
+      toast.add({ title: t('sandbox.updateLater'), icon: 'i-lucide-shield', color: 'warning' })
+      return
+    }
     const upd = pendingUpdate
 
     status.value = 'downloading'

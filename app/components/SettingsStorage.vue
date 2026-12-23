@@ -17,6 +17,13 @@
       </SettingsRow>
     </SettingsGroup>
 
+    <SettingsGroup v-if="settings" :title="$t('settings.heads.content')">
+      <SettingsRow id="share_mod_files" :keys="['share_mod_files']">
+        <span v-if="usage?.shared" class="text-[13px] tabular-nums text-muted">{{ $t('settings.storage.shareSaves', { size: fileSize(usage.shared) }) }}</span>
+        <USwitch v-model="settings.share_mod_files" :aria-label="$t('settings.storage.share')" />
+      </SettingsRow>
+    </SettingsGroup>
+
     <SettingsGroup :title="$t('settings.storage.using')">
       <template v-if="!usage && !error">
         <div v-for="n in 6" :key="n" class="h-14 animate-pulse rounded-xl bg-muted" aria-hidden="true" />
@@ -52,6 +59,7 @@ import { invoke } from '@tauri-apps/api/core'
 
 interface Usage {
   total: number
+  shared: number
   entries: { key: string, bytes: number }[]
   instances: { id: string, name: string, bytes: number }[]
 }
@@ -60,6 +68,7 @@ const CLEANABLE = ['cache', 'logs'] as const
 
 const { t } = useI18n()
 const toast = useToast()
+const { settings } = useSettings()
 
 const usage = useState<Usage | null>('storage-usage', () => null)
 const loading = ref(false)

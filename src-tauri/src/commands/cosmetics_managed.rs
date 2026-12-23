@@ -97,8 +97,8 @@ mod tests {
         // Even explicitly including the internal paths cannot put them into a
         // shared pack. Unrelated user mods and settings remain exportable.
         let filter = super::super::import::ExportFilter::new(vec![format!("mods/{FILE}"), "config/spectra-cosmetics.json".into()], vec![]);
-        super::super::modrinth::add_overrides(&mut zip, &game, "", &filter, &std::collections::HashSet::new(), true,
-            zip::write::SimpleFileOptions::default(), &mut |_| {}).unwrap();
+        super::super::modrinth::add_overrides(&mut zip, &game, "", "overrides/", &filter, &std::collections::HashSet::new(), true,
+            zip::write::SimpleFileOptions::default(), &mut |_, _| {}).unwrap();
         zip.finish().unwrap();
         let zip = zip::ZipArchive::new(std::fs::File::open(&output).unwrap()).unwrap();
         let mut names: Vec<_> = zip.file_names().collect(); names.sort();

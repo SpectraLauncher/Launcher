@@ -54,13 +54,6 @@ export const useModrinth = () => {
   const matchFile = (instanceId: string, filename: string) =>
     invoke<boolean>('modrinth_match_file', { instanceId, filename })
 
-  const updateAll = (instanceId: string, loaders?: string[], gameVersions?: string[]) =>
-    invoke<number>('update_all_mods', {
-      instanceId,
-      loaders: loaders ?? null,
-      gameVersions: gameVersions ?? null,
-    })
-
   const checkUpdates = (instanceId: string, loaders?: string[], gameVersions?: string[]) =>
     invoke<ModUpdate[]>('check_mod_updates', {
       instanceId,
@@ -90,8 +83,12 @@ export const useModrinth = () => {
   const checkModpackUpdate = (instanceId: string) =>
     invoke<ModpackUpdate | null>('check_modpack_update', { instanceId })
 
-  const updateModpack = (instanceId: string) =>
-    invoke<void>('update_modpack', { instanceId })
+  const modpackVersions = (instanceId: string) =>
+    invoke<ModrinthVersion[]>('list_modpack_versions', { instanceId })
 
-  return { search, versions, project, categories, installWithDeps, getInstalled, matchLocal, matchFile, checkUpdates, updateAll, installModpack, checkModpackUpdate, updateModpack }
+  /** Without a version: to the newest one for the same Minecraft. */
+  const updateModpack = (instanceId: string, versionId?: string) =>
+    invoke<void>('update_modpack', { instanceId, versionId: versionId ?? null })
+
+  return { search, versions, project, categories, installWithDeps, getInstalled, matchLocal, matchFile, checkUpdates, installModpack, checkModpackUpdate, modpackVersions, updateModpack }
 }

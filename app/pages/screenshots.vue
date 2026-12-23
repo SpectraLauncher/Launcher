@@ -83,6 +83,7 @@
               <span class="ml-2 text-xs text-neutral-500">· {{ lightbox.instance.name }}</span>
             </span>
             <div class="flex items-center gap-1.5">
+              <UButton icon="i-lucide-pencil" size="xs" color="neutral" variant="soft" :label="$t('shotEditor.edit')" @click="editing = { id: lightbox.instance.id, shot: lightbox.shot }; lightboxIndex = null" />
               <UButton icon="i-lucide-download" size="xs" color="neutral" variant="soft" :label="$t('content.download')" @click="downloadShot(lightbox.shot)" />
               <UButton icon="i-lucide-folder-open" size="xs" color="neutral" variant="soft" :label="$t('content.openLocation')" @click="revealShot(lightbox.shot)" />
               <UButton icon="i-lucide-trash-2" size="xs" color="error" variant="soft" :label="$t('common.remove')" @click="deleteShot(lightbox.instance.id, lightbox.shot)" />
@@ -110,6 +111,7 @@
         </div>
       </template>
     </UModal>
+    <ScreenshotEditor v-if="editing" :instance-id="editing.id" :shot="editing.shot" @close="editing = null" @saved="load" />
   </div>
 </template>
 
@@ -154,6 +156,7 @@ async function load() {
 }
 
 const lightboxIndex = ref<number | null>(null)
+const editing = ref<{ id: string, shot: ScreenshotInfo } | null>(null)
 const lightbox = computed(() => (lightboxIndex.value !== null ? flatShots.value[lightboxIndex.value] ?? null : null))
 const lightboxOpen = computed({
   get: () => lightboxIndex.value !== null,

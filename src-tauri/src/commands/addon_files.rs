@@ -166,7 +166,7 @@ pub fn write(file: &Path, bytes: &[u8], trash: &Path, rel: &str) -> AppResult<()
     if let Some(parent) = file.parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
-    std::fs::write(file, bytes).map_err(|e| format!("write {rel}: {e}"))?;
+    super::jobs::write(file, bytes).map_err(|e| format!("write {rel}: {e}"))?;
     Ok(())
 }
 

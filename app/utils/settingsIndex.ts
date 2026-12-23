@@ -60,6 +60,7 @@ export const SETTINGS = {
 
   storage_cache: { section: 'storage', icon: 'i-lucide-image', title: 'settings.storage.cache', desc: 'settings.storage.cacheDesc' },
   storage_logs: { section: 'storage', icon: 'i-lucide-file-x-2', title: 'settings.storage.logs', desc: 'settings.storage.logsDesc' },
+  share_mod_files: { section: 'storage', icon: 'i-lucide-copy-check', title: 'settings.storage.share', desc: 'settings.storage.shareDesc' },
   storage_usage: { section: 'storage', icon: 'i-lucide-hard-drive', title: 'settings.storage.using', desc: 'settings.storage.usingDesc' },
 
   theme: { section: 'appearance', icon: 'i-lucide-sun-moon', title: 'settings.appearance.theme', desc: 'settings.appearance.themeDesc' },
@@ -77,8 +78,10 @@ export const SETTINGS = {
   default_java_args: { section: 'minecraft', icon: 'i-lucide-terminal', title: 'instSettings.customJavaArgs', desc: 'settings.game.argsHint' },
   default_game_args: { section: 'minecraft', icon: 'i-lucide-play', title: 'settings.game.gameArgs', desc: 'settings.game.gameArgsDesc' },
   default_env_vars: { section: 'minecraft', icon: 'i-lucide-variable', title: 'instSettings.customEnv', desc: 'instSettings.customEnvDesc' },
+  template: { section: 'minecraft', icon: 'i-lucide-layout-template', title: 'settings.game.template', desc: 'settings.game.templateDesc' },
   snapshot_before_updates: { section: 'minecraft', icon: 'i-lucide-history', title: 'settings.game.autoPoints', desc: 'snapshots.autoHint' },
   snapshot_keep: { section: 'minecraft', icon: 'i-lucide-archive', title: 'settings.game.keepPoints', desc: 'settings.game.keepPointsDesc' },
+  sandbox: { section: 'minecraft', icon: 'i-lucide-shield', title: 'sandbox.title', desc: 'sandbox.desc' },
   default_pre_launch: { section: 'minecraft', icon: 'i-lucide-log-in', title: 'instSettings.preLaunch', desc: 'instSettings.preLaunchHint' },
   default_wrapper: { section: 'minecraft', icon: 'i-lucide-wrap-text', title: 'instSettings.wrapper', desc: 'settings.game.wrapperDesc' },
   default_post_exit: { section: 'minecraft', icon: 'i-lucide-log-out', title: 'instSettings.postExit', desc: 'instSettings.postExitHint' },
@@ -96,6 +99,18 @@ export const SETTINGS = {
 } satisfies Record<string, SettingInfo>
 
 export type SettingId = keyof typeof SETTINGS
+
+export interface FoundSetting { id: string, section: SettingsSection, icon: string, title: string, desc: string }
+
+/** The settings that have every word of the query; those named by it come first. */
+export function findSettings(query: string, t: (key: string) => string, sections: SettingsSection[]): FoundSetting[] {
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const has = (text: string) => words.every(word => text.toLowerCase().includes(word))
+  return Object.entries(SETTINGS as Record<string, SettingInfo>)
+    .map(([id, s]) => ({ id, section: s.section, icon: s.icon, title: t(s.title), desc: s.desc ? t(s.desc) : '' }))
+    .filter(s => sections.includes(s.section) && has(`${s.title} ${s.desc} ${t(`settings.sections.${s.section}`)}`))
+    .sort((a, b) => Number(has(b.title)) - Number(has(a.title)))
+}
 
 /** The sections of the old settings page, for links that still use them. */
 export const OLD_SECTIONS: Record<string, SettingsSection> = { defaults: 'minecraft', privacy: 'launcher' }
