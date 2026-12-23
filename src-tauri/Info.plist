@@ -4,5 +4,7 @@
 <dict>
   <key>NSLocalNetworkUsageDescription</key>
   <string>Spectra Launcher uses your local network so Minecraft can find and join multiplayer worlds on nearby devices.</string>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Minecraft mods for voice chat, such as Simple Voice Chat, use your microphone so other players can hear you.</string>
 </dict>
 </plist>

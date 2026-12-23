@@ -308,7 +308,34 @@
     "exportBtn": "Exporter",
     "done": "Instance exportée",
     "packwizDesc": "Des fichiers texte à garder dans git.",
-    "packwizHint": "Les mods trouvés sur Modrinth et CurseForge sont liés ; le reste est ajouté sous forme de fichiers."
+    "packwizHint": "Les mods trouvés sur Modrinth et CurseForge sont liés ; le reste est ajouté sous forme de fichiers.",
+    "server": "Pack serveur (.zip)",
+    "serverDesc": "Le même pack pour un serveur, sans les mods client.",
+    "serverHint": "La fenêtre suivante liste tous les mods. Ceux qui ne tournent que sur le client sont déjà décochés.",
+    "serverBtn": "Choisir les mods…"
+  },
+  "serverPack": {
+    "title": "Pack serveur",
+    "hint": "Les mods cochés vont dans le pack.",
+    "checking": "Vérification de l’endroit où tourne chaque mod…",
+    "noMods": "Cette instance n’a aucun mod activé.",
+    "groups": {
+      "check": "À vérifier",
+      "server": "Pour le serveur",
+      "client": "Client uniquement"
+    },
+    "groupHints": {
+      "check": "Le launcher n’en est pas sûr.",
+      "server": "Le serveur en a besoin ou peut les utiliser.",
+      "client": "Inutiles pour un serveur."
+    },
+    "neededBy": "Client uniquement, mais {name} en a besoin",
+    "files": "Autres fichiers",
+    "startFiles": "Fichiers de démarrage",
+    "startFilesHint": "start.sh et start.bat installent le mod loader et lancent le serveur. Java est nécessaire.",
+    "count": "{n} mods sur {all} dans le pack",
+    "done": "Pack serveur enregistré",
+    "doneHint": "Au premier démarrage, le serveur demande d’accepter le CLUF de Minecraft dans eula.txt."
   },
   "modlist": {
     "title": "Exporter la liste des mods",
@@ -746,11 +773,20 @@
       "client": "Client uniquement",
       "server": "Serveur uniquement",
       "both": "Client et serveur",
-      "unknown": "Non précisé"
+      "unknown": "Non précisé",
+      "auto": "Automatique"
     },
     "anyAuthor": "Tous les auteurs",
     "getMap": "Obtenir une carte",
-    "schematicsHint": "Aucun schéma pour le moment. Litematica et Create les lisent ici ; WorldEdit a son propre dossier."
+    "schematicsHint": "Aucun schéma pour le moment. Litematica et Create les lisent ici ; WorldEdit a son propre dossier.",
+    "from": {
+      "you": "Défini par vous",
+      "file": "Indiqué par le fichier du mod",
+      "catalog": "Indiqué par la page du mod",
+      "needs": "Il a besoin d’un mod qui ne tourne que sur le client",
+      "guess": "Supposition d’après le contenu du fichier",
+      "nobody": "Ni sa page ni son fichier ne l’indiquent"
+    }
   },
   "modrinth": {
     "contentProvider": "Fournisseur de contenu",

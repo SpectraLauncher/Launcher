@@ -308,7 +308,34 @@
     "exportBtn": "Exportieren",
     "done": "Instanz exportiert",
     "packwizDesc": "Textdateien, die du in Git ablegen kannst.",
-    "packwizHint": "Mods, die auf Modrinth und CurseForge gefunden werden, werden verlinkt; alles andere kommt als Datei dazu."
+    "packwizHint": "Mods, die auf Modrinth und CurseForge gefunden werden, werden verlinkt; alles andere kommt als Datei dazu.",
+    "server": "Serverpaket (.zip)",
+    "serverDesc": "Dasselbe Paket für einen Server, ohne Client-Mods.",
+    "serverHint": "Das nächste Fenster zeigt alle Mods. Reine Client-Mods sind bereits abgewählt.",
+    "serverBtn": "Mods auswählen…"
+  },
+  "serverPack": {
+    "title": "Serverpaket",
+    "hint": "Ausgewählte Mods kommen ins Paket.",
+    "checking": "Es wird geprüft, wo jeder Mod läuft…",
+    "noMods": "Diese Instanz hat keine aktivierten Mods.",
+    "groups": {
+      "check": "Zu prüfen",
+      "server": "Für den Server",
+      "client": "Nur im Client"
+    },
+    "groupHints": {
+      "check": "Bei diesen ist sich der Launcher nicht sicher.",
+      "server": "Der Server braucht sie oder kann sie nutzen.",
+      "client": "Ein Server hat davon nichts."
+    },
+    "neededBy": "Nur im Client, wird aber von {name} benötigt",
+    "files": "Weitere Dateien",
+    "startFiles": "Startdateien",
+    "startFilesHint": "start.sh und start.bat installieren den Mod-Loader und starten den Server. Java wird benötigt.",
+    "count": "{n} von {all} Mods im Paket",
+    "done": "Serverpaket gespeichert",
+    "doneHint": "Beim ersten Start fragt der Server in eula.txt nach der Zustimmung zur Minecraft-EULA."
   },
   "modlist": {
     "title": "Mod-Liste exportieren",
@@ -746,11 +773,20 @@
       "client": "Nur Client",
       "server": "Nur Server",
       "both": "Client und Server",
-      "unknown": "Keine Angabe"
+      "unknown": "Keine Angabe",
+      "auto": "Automatisch"
     },
     "anyAuthor": "Alle Autoren",
     "getMap": "Karte holen",
-    "schematicsHint": "Noch keine Baupläne. Litematica und Create lesen sie von hier, WorldEdit hat einen eigenen Ordner."
+    "schematicsHint": "Noch keine Baupläne. Litematica und Create lesen sie von hier, WorldEdit hat einen eigenen Ordner.",
+    "from": {
+      "you": "Von dir festgelegt",
+      "file": "Steht in der Mod-Datei",
+      "catalog": "Steht auf der Mod-Seite",
+      "needs": "Braucht einen Mod, der nur im Client läuft",
+      "guess": "Vermutung anhand des Dateiinhalts",
+      "nobody": "Weder Seite noch Datei geben es an"
+    }
   },
   "modrinth": {
     "contentProvider": "Inhaltsanbieter",

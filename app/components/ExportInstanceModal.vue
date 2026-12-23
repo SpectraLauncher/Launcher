@@ -34,7 +34,8 @@
           <USwitch v-model="optionalDisabled" :label="$t('export.optionalDisabled')" :description="$t('export.optionalDisabledDesc')" />
         </template>
 
-        <div>
+        <p v-if="format === 'server'" class="text-sm text-muted">{{ $t('export.serverHint') }}</p>
+        <div v-else>
           <p class="mb-2 text-sm font-medium">{{ $t('export.include') }}</p>
           <div class="max-h-64 overflow-y-auto rounded-lg border border-default p-1.5">
             <FileTree
@@ -57,8 +58,8 @@
       <div class="flex w-full justify-end gap-2">
         <UButton variant="ghost" color="neutral" :label="$t('common.cancel')" @click="close" />
         <UButton
-          icon="i-lucide-package"
-          :label="$t('export.exportBtn')"
+          :icon="format === 'server' ? 'i-lucide-list-checks' : 'i-lucide-package'"
+          :label="format === 'server' ? $t('export.serverBtn') : $t('export.exportBtn')"
           :loading="exporting"
           @click="doExport"
         />
@@ -77,51 +78,27 @@ const activity = useActivityCenter()
 const toast = useToast()
 const { t } = useI18n()
 
-type Format = 'mrpack' | 'curseforge' | 'packwiz' | 'backup'
+type Format = 'mrpack' | 'curseforge' | 'packwiz' | 'server' | 'backup'
 const format = ref<Format>('mrpack')
 const version = ref('1.0.0')
 const meta = ref('')
 const optionalDisabled = ref(false)
-const excluded = ref<Set<string>>(new Set())
-const included = ref<Set<string>>(new Set())
+const { excluded, included, toggle } = useFileTicks()
 const exporting = ref(false)
 const error = ref<string | null>(null)
 const cfEnabled = ref(false)
 
 const asksAuthor = computed(() => format.value === 'curseforge' || format.value === 'packwiz')
-const isModpack = computed(() => format.value !== 'backup')
-
-const DEFAULT_EXCLUDE = ['saves', 'screenshots', 'crash-reports', 'backups']
+const isModpack = computed(() => format.value !== 'backup' && format.value !== 'server')
 
 const formats = computed<{ value: Format, label: string, desc: string, icon: string }[]>(() => {
   const list = [{ value: 'mrpack' as Format, label: 'Modrinth (.mrpack)', desc: t('export.mrpackDesc'), icon: 'i-lucide-package' }]
   if (cfEnabled.value) list.push({ value: 'curseforge' as Format, label: 'CurseForge (.zip)', desc: t('export.cfDesc'), icon: 'i-lucide-flame' })
   list.push({ value: 'packwiz' as Format, label: 'packwiz (.zip)', desc: t('export.packwizDesc'), icon: 'i-lucide-git-branch' })
+  list.push({ value: 'server' as Format, label: t('export.server'), desc: t('export.serverDesc'), icon: 'i-lucide-server' })
   list.push({ value: 'backup' as Format, label: t('export.backup'), desc: t('export.backupDesc'), icon: 'i-lucide-archive' })
   return list
 })
-
-function isIncluded(path: string): boolean {
-  const parts = path.split('/')
-  for (let i = parts.length; i >= 1; i--) {
-    const p = parts.slice(0, i).join('/')
-    if (included.value.has(p)) return true
-    if (excluded.value.has(p)) return false
-  }
-  return true
-}
-
-function toggle(path: string, _isDir: boolean) {
-  const wasIncluded = isIncluded(path)
-  const ex = new Set(excluded.value)
-  const inc = new Set(included.value)
-  for (const e of [...ex]) if (e === path || e.startsWith(path + '/')) ex.delete(e)
-  for (const e of [...inc]) if (e === path || e.startsWith(path + '/')) inc.delete(e)
-  if (wasIncluded) ex.add(path)
-  else inc.add(path)
-  excluded.value = ex
-  included.value = inc
-}
 
 watch(isOpen, (open) => {
   if (open && target.value) {
@@ -130,7 +107,7 @@ watch(isOpen, (open) => {
     meta.value = ''
     optionalDisabled.value = false
     error.value = null
-    excluded.value = new Set(DEFAULT_EXCLUDE)
+    excluded.value = new Set(NOT_IN_PACKS)
     included.value = new Set()
     curseforge.enabled().then(v => (cfEnabled.value = v)).catch(() => (cfEnabled.value = false))
   }
@@ -141,10 +118,20 @@ async function doExport() {
   if (!tgt) return
   error.value = null
 
+  if (format.value === 'server') {
+    try {
+      await invoke('open_server_pack_window', { instanceId: tgt.id })
+      close()
+    } catch (e) {
+      error.value = errorText(e)
+    }
+    return
+  }
+
   const ext = format.value === 'mrpack' ? 'mrpack' : 'zip'
   const filterName = format.value === 'mrpack'
     ? 'Modrinth modpack'
-    : { curseforge: 'CurseForge modpack', packwiz: 'packwiz modpack', backup: 'Spectra backup' }[format.value]
+    : { curseforge: 'CurseForge modpack', packwiz: 'packwiz modpack', backup: 'Spectra backup' }[format.value as Exclude<Format, 'mrpack' | 'server'>]
   const safe = tgt.name.replace(/[^\w.\- ]+/g, '_').trim() || 'instance'
 
   try {

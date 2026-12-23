@@ -9,7 +9,6 @@ use sha2::{Digest, Sha256};
 
 use super::import::ExportFilter;
 use super::modrinth::{self, ExportedFile, InstalledItem};
-use super::project_details::{self, Details};
 use crate::error::AppResult;
 use crate::models::{Instance, Loader};
 use crate::{paths, store};
@@ -27,10 +26,10 @@ pub async fn export_packwiz(
     let instance: Instance = store::read_json(&paths::instance_config_file(&id))?.ok_or("instance not found")?;
     let filter = ExportFilter::new(include, exclude);
     let files = modrinth::exported_files(&id, &filter, optional_disabled).await?;
+    let sides = super::mod_sides::for_pack(&id).await?;
     crate::blocking(move || {
         let items = modrinth::installed_items(&id);
-        let known = project_details::read();
-        let (metafiles, matched) = metafiles(&files, &items, &known);
+        let (metafiles, matched) = metafiles(&files, &items, &sides);
 
         let zip_error = |e: zip::result::ZipError| e.to_string();
         let options = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
@@ -86,28 +85,26 @@ fn pack(instance: &Instance, version: Option<&str>, author: Option<&str>, index:
 
 /// The `.pw.toml` files, by path, and the files of the instance they stand for. What neither
 /// Modrinth nor CurseForge has goes into the pack as it is.
-fn metafiles(files: &[ExportedFile], items: &[InstalledItem], known: &HashMap<String, Details>) -> (Vec<(String, String)>, HashSet<String>) {
+fn metafiles(files: &[ExportedFile], items: &[InstalledItem], sides: &HashMap<String, &str>) -> (Vec<(String, String)>, HashSet<String>) {
     let mut out: Vec<(String, String)> = Vec::new();
     let mut matched = HashSet::new();
     for file in files {
         let Some((folder, name)) = file.rel.split_once('/') else { continue };
         let filename = name.strip_suffix(".disabled").unwrap_or(name);
         let item = items.iter().find(|item| item.filename == filename);
-        let (download, update, key) = if let Some((version, found)) = &file.on_modrinth {
+        let (download, update) = if let Some((version, found)) = &file.on_modrinth {
             let Some(sha512) = &found.hashes.sha512 else { continue };
             (json!({ "url": found.url, "hash-format": "sha512", "hash": sha512 }),
-                json!({ "modrinth": { "mod-id": version.project_id, "version": version.id } }),
-                project_details::key("modrinth", &version.project_id))
-        } else if let Some((item, project, id)) = item.filter(|item| item.provider == "curseforge")
-            .and_then(|item| Some((item, item.project_id.parse::<i64>().ok()?, item.version_id.parse::<i64>().ok()?))) {
+                json!({ "modrinth": { "mod-id": version.project_id, "version": version.id } }))
+        } else if let Some((project, id)) = item.filter(|item| item.provider == "curseforge")
+            .and_then(|item| Some((item.project_id.parse::<i64>().ok()?, item.version_id.parse::<i64>().ok()?))) {
             (json!({ "hash-format": "sha1", "hash": file.sha1, "mode": "metadata:curseforge" }),
-                json!({ "curseforge": { "project-id": project, "file-id": id } }),
-                project_details::key("curseforge", &item.project_id))
+                json!({ "curseforge": { "project-id": project, "file-id": id } }))
         } else {
             continue
         };
         let title = item.map_or_else(|| filename.rsplit_once('.').map_or(filename, |(stem, _)| stem), |item| item.name.as_str());
-        let side = if folder == "mods" { known.get(&key).and_then(|details| details.env.as_deref()).unwrap_or("both") } else { "client" };
+        let side = if folder == "mods" { sides.get(filename).copied().unwrap_or("both") } else { "client" };
         let mut meta = json!({ "name": title, "filename": filename, "side": side, "download": download, "update": update });
         if file.disabled { meta["option"] = json!({ "optional": true, "default": false }); }
         let Ok(text) = toml(&meta) else { continue };
@@ -146,9 +143,9 @@ mod tests {
             provider: provider.into(), name: name.into(), filename: filename.into(), project_id: project.into(), version_id: version.into(), ..Default::default()
         };
         let items = [item("modrinth", "Sodium", "sodium+1.jar", "AANobbMI", "v1"), item("curseforge", "Just Enough Items (JEI)", "jei.jar", "238222", "4712868"), item("curseforge", "JEI", "jei2.jar", "5", "6")];
-        let known = HashMap::from([("modrinth:AANobbMI".to_owned(), Details { author: None, env: Some("client".into()) })]);
+        let sides = HashMap::from([("sodium+1.jar".to_owned(), "client")]);
         let files = [file("mods/sodium+1.jar", Some("f00")), file("mods/jei.jar.disabled", None), file("mods/jei2.jar", None), file("mods/own.jar", None), file("shaderpacks/bsl.zip", Some("f00"))];
-        let (metafiles, matched) = metafiles(&files, &items, &known);
+        let (metafiles, matched) = metafiles(&files, &items, &sides);
         let paths: Vec<&str> = metafiles.iter().map(|(path, _)| path.as_str()).collect();
         assert_eq!(paths, ["mods/sodium.pw.toml", "mods/just-enough-items-jei.pw.toml", "mods/jei.pw.toml", "shaderpacks/bsl.pw.toml"]);
         assert!(!matched.contains("mods/own.jar") && matched.contains("mods/jei.jar.disabled"));

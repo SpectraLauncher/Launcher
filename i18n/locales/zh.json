@@ -308,7 +308,34 @@
     "exportBtn": "导出",
     "done": "实例已导出",
     "packwizDesc": "可以保存在 git 中的文本文件。",
-    "packwizHint": "在 Modrinth 和 CurseForge 找到的模组以链接保存，其余作为文件加入。"
+    "packwizHint": "在 Modrinth 和 CurseForge 找到的模组以链接保存，其余作为文件加入。",
+    "server": "服务器整合包 (.zip)",
+    "serverDesc": "同一整合包的服务器版，不含客户端模组。",
+    "serverHint": "下一个窗口会列出所有模组，仅在客户端运行的已取消勾选。",
+    "serverBtn": "选择模组…"
+  },
+  "serverPack": {
+    "title": "服务器整合包",
+    "hint": "勾选的模组会放入整合包。",
+    "checking": "正在检查每个模组的运行位置…",
+    "noMods": "此实例没有启用的模组。",
+    "groups": {
+      "check": "待确认",
+      "server": "用于服务器",
+      "client": "仅客户端"
+    },
+    "groupHints": {
+      "check": "启动器无法确定这些模组。",
+      "server": "服务器需要或可以使用它们。",
+      "client": "服务器用不到这些模组。"
+    },
+    "neededBy": "仅客户端，但 {name} 需要它",
+    "files": "其他文件",
+    "startFiles": "启动文件",
+    "startFilesHint": "start.sh 和 start.bat 会安装模组加载器并启动服务器，需要 Java。",
+    "count": "整合包中的模组：{n} / {all}",
+    "done": "服务器整合包已保存",
+    "doneHint": "首次启动时，服务器会要求在 eula.txt 中同意 Minecraft EULA。"
   },
   "modlist": {
     "title": "导出模组列表",
@@ -745,11 +772,20 @@
       "client": "仅客户端",
       "server": "仅服务端",
       "both": "客户端和服务端",
-      "unknown": "未注明"
+      "unknown": "未注明",
+      "auto": "自动"
     },
     "anyAuthor": "所有作者",
     "getMap": "下载地图",
-    "schematicsHint": "还没有蓝图。Litematica 和 Create 会从这里读取，WorldEdit 使用自己的文件夹。"
+    "schematicsHint": "还没有蓝图。Litematica 和 Create 会从这里读取，WorldEdit 使用自己的文件夹。",
+    "from": {
+      "you": "由你设置",
+      "file": "模组文件中注明",
+      "catalog": "模组页面中注明",
+      "needs": "它依赖仅在客户端运行的模组",
+      "guess": "根据文件内容推测",
+      "nobody": "页面和文件都没有注明"
+    }
   },
   "modrinth": {
     "contentProvider": "内容来源",

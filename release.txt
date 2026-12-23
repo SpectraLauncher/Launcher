@@ -1,3 +1,13 @@
+## Changes (v1.4.0-2)
+
+### ✨ Features & Improvements
+- **Server packs**: Turn an instance into a pack for a server. In Export, choose Server pack, and a window lists all your mods: tick the ones the server should get. Those that only run in the client are already unticked, and the ones the launcher is not sure about are at the top. The pack comes with `start.sh` and `start.bat`, which install the mod loader and start the server. Your choices are kept for the next time.
+- **Where each mod runs**: The launcher now also reads this from the mod's own file, not only from its page, and remembers it. It also notices mods that need another one to work. You see it under the name of each mod in Content. If it is wrong, click it and set it yourself.
+- **Packs for Modrinth and packwiz**: Exported packs now say which mods run only in the client, so tools that set up a server can skip them.
+
+### 🐛 Bug Fixes
+- **Microphone on macOS**: Voice chat mods could not use it, because the launcher never asked macOS for permission. It does now.
+
 ## Changes (v1.4.0-1)
 
 This is the first Ultraviolet beta. It changes how the game is started, so back up worlds you care about and tell us about anything that breaks.

@@ -324,7 +324,34 @@
     "exportBtn": "Export",
     "done": "Instance exported",
     "packwizDesc": "Text files you can keep in git.",
-    "packwizHint": "Mods found on Modrinth and CurseForge are linked; everything else is added as files."
+    "packwizHint": "Mods found on Modrinth and CurseForge are linked; everything else is added as files.",
+    "server": "Server pack (.zip)",
+    "serverDesc": "The same pack for a server, without client mods.",
+    "serverHint": "The next window lists all mods. Those that only run in the client are already unticked.",
+    "serverBtn": "Pick mods…"
+  },
+  "serverPack": {
+    "title": "Server pack",
+    "hint": "Ticked mods go into the pack.",
+    "checking": "Checking where each mod runs…",
+    "noMods": "This instance has no mods turned on.",
+    "groups": {
+      "check": "To check",
+      "server": "For the server",
+      "client": "Only in the client"
+    },
+    "groupHints": {
+      "check": "The launcher is not sure about these.",
+      "server": "The server needs or can use them.",
+      "client": "A server has no use for these."
+    },
+    "neededBy": "Only in the client, but {name} needs it",
+    "files": "Other files",
+    "startFiles": "Start files",
+    "startFilesHint": "start.sh and start.bat install the mod loader and run the server. Java is needed.",
+    "count": "{n} of {all} mods in the pack",
+    "done": "Server pack saved",
+    "doneHint": "On its first start the server asks you to agree to the Minecraft EULA in eula.txt."
   },
   "modlist": {
     "title": "Export mod list",
@@ -762,11 +789,20 @@
       "client": "Client only",
       "server": "Server only",
       "both": "Client and server",
-      "unknown": "Not stated"
+      "unknown": "Not stated",
+      "auto": "Automatic"
     },
     "anyAuthor": "Any author",
     "getMap": "Get a map",
-    "schematicsHint": "No schematics yet. Litematica and Create read them from here; WorldEdit keeps its own folder."
+    "schematicsHint": "No schematics yet. Litematica and Create read them from here; WorldEdit keeps its own folder.",
+    "from": {
+      "you": "You set it",
+      "file": "The mod's own file says so",
+      "catalog": "Its page says so",
+      "needs": "It needs a mod that only runs in the client",
+      "guess": "A guess from what is in the file",
+      "nobody": "Neither its page nor its file says it"
+    }
   },
   "modrinth": {
     "contentProvider": "Content provider",

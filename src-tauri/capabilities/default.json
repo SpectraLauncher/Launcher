@@ -7,6 +7,7 @@
     "msa-login",
     "content-browser",
     "create-instance",
+    "server-pack",
     "chat",
     "console",
     "addon:*"

@@ -247,6 +247,8 @@ export interface ModLists {
   channel?: 'release' | 'beta'
 }
 
+export type ModSide = 'client' | 'server' | 'both'
+
 export interface ModEntry {
   filename: string
   enabled: boolean
@@ -259,7 +261,9 @@ export interface ModEntry {
   provider: 'local' | 'modrinth' | 'curseforge' | 'spectra'
   author: string | null
   /** Where it runs; null when nobody says. */
-  env: 'client' | 'server' | 'both' | null
+  env: ModSide | null
+  /** Who said so; `needs` is a mod it cannot do without. Null outside mods, or when nobody did. */
+  env_from: 'you' | 'file' | 'catalog' | 'needs' | 'guess' | null
   modified: number
   cloud: boolean
 }

@@ -1395,6 +1395,8 @@ pub async fn export_mrpack(
     let game_dir = paths::instance_game_dir(&id);
     let filter = crate::commands::import::ExportFilter::new(include, exclude);
 
+    let sides = super::mod_sides::for_pack(&id).await?;
+
     let mut files: Vec<MrpackFile> = Vec::new();
     let mut matched: std::collections::HashSet<String> = std::collections::HashSet::new();
     for c in exported_files(&id, &filter, optional_disabled).await? {
@@ -1403,7 +1405,7 @@ pub async fn export_mrpack(
         let path_out = c.rel.strip_suffix(".disabled").unwrap_or(&c.rel).to_string();
         let env = if c.disabled {
             Some(MrpackEnv { client: "optional".into(), server: "optional".into() })
-        } else if c.rel.starts_with("resourcepacks/") || c.rel.starts_with("shaderpacks/") {
+        } else if c.rel.strip_prefix("mods/").is_none_or(|name| sides.get(name) == Some(&"client")) {
             Some(MrpackEnv { client: "required".into(), server: "unsupported".into() })
         } else {
             None

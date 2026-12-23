@@ -76,7 +76,7 @@ export default defineNuxtPlugin(() => {
         version: VERSIONS[i], version_id: `v${i}`, icon_url: p?.icon_url ?? null, icon_path: null,
         project_id: p?.id ?? `p${i}`, provider: i === 22 ? 'local' : 'modrinth',
         modified: Date.now() - i * day * 1.7, cloud: false,
-        author: ['CaffeineMC', 'coderbot', 'CaffeineMC', 'simibubi', 'mezz'][i] ?? (i % 3 ? 'shedaniel' : null), env: ([null, 'client', 'both', 'both', 'server'] as const)[i % 5],
+        author: ['CaffeineMC', 'coderbot', 'CaffeineMC', 'simibubi', 'mezz'][i] ?? (i % 3 ? 'shedaniel' : null), env: ([null, 'client', 'both', 'client', 'client'] as const)[i % 5], env_from: ([null, 'catalog', 'file', 'needs', 'guess'] as const)[i % 5],
       }
     })))
   const searchHits = (params: any) => {
@@ -254,7 +254,7 @@ export default defineNuxtPlugin(() => {
       }
       case 'list_accounts': return { accounts: [{ kind: 'microsoft', uuid: 'u1', username: 'makotopd' }, { kind: 'offline', uuid: '37304a44-f099-416a-a758-c14c062c8122', username: 'TestPlayer' }], active_uuid: 'u1' }
       case 'list_content':
-        if (args?.kind === 'schematic') return [{ filename: 'castle.litematic', enabled: true, name: null, version: null, version_id: null, icon_url: null, icon_path: null, project_id: null, provider: 'local', author: null, env: null, modified: Date.now() - day, cloud: false }]
+        if (args?.kind === 'schematic') return [{ filename: 'castle.litematic', enabled: true, name: null, version: null, version_id: null, icon_url: null, icon_path: null, project_id: null, provider: 'local', author: null, env: null, env_from: null, modified: Date.now() - day, cloud: false }]
         return args?.kind === 'mod' ? loadMods() : []
       case 'look_up_projects': return false
       case 'cf_enabled': return true
@@ -265,6 +265,15 @@ export default defineNuxtPlugin(() => {
       })
       case 'update_modpack': return new Promise(done => setTimeout(() => done(null), 800))
       case 'list_mods': return loadMods()
+      case 'list_dir': return args?.rel ? [{ name: 'example.toml', is_dir: false, size: 2048 }] : [
+        ...['config', 'kubejs', 'mods', 'resourcepacks', 'saves', 'shaderpacks'].map(name => ({ name, is_dir: true, size: 0 })), { name: 'options.txt', is_dir: false, size: 6100 },
+      ]
+      case 'server_mods': return loadMods().then(mods => mods.filter(m => m.enabled).map(m => ({ filename: m.filename, keep: m.env !== 'client' || m.env_from === 'guess' || m === mods[1], needed_by: m === mods[1] ? mods[2].filename : null })))
+      case 'set_mod_side': return loadMods().then((mods) => {
+        Object.assign(mods.find(m => m.filename === args?.filename) ?? {}, args?.side ? { env: args.side, env_from: 'you' } : { env: null, env_from: null })
+      })
+      case 'open_server_pack_window': window.open(`/server-pack?id=${args?.instanceId}`); return null
+      case 'export_server_pack': console.info('export_server_pack', args); return new Promise(done => setTimeout(() => done(null), 800))
       case 'get_instance_icon_path': return ICONS[args?.id] ?? null
       case 'list_worlds': return worlds(args?.id)
       case 'get_player_skin': return skinData(args?.uuid === 'u1' ? '/onboarding/makotopd.png' : STEVE).then(skin => ({ skin, slim: args?.uuid === 'u1' }))
@@ -359,6 +368,7 @@ export default defineNuxtPlugin(() => {
       case 'save_settings': Object.assign(settings, args?.settings); return null
       case 'get_launcher_paths': return { data_root: 'C:\\Users\\makoto\\AppData\\Roaming\\SpectraLauncher', runtimes: 'C:\\Users\\makoto\\AppData\\Roaming\\SpectraLauncher\\runtimes', missing: new URLSearchParams(location.search).has('missing') ? 'D:\\Games\\SpectraLauncher' : null }
       case 'check_data_folder': return { path: 'D:\\Games\\SpectraLauncher', problem: null, used: false, bytes: 48.2e9, free: 310e9, same_disk: false }
+      case 'plugin:dialog|save': return `D:\\Games\\${args?.options?.defaultPath ?? 'file'}`
       case 'plugin:dialog|open': return 'D:\\Games'
       case 'sync_get_state': return { global: { game_options: false, multiplayer_servers: false, command_history: false, creative_hotbars: false, resource_packs: false }, excluded: {}, seeded_from: {} }
       case 'get_system_info': return { os: 'Windows 11 Pro 26300', cpu: 'AMD Ryzen 9 5950X 16-Core Processor', memory_mb: 65436 }

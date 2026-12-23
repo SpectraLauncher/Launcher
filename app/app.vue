@@ -115,7 +115,7 @@ const toast = useToast()
 const route = useRoute()
 const isAddonWindow = computed(() => route.path.startsWith('/addon-window'))
 const isConsoleWindow = computed(() => route.path.startsWith('/console'))
-const isContentWindow = computed(() => route.path.startsWith('/browser') || route.path.startsWith('/create') || route.path.startsWith('/chat') || isAddonWindow.value || isConsoleWindow.value)
+const isContentWindow = computed(() => route.path.startsWith('/browser') || route.path.startsWith('/create') || route.path.startsWith('/chat') || route.path.startsWith('/server-pack') || isAddonWindow.value || isConsoleWindow.value)
 const windowTitle = computed(() => {
   if (isAddonWindow.value) {
     const addon = addons.active.find(a => a.id === route.query.addon)
@@ -125,6 +125,7 @@ const windowTitle = computed(() => {
   if (isConsoleWindow.value) return t('logs.window')
   if (route.path.startsWith('/create')) return t('create.title')
   if (route.path.startsWith('/chat')) return t('chat.title')
+  if (route.path.startsWith('/server-pack')) return t('serverPack.title')
   return isContentWindow.value ? 'Spectra — content' : 'Spectra Launcher'
 })
 

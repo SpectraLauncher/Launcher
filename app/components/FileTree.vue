@@ -57,7 +57,9 @@ const props = withDefaults(defineProps<{
   included: Set<string>
   toggle: (path: string, isDir: boolean) => void
   level?: number
-}>(), { dir: '', level: 0 })
+  /** Names that are not shown at the top. */
+  hide?: string[]
+}>(), { dir: '', level: 0, hide: () => [] })
 
 const children = ref<DirChild[]>([])
 const loading = ref(false)
@@ -106,7 +108,7 @@ function toggleExpand(name: string) {
 async function load() {
   loading.value = true
   try {
-    children.value = await invoke<DirChild[]>('list_dir', { id: props.instanceId, rel: props.dir })
+    children.value = (await invoke<DirChild[]>('list_dir', { id: props.instanceId, rel: props.dir })).filter(child => !props.hide.includes(child.name))
   } catch {
     children.value = []
   } finally {

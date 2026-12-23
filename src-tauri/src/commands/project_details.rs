@@ -30,7 +30,7 @@ impl Details {
 }
 
 fn file() -> PathBuf {
-    paths::cache_dir().join("project-details.json")
+    paths::cache_dir().join("project-details-2.json")
 }
 
 pub fn key(provider: &str, project_id: &str) -> String {
@@ -42,10 +42,17 @@ pub fn read() -> HashMap<String, Details> {
     store::read_json(&file()).ok().flatten().unwrap_or_default()
 }
 
-/// Asks the catalogs about the projects of an instance that were never asked about.
-/// True when there is something new to show.
+/// Reads the mods of an instance, and asks the catalogs about its projects that they were never
+/// asked about. True when there is something new to show.
 #[tauri::command]
 pub async fn look_up_projects(instance_id: String) -> AppResult<bool> {
+    let id = instance_id.clone();
+    let read_new = crate::blocking(move || super::mod_sides::learn(&id)).await?;
+    Ok(ask_catalogs(instance_id).await? || read_new)
+}
+
+async fn ask_catalogs(instance_id: String) -> AppResult<bool> {
+    let id = instance_id.clone();
     let new: Vec<InstalledItem> = crate::blocking(move || {
         let known = read();
         Ok(modrinth::installed_items(&instance_id).into_iter()
@@ -68,6 +75,15 @@ pub async fn look_up_projects(instance_id: String) -> AppResult<bool> {
         }
     }
     if found.is_empty() { return Ok(false); }
+    // Few authors say it on CurseForge, but the very same file is often on Modrinth too.
+    let silent: Vec<&InstalledItem> = from_curseforge.iter()
+        .filter(|item| item.kind == "mod" && found.get(&key("curseforge", &item.project_id)).is_some_and(|details: &Details| details.env.is_none())).collect();
+    match sides_by_file(&id, &silent).await {
+        Ok(sides) => for (project_id, side) in sides {
+            if let Some(details) = found.get_mut(&key("curseforge", &project_id)) { details.env = Some(side); }
+        },
+        Err(error) => log::info!("no sides by file: {error}"),
+    }
     crate::blocking(move || {
         static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
         let _one_at_a_time = LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -76,6 +92,20 @@ pub async fn look_up_projects(instance_id: String) -> AppResult<bool> {
         store::write_json(&file(), &all)?;
         Ok(true)
     }).await
+}
+
+async fn sides_by_file(instance_id: &str, items: &[&InstalledItem]) -> AppResult<Vec<(String, String)>> {
+    if items.is_empty() { return Ok(Vec::new()); }
+    let only = items.iter().flat_map(|item| [format!("mods/{}", item.filename), format!("mods/{}.disabled", item.filename)]).collect();
+    let filter = super::import::ExportFilter::new(only, ["mods", "resourcepacks", "shaderpacks"].map(str::to_owned).to_vec());
+    let files = modrinth::exported_files(instance_id, &filter, true).await?;
+    let on_modrinth: HashMap<&str, &String> = files.iter()
+        .filter_map(|file| Some((file.rel.strip_prefix("mods/")?.trim_end_matches(".disabled"), &file.on_modrinth.as_ref()?.0.project_id))).collect();
+    let projects: Vec<Project> = list("v2/projects", on_modrinth.values().copied().collect()).await?;
+    Ok(items.iter().filter_map(|item| {
+        let project = projects.iter().find(|project| Some(&&project.id) == on_modrinth.get(item.filename.as_str()))?;
+        Some((item.project_id.clone(), modrinth::env_from_sides(project.client_side.as_deref(), project.server_side.as_deref())?))
+    }).collect())
 }
 
 #[derive(Deserialize)]

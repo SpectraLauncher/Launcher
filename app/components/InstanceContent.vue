@@ -190,6 +190,11 @@
               </span>
               <span v-if="kind === 'all'" class="shrink-0 text-[11px] text-neutral-500">{{ $t(kindLabel(m.kind)) }}</span>
               <span v-if="m.author" class="truncate text-[11px] text-neutral-500" :title="m.author">· {{ m.author }}</span>
+              <UDropdownMenu v-if="m.kind === 'mod'" :items="sideMenu(m)">
+                <button type="button" class="shrink-0 rounded text-[11px] text-neutral-500 transition hover:text-highlighted" :title="sideReason(m)" :aria-label="`${$t('content.side.label')}: ${$t(`content.side.${sideOf(m)}`)}`">
+                  · {{ $t(`content.side.${sideOf(m)}`) }}{{ m.env_from === 'guess' ? '?' : '' }}
+                </button>
+              </UDropdownMenu>
             </div>
           </div>
 
@@ -364,7 +369,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import type { UnlistenFn } from '@tauri-apps/api/event'
 import { openExternal as openUrl } from '~/utils/openExternal'
-import type { ModEntry, ModGroup, ModLists, Instance } from '~/types/launcher'
+import type { ModEntry, ModGroup, ModLists, ModSide, Instance } from '~/types/launcher'
 import type { ModUpdate, ModrinthVersion, ContentKind } from '~/types/modrinth'
 
 const KINDS = ['mod', 'resourcepack', 'shader', 'datapack', 'schematic'] as const
@@ -611,6 +616,29 @@ const side = ref(ANY)
 const author = ref(ANY)
 const filtersOn = computed(() => side.value !== ANY || author.value !== ANY)
 const sideOf = (m: Entry) => m.env ?? 'unknown'
+const sideReason = (m: Entry) => m.env_from ? t(`content.from.${m.env_from}`) : t('content.from.nobody')
+
+const sideMenu = (m: Entry) => [
+  [{ label: sideReason(m), type: 'label' as const }],
+  ([null, 'client', 'server', 'both'] as const).map(value => ({
+    label: value ? t(`content.side.${value}`) : t('content.side.auto'),
+    type: 'checkbox' as const,
+    checked: value ? m.env_from === 'you' && m.env === value : m.env_from !== 'you',
+    onSelect: () => setSide(m, value),
+  })),
+]
+
+async function setSide(mod: Entry, side: ModSide | null) {
+  const id = props.instanceId
+  try {
+    await invoke('set_mod_side', { instanceId: id, filename: mod.filename, side })
+    // Mods that need this one can change with it.
+    const all = await listAll()
+    if (id === props.instanceId) mods.value = all
+  } catch (e) {
+    toast.add({ title: errorText(e), color: 'error' })
+  }
+}
 
 /** The choices that are there, each with how many items it leaves. */
 function choices(values: string[], label: (value: string) => string, any: string) {

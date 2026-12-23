@@ -4,6 +4,7 @@ use crate::error::AppResult;
 
 pub const LABEL: &str = "content-browser";
 pub const CREATE_LABEL: &str = "create-instance";
+const SERVER_LABEL: &str = "server-pack";
 
 fn pending() -> &'static std::sync::Mutex<Option<Value>> {
     static PENDING: std::sync::OnceLock<std::sync::Mutex<Option<Value>>> = std::sync::OnceLock::new();
@@ -90,6 +91,19 @@ pub async fn open_create_window(app: AppHandle, code: Option<String>) -> AppResu
         });
     }
     Ok(())
+}
+
+/// Where the player picks what goes into the server pack of an instance.
+#[tauri::command]
+pub async fn open_server_pack_window(app: AppHandle, instance_id: String) -> AppResult<()> {
+    if let Some(window) = app.get_webview_window(SERVER_LABEL) {
+        window.emit("server-pack://instance", instance_id).map_err(|e| e.to_string())?;
+        let _ = window.unminimize();
+        window.show().map_err(|e| e.to_string())?;
+        window.set_focus().map_err(|e| e.to_string())?;
+        return Ok(());
+    }
+    build_window(&app, SERVER_LABEL, &format!("server-pack?id={instance_id}"), (1100.0, 780.0), (860.0, 560.0))
 }
 
 #[tauri::command]

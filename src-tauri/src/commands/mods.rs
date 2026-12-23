@@ -17,7 +17,6 @@ struct JarMeta {
     /// First a path inside the jar, then the picture taken out of it.
     icon: Option<String>,
     author: Option<String>,
-    env: Option<String>,
 }
 
 fn read_local_mod_meta(jar_path: &Path) -> JarMeta {
@@ -33,15 +32,6 @@ fn read_local_mod_meta(jar_path: &Path) -> JarMeta {
 fn first_author<'a>(text: Option<&'a str>, list: Option<&'a str>) -> Option<String> {
     let name = text.and_then(|all| all.split(',').next()).or(list)?.trim();
     (!name.is_empty() && !name.contains("${")).then(|| name.to_owned())
-}
-
-fn env_of(side: Option<&str>) -> Option<String> {
-    match side? {
-        "client" => Some("client".into()),
-        "server" | "dedicated_server" => Some("server".into()),
-        "*" => Some("both".into()),
-        _ => None,
-    }
 }
 
 fn read_entry_string(zip: &mut Jar, name: &str) -> Option<String> {
@@ -92,8 +82,7 @@ fn fabric_meta(zip: &mut Jar) -> Option<JarMeta> {
     let name = v.get("name").and_then(|x| x.as_str()).map(String::from);
     let version = clean_version(v.get("version").and_then(|x| x.as_str()));
     let author = v["authors"].get(0).and_then(|a| a.as_str().or_else(|| a["name"].as_str()));
-    let env = env_of(v["environment"].as_str().or(Some("*")));
-    Some(JarMeta { name, version, icon: icon_from_json(v.get("icon")), author: first_author(None, author), env })
+    Some(JarMeta { name, version, icon: icon_from_json(v.get("icon")), author: first_author(None, author) })
 }
 
 fn quilt_meta(zip: &mut Jar) -> Option<JarMeta> {
@@ -105,8 +94,7 @@ fn quilt_meta(zip: &mut Jar) -> Option<JarMeta> {
     let version = clean_version(ql.and_then(|q| q.get("version")).and_then(|x| x.as_str()));
     let people = meta.and_then(|m| m["contributors"].as_object());
     let author = people.and_then(|all| all.iter().find(|(_, role)| *role == "Owner").or_else(|| all.iter().next())).map(|(name, _)| name.as_str());
-    let env = env_of(v["minecraft"]["environment"].as_str().or(Some("*")));
-    Some(JarMeta { name, version, icon: icon_from_json(meta.and_then(|m| m.get("icon"))), author: first_author(None, author), env })
+    Some(JarMeta { name, version, icon: icon_from_json(meta.and_then(|m| m.get("icon"))), author: first_author(None, author) })
 }
 
 fn toml_meta(zip: &mut Jar, path: &str) -> Option<JarMeta> {
@@ -122,8 +110,7 @@ fn toml_meta(zip: &mut Jar, path: &str) -> Option<JarMeta> {
         .map(String::from);
     let authors = first.and_then(|m| m.get("authors"));
     let author = first_author(authors.and_then(|a| a.as_str()), authors.and_then(|a| a.get(0)).and_then(|a| a.as_str()));
-    let env = doc.get("clientSideOnly").and_then(|v| v.as_bool()).filter(|only| *only).map(|_| "client".into());
-    Some(JarMeta { name, version, icon: logo, author, env })
+    Some(JarMeta { name, version, icon: logo, author })
 }
 
 fn mcmod_meta(zip: &mut Jar) -> Option<JarMeta> {
@@ -137,7 +124,7 @@ fn mcmod_meta(zip: &mut Jar) -> Option<JarMeta> {
     let version = clean_version(entry.get("version").and_then(|x| x.as_str()));
     let logo = entry.get("logoFile").and_then(|x| x.as_str()).map(String::from);
     let author = first_author(None, entry["authorList"].get(0).and_then(|a| a.as_str()));
-    Some(JarMeta { name, version, icon: logo, author, env: None })
+    Some(JarMeta { name, version, icon: logo, author })
 }
 
 /// The mod ids a jar brings, also inside it, and the ones it cannot do without.
@@ -145,6 +132,8 @@ fn mcmod_meta(zip: &mut Jar) -> Option<JarMeta> {
 pub(crate) struct JarNeeds {
     pub gives: Vec<String>,
     pub needs: Vec<String>,
+    /// Those of them that only its client part needs.
+    pub client_needs: Vec<String>,
     pub name: Option<String>,
 }
 
@@ -179,10 +168,12 @@ fn read_needs<R: Read + std::io::Seek>(zip: &mut zip::ZipArchive<R>, out: &mut J
         let Some(toml) = text(zip, name).and_then(|s| toml::from_str::<toml::Value>(&s).ok()) else { continue };
         let id = |table: &toml::Value| own(table.get("modId").and_then(|id| id.as_str()));
         out.gives.extend(toml.get("mods").and_then(|mods| mods.as_array()).into_iter().flatten().filter_map(id));
-        out.needs.extend(toml.get("dependencies").and_then(|all| all.as_table()).into_iter().flatten().filter_map(|(_, list)| list.as_array()).flatten()
+        let needs: Vec<&toml::Value> = toml.get("dependencies").and_then(|all| all.as_table()).into_iter().flatten().filter_map(|(_, list)| list.as_array()).flatten()
             .filter(|need| need.get("mandatory").and_then(|m| m.as_bool()) == Some(true)
                 || (need.get("mandatory").is_none() && need.get("type").and_then(|t| t.as_str()).unwrap_or("required") == "required"))
-            .filter_map(id));
+            .collect();
+        out.client_needs.extend(needs.iter().filter(|need| need_side(need) == "CLIENT").filter_map(|need| id(need)));
+        out.needs.extend(needs.into_iter().filter_map(id));
     }
     if depth == 0 { return; }
     let inner: Vec<String> = zip.file_names().filter(|name| name.starts_with("META-INF/") && name.ends_with(".jar")).map(str::to_owned).collect();
@@ -197,6 +188,11 @@ fn read_needs<R: Read + std::io::Seek>(zip: &mut zip::ZipArchive<R>, out: &mut J
             out.gives.extend(inside.gives);
         }
     }
+}
+
+/// On which side a dependency in a `mods.toml` counts.
+pub(crate) fn need_side(need: &toml::Value) -> String {
+    need.get("side").and_then(|side| side.as_str()).unwrap_or("BOTH").to_uppercase()
 }
 
 fn read_zip_image(zip: &mut Jar, path: &str) -> Option<String> {
@@ -228,6 +224,8 @@ pub struct ModEntry {
     author: Option<String>,
     /// `client`, `server` or `both`; None when nobody says.
     env: Option<String>,
+    /// Who said so, see `ModSide`.
+    env_from: Option<&'static str>,
     modified: u64,
     /// A hand-added mod the player marked to travel with cloud sync.
     cloud: bool,
@@ -260,6 +258,11 @@ fn content(instance_id: &str, kind: &str) -> AppResult<Vec<ModEntry>> {
     let index = modrinth::installed_items(instance_id);
     let by_file: HashMap<&str, &InstalledItem> = index.iter().map(|i| (i.filename.as_str(), i)).collect();
     let known = super::project_details::read();
+    let sides: HashMap<String, super::mod_sides::ModSide> = if jars {
+        super::mod_sides::of_instance(instance_id).into_iter().map(|one| (one.filename.clone(), one)).collect()
+    } else {
+        HashMap::new()
+    };
     let cloud_keys = if jars { super::cloud_sync::cloud_mod_keys(instance_id) } else { Vec::new() };
 
     let mut out = Vec::new();
@@ -305,9 +308,12 @@ fn content(instance_id: &str, kind: &str) -> AppResult<Vec<ModEntry>> {
 
         let details = meta.and_then(|m| known.get(&super::project_details::key(&m.provider, &m.project_id)));
 
+        let side = sides.get(&filename);
+
         out.push(ModEntry {
             author: details.and_then(|d| d.author.clone()).or(local.author),
-            env: details.and_then(|d| d.env.clone()).or(local.env),
+            env: if jars { side.and_then(|one| one.side.clone()) } else { details.and_then(|d| d.env.clone()) },
+            env_from: side.and_then(|one| one.from),
             name: meta.map(|m| m.name.clone()).or(local.name),
             version: meta.map(|m| m.version_number.clone()).or(local.version),
             version_id: meta.map(|m| m.version_id.clone()),
@@ -367,7 +373,7 @@ mod tests {
     use std::io::Write;
 
     #[test]
-    fn a_jar_says_who_made_it_and_where_it_runs() {
+    fn a_jar_says_who_made_it() {
         let root = std::env::temp_dir().join(format!("spectra-jar-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&root).unwrap();
         let read = |file: &str, body: &str| {
@@ -376,16 +382,14 @@ mod tests {
             zip.start_file(file, zip::write::SimpleFileOptions::default()).unwrap();
             zip.write_all(body.as_bytes()).unwrap();
             zip.finish().unwrap();
-            let meta = read_local_mod_meta(&path);
-            (meta.author.unwrap_or_default(), meta.env.unwrap_or_default())
+            read_local_mod_meta(&path).author.unwrap_or_default()
         };
-        let said = |author: &str, env: &str| (author.to_owned(), env.to_owned());
-        assert_eq!(read("fabric.mod.json", r#"{"id":"a","environment":"client","authors":[{"name":"Ann"},"Bob"]}"#), said("Ann", "client"));
-        assert_eq!(read("fabric.mod.json", r#"{"id":"a"}"#), said("", "both"));
-        assert_eq!(read("quilt.mod.json", r#"{"quilt_loader":{"id":"a","metadata":{"contributors":{"Ann":"Artist","Bob":"Owner"}}},"minecraft":{"environment":"dedicated_server"}}"#), said("Bob", "server"));
-        assert_eq!(read("META-INF/mods.toml", "clientSideOnly=true\n[[mods]]\nmodId=\"a\"\nauthors=\"Ann, Bob\"\n"), said("Ann", "client"));
-        assert_eq!(read("META-INF/mods.toml", "[[mods]]\nmodId=\"a\"\nauthors=\"${mod_authors}\"\n"), said("", ""));
-        assert_eq!(read("mcmod.info", r#"[{"modid":"a","authorList":["Ann"]}]"#), said("Ann", ""));
+        assert_eq!(read("fabric.mod.json", r#"{"id":"a","environment":"client","authors":[{"name":"Ann"},"Bob"]}"#), "Ann");
+        assert_eq!(read("fabric.mod.json", r#"{"id":"a"}"#), "");
+        assert_eq!(read("quilt.mod.json", r#"{"quilt_loader":{"id":"a","metadata":{"contributors":{"Ann":"Artist","Bob":"Owner"}}},"minecraft":{"environment":"dedicated_server"}}"#), "Bob");
+        assert_eq!(read("META-INF/mods.toml", "clientSideOnly=true\n[[mods]]\nmodId=\"a\"\nauthors=\"Ann, Bob\"\n"), "Ann");
+        assert_eq!(read("META-INF/mods.toml", "[[mods]]\nmodId=\"a\"\nauthors=\"${mod_authors}\"\n"), "");
+        assert_eq!(read("mcmod.info", r#"[{"modid":"a","authorList":["Ann"]}]"#), "Ann");
         std::fs::remove_dir_all(root).unwrap();
     }
 }

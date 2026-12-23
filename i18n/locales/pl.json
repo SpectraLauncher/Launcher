@@ -324,7 +324,34 @@
     "exportBtn": "Eksportuj",
     "done": "Instancja wyeksportowana",
     "packwizDesc": "Pliki tekstowe, które można trzymać w gicie.",
-    "packwizHint": "Mody znalezione na Modrinth i CurseForge są linkowane, reszta trafia do paczki jako pliki."
+    "packwizHint": "Mody znalezione na Modrinth i CurseForge są linkowane, reszta trafia do paczki jako pliki.",
+    "server": "Paczka serwerowa (.zip)",
+    "serverDesc": "Ta sama paczka dla serwera, bez modów klienckich.",
+    "serverHint": "W następnym oknie zobaczysz listę wszystkich modów. Te, które działają tylko w kliencie, są już odznaczone.",
+    "serverBtn": "Wybierz mody…"
+  },
+  "serverPack": {
+    "title": "Paczka serwerowa",
+    "hint": "Zaznaczone mody trafią do paczki.",
+    "checking": "Sprawdzanie, gdzie działa każdy mod…",
+    "noMods": "Ta instancja nie ma włączonych modów.",
+    "groups": {
+      "check": "Do sprawdzenia",
+      "server": "Na serwer",
+      "client": "Tylko w kliencie"
+    },
+    "groupHints": {
+      "check": "Launcher nie ma co do nich pewności.",
+      "server": "Serwer ich potrzebuje albo może z nich korzystać.",
+      "client": "Serwer nie ma z nich pożytku."
+    },
+    "neededBy": "Tylko w kliencie, ale potrzebuje go {name}",
+    "files": "Pozostałe pliki",
+    "startFiles": "Pliki startowe",
+    "startFilesHint": "start.sh i start.bat instalują mod loader i uruchamiają serwer. Potrzebna jest Java.",
+    "count": "Mody w paczce: {n} z {all}",
+    "done": "Paczka serwerowa zapisana",
+    "doneHint": "Przy pierwszym uruchomieniu serwer poprosi o zaakceptowanie EULA Minecrafta w pliku eula.txt."
   },
   "modlist": {
     "title": "Eksport listy modów",
@@ -762,11 +789,20 @@
       "client": "Tylko klient",
       "server": "Tylko serwer",
       "both": "Klient i serwer",
-      "unknown": "Nie podano"
+      "unknown": "Nie podano",
+      "auto": "Automatycznie"
     },
     "anyAuthor": "Każdy autor",
     "getMap": "Pobierz mapę",
-    "schematicsHint": "Nie ma tu jeszcze schematów. Litematica i Create czytają je z tego folderu, a WorldEdit ma własny."
+    "schematicsHint": "Nie ma tu jeszcze schematów. Litematica i Create czytają je z tego folderu, a WorldEdit ma własny.",
+    "from": {
+      "you": "Ustawione przez ciebie",
+      "file": "Tak podaje plik moda",
+      "catalog": "Tak podaje strona moda",
+      "needs": "Potrzebuje moda, który działa tylko w kliencie",
+      "guess": "Przypuszczenie na podstawie zawartości pliku",
+      "nobody": "Nie podaje tego ani strona, ani plik moda"
+    }
   },
   "modrinth": {
     "contentProvider": "Dostawca zawartości",
