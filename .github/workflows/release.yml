@@ -118,18 +118,7 @@ jobs:
 
       - name: Let the AppImage use the system libwayland (Ubuntu only)
         if: matrix.platform == 'ubuntu-24.04'
-        run: |
-          set -euo pipefail
-          TAURI_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/tauri"
-          URL='https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage'
-          SHA='c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d'
-          mkdir -p "$TAURI_CACHE"
-          TMP="$(mktemp)"
-          curl -fsSL "$URL" -o "$TMP"
-          echo "$SHA  $TMP" | sha256sum --check --quiet
-          install -m 755 "$TMP" "$TAURI_CACHE/linuxdeploy-x86_64.AppImage"
-          rm -f "$TMP"
-          echo 'LINUXDEPLOY_EXCLUDED_LIBRARIES=libwayland-client.so*' >> "$GITHUB_ENV"
+        run: echo 'LINUXDEPLOY_EXCLUDED_LIBRARIES=libwayland-client.so*' >> "$GITHUB_ENV"
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
@@ -160,13 +149,6 @@ jobs:
 
       - name: Install frontend dependencies
         run: pnpm install
-
-      # The pinned CLI writes a beta into the .rpm as 1.4.0-1, which rpm takes for newer
-      # than 1.4.0 and then refuses the stable update. From 2.13 on it writes 1.4.0~1.
-      # Drop this step once package.json is on 2.13 or later.
-      - name: Use a Tauri CLI that versions beta .rpm files correctly
-        if: matrix.platform == 'ubuntu-24.04' && needs.prepare.outputs.prerelease == 'true'
-        run: pnpm add -D @tauri-apps/cli@2.13.1
 
       - name: Build and release
         uses: tauri-apps/tauri-action@v0
