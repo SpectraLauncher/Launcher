@@ -1,3 +1,14 @@
+## Changes (v1.3.4)
+
+### ✨ Features & Improvements
+- **Try new versions early with Ultraviolet**: Settings → Launcher has a new update channel option. Pick Ultraviolet (beta) to get new features before everyone else. Betas can have bugs and use the same instances and accounts, so back up worlds you care about. You can switch back to Stable at any time; the launcher then waits for the next stable version.
+- **Updated launcher engine**: Spectra now runs on a newer version of Tauri, with fixes for freezes and window flicker on Windows, and for title bars on Linux with Wayland. The AppImage now runs directly on Wayland. Windows 7 is no longer supported.
+- **Safer updates**: If an update fails to install on macOS or in the Linux AppImage, the version you already have is kept.
+
+### 🐛 Bug Fixes
+- **Capes load again**: Your Minecraft capes and their previews often stayed empty on the skins page.
+- **LAN play on macOS**: The launcher is now signed as a complete app, so macOS can recognise it when it asks for access to your local network.
+
 ## Changes (v1.3.3)
 
 ### 🔒 Security
