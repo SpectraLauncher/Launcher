@@ -104,6 +104,10 @@ pub fn run() {
         }
     }
 
+    // Before Tauri starts: the webview and the single-instance check open the new folder.
+    let context = tauri::generate_context!();
+    paths::move_webview_data(&context.config().identifier);
+
     let builder = tauri::Builder::default();
 
     #[cfg(desktop)]
@@ -407,6 +411,6 @@ pub fn run() {
             commands::skins::get_player_capes,
             commands::skins::set_active_cape,
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running tauri application");
 }

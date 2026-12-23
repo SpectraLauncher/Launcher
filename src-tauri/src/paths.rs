@@ -148,6 +148,50 @@ pub fn ensure_base_dirs() -> std::io::Result<()> {
     Ok(())
 }
 
+/// The app identifier up to 1.3.3.
+const OLD_IDENTIFIER: &str = "pl.makoto.spectra-launcher";
+
+/// The webview keeps the library layout, favourites, outfits, theme and language
+/// in a folder named after the app identifier, so a new identifier would start
+/// with none of them. Moves that folder over from the old name once.
+pub fn move_webview_data(identifier: &str) {
+    #[cfg(target_os = "macos")]
+    let places = dirs::home_dir().map(|home| {
+        let library = home.join("Library");
+        vec![
+            (library.join("WebKit"), ""),
+            (library.join("HTTPStorages"), ""),
+            (library.join("HTTPStorages"), ".binarycookies"),
+        ]
+    });
+    #[cfg(not(target_os = "macos"))]
+    let places = dirs::data_local_dir().map(|dir| vec![(dir, "")]);
+
+    for (parent, suffix) in places.unwrap_or_default() {
+        let old = parent.join(format!("{OLD_IDENTIFIER}{suffix}"));
+        let new = parent.join(format!("{identifier}{suffix}"));
+        if let Err(e) = move_once(&old, &new) {
+            eprintln!("could not move {} to {}: {e}", old.display(), new.display());
+        }
+    }
+}
+
+/// Right after an update the old webview may still hold its files for a moment,
+/// and Windows refuses to rename a folder in use, so this tries for a few seconds.
+fn move_once(old: &std::path::Path, new: &std::path::Path) -> std::io::Result<()> {
+    if !old.exists() || new.exists() {
+        return Ok(());
+    }
+    let mut attempt = 0;
+    loop {
+        match std::fs::rename(old, new) {
+            Err(_) if attempt < 20 => attempt += 1,
+            result => return result,
+        }
+        std::thread::sleep(std::time::Duration::from_millis(250));
+    }
+}
+
 #[derive(serde::Serialize)]
 pub struct LauncherPaths {
     pub data_root: String,
@@ -167,5 +211,35 @@ pub fn get_launcher_paths() -> LauncherPaths {
         skins: skins_dir().to_string_lossy().into_owned(),
         cache: cache_dir().to_string_lossy().into_owned(),
         logs: logs_dir().to_string_lossy().into_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn webview_data_moves_once_and_never_overwrites() {
+        let root = std::env::temp_dir().join(format!("spectra-webview-{}", uuid::Uuid::new_v4()));
+        let (old, new) = (root.join("old"), root.join("new"));
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("layout"), "mine").unwrap();
+
+        // Held open for a moment, as by a webview that is still closing.
+        let held = std::fs::File::open(old.join("layout")).unwrap();
+        let closing = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(600));
+            drop(held);
+        });
+        move_once(&old, &new).unwrap();
+        closing.join().unwrap();
+        assert!(!old.exists());
+        assert_eq!(std::fs::read_to_string(new.join("layout")).unwrap(), "mine");
+
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("layout"), "stale").unwrap();
+        move_once(&old, &new).unwrap();
+        assert_eq!(std::fs::read_to_string(new.join("layout")).unwrap(), "mine");
+        std::fs::remove_dir_all(root).unwrap();
     }
 }

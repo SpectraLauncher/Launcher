@@ -1,6 +1,5 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "identifier": "pl.makoto.spectra-launcher",
   "app": {
     "windows": [
       {
